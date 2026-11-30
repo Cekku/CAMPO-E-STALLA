@@ -137,7 +137,7 @@ export function render() {
       : `<button class="kpi zero" data-act="nav" data-tab="campi" data-sub="costi"><span class="k-l">${ic('euro')}Costi ${Y}</span><span class="k-v">Ancora niente</span><span class="k-s">${costoP ? `nel ${Y - 1}${Y === AP.oggiY ? ' alla stessa data' : ''}: <b class="num">${eur(costoP)}</b>` : 'prodotti, mezzi e lavori'}</span></button>`}
     <button class="kpi" data-act="scrollTo" data-target="avvisi"><span class="k-l">${ic('triangle-alert')}Avvisi</span><span class="k-v ${urg ? 't-bad' : att ? 't-warn' : 't-ok'}">${alC.length}</span><span class="k-s">${urg ? `<b class="t-bad">${plural(urg, 'urgente', 'urgenti')}</b> · ${esc(primoUrg.t)}` : alC.length ? [att ? att + ' da controllare' : '', alC.length - att ? plural(alC.length - att, 'informazione', 'informazioni') : ''].filter(Boolean).join(' · ') : 'tutto in regola'}</span></button>
   </div>
-  ${canInstall() ? `<button class="install-strip" data-act="install">${ic('smartphone')}<span><b>Installa Campo e Stalla sul telefono</b><small>Si apre dalla schermata Home e funziona anche senza rete</small></span>${ic('chevron-right')}</button>` : ''}
+  ${canInstall() ? `<button class="install-strip" data-act="install">${ic('smartphone')}<span><b>Installa Cecutti Hub sul telefono</b><small>Si apre dalla schermata Home e funziona anche senza rete</small></span>${ic('chevron-right')}</button>` : ''}
   <div class="grid-2 dash">
     <div class="col">
       <div class="o1">${agendaCard('campagna')}</div>

@@ -1,5 +1,5 @@
 // Service worker: app disponibile offline, mappe e meteo in copia locale
-const VERSION = 'ces-1.86.0';
+const VERSION = 'ces-1.87.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/state.js', './js/util.js', './js/icons.js', './js/geo.js', './js/confine-fvg.js', './js/domain.js', './js/store.js', './js/unione.js', './js/config.js', './js/ui.js', './js/forms.js', './js/elenchi.js', './js/map.js', './js/meteo.js', './js/install.js', './js/nativo.js', './js/esempi.js', './js/version.js', './js/checks.js', './js/fitodb.js', './js/fitoabbina.js', './js/registro.js', './js/pcg.js', './js/particelle.js', './js/nlp.js', './js/herd.js', './js/ndvi.js',
@@ -110,7 +110,7 @@ self.addEventListener('fetch', e => {
 // giusta (con l'app già aperta le si manda un messaggio, altrimenti si apre ./?avviso=<pagina>: solo tipo e id, nessun dato)
 self.addEventListener('push', e => {
   let m = {}; try { m = e.data ? e.data.json() : {}; } catch (err) { m = { testo: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(m.titolo || 'Campo e Stalla', {
+  e.waitUntil(self.registration.showNotification(m.titolo || 'Cecutti Hub', {
     body: m.testo || '', tag: m.tag || 'ces', renotify: !!m.tag, icon: './icons/icon-192.png', badge: './icons/favicon-64.png', lang: 'it', data: { go: m.go || null },
   }));
 });

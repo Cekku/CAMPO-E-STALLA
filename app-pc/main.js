@@ -1,4 +1,4 @@
-// Campo e Stalla per il PC (Electron, dal 30/11/2026). Una finestra con l'app (pagine dentro il programma, indirizzo campoestalla://app),
+// Cecutti Hub per il PC (Electron, dal 30/11/2026; fino alla 1.86.0 "Campo e Stalla"). Una finestra con l'app (pagine dentro il programma, indirizzo campoestalla://app),
 // icona vicino all'orologio con lo stato e i comandi che prima erano nei .bat, avvio con Windows, aggiornamenti dalle Release di GitHub.
 // I lavori del PC (ponte, giri dell'archivio) sono in lavori.js. Note in .claude/rules/app-pc.md.
 'use strict';
@@ -15,6 +15,10 @@ const VERSIONE = (() => { try { return fs.readFileSync(path.join(SITO, 'js', 've
 
 protocol.registerSchemesAsPrivileged([{ scheme: SCHEMA, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }]);
 app.setAppUserModelId('it.cecutti.campoestalla.pc');
+// Dalla 1.87.0 il programma si chiama "Cecutti Hub": i dati (accesso, IndexedDB, impostazioni) restano nella cartella di prima,
+// che Electron ricava dal nome del programma. Va messa prima del blocco "un programma solo" (anche lui sta lì dentro).
+app.setPath('userData', path.join(app.getPath('appData'), 'Campo e Stalla'));
+const NOME = 'Cecutti Hub';
 
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }   // un programma solo: il secondo doppio clic mostra il primo
 
@@ -47,7 +51,7 @@ function finestra() {
   const imp = L.imp(), b = imp.finestra || {};
   fin = new BrowserWindow({
     width: b.width || 1280, height: b.height || 860, x: b.x, y: b.y, minWidth: 360, minHeight: 500,
-    show: false, title: 'Campo e Stalla', backgroundColor: '#F3EFE4', autoHideMenuBar: true,
+    show: false, title: NOME, backgroundColor: '#F3EFE4', autoHideMenuBar: true,
     icon: path.join(SITO, 'icons', 'icon-512.png'),
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
@@ -62,7 +66,7 @@ function finestra() {
     ricorda(); L.salva();
     if (esco) return;
     e.preventDefault(); fin.hide(); nascostoDa = Date.now();
-    if (primaVoltaNascosto) { primaVoltaNascosto = false; avvisa('Campo e Stalla resta acceso', 'Il ponte e l\'archivio continuano a lavorare. Lo riapri dall\'icona vicino all\'orologio.'); }
+    if (primaVoltaNascosto) { primaVoltaNascosto = false; avvisa(NOME + ' resta acceso', 'Il ponte e l\'archivio continuano a lavorare. Lo riapri dall\'icona vicino all\'orologio.'); }
     menu();
   });
   fin.on('show', () => { nascostoDa = 0; menu(); });
@@ -123,11 +127,11 @@ function menu() {
   const s = L.stato, imp = L.imp(), dati = L.DATI, occ = n => !!L.inCorso[n];
   const colore = s.ponte === 'acceso' ? 'verde' : s.ponte === 'spento-da-te' ? 'grigio' : s.ponte === 'controllo' ? 'giallo' : 'rosso';
   tray.setImage(icona(colore));
-  tray.setToolTip(`Campo e Stalla ${VERSIONE}\nPonte: ${testoPonte()}\nArchivio: ${testoArchivio()}`);
+  tray.setToolTip(`${NOME} ${VERSIONE}\nPonte: ${testoPonte()}\nArchivio: ${testoArchivio()}`);
   const apri = (label, p) => ({ label, enabled: fs.existsSync(p), click: () => shell.openPath(p) });
   const cart = imp.cartella || '';
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Apri Campo e Stalla', click: mostra },
+    { label: 'Apri ' + NOME, click: mostra },
     ...(aggiornamento ? [{ label: `Aggiorna ora alla ${aggiornamento}`, click: installa }] : []),
     { type: 'separator' },
     { label: `Ponte dell'archivio: ${testoPonte()}`, enabled: false },
@@ -158,7 +162,7 @@ function menu() {
     { type: 'separator' },
     { label: 'Impostazioni', submenu: [
       { label: 'Parti con Windows', type: 'checkbox', checked: app.getLoginItemSettings({ args: ['--nascosto'] }).openAtLogin,
-        click: i => { app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--nascosto'] }); menu(); } },
+        click: i => { app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--nascosto'] }); imp.avvioSpento = !i.checked; L.salva(); menu(); } },
       { label: imp.attivitaSpente ? 'Ridai i lavori alle attività di Windows' : 'Spegni le attività di Windows (lavori al programma)',
         click: () => (imp.attivitaSpente ? L.attivita(true) : L.attivita(false)).then(menu) },
       { label: 'Cartella del progetto…', click: scegliCartella },
@@ -185,7 +189,7 @@ function aggiornamenti() {
   updater.autoDownload = true; updater.autoInstallOnAppQuit = true;
   updater.on('update-downloaded', info => {
     aggiornamento = info.version; menu();
-    avvisa(`Campo e Stalla ${info.version} è pronto`, 'Si mette da solo quando la finestra è chiusa da 10 minuti, oppure subito dall\'icona vicino all\'orologio.');
+    avvisa(`${NOME} ${info.version} è pronto`, 'Si mette da solo quando la finestra è chiusa da 10 minuti, oppure subito dall\'icona vicino all\'orologio.');
   });
   updater.on('error', e => L.scrivi('aggiornamento: ' + (e && e.message ? e.message.split('\n')[0] : e)));
   setTimeout(() => cerca(false), 60e3);
@@ -198,7 +202,7 @@ async function cerca(aMano) {
   if (!updater) return;
   try {
     const r = await updater.checkForUpdates();
-    if (aMano && (!r || !r.isUpdateAvailable)) avvisa('Campo e Stalla', `Hai già l'ultima versione (${VERSIONE}).`);
+    if (aMano && (!r || !r.isUpdateAvailable)) avvisa(NOME, `Hai già l'ultima versione (${VERSIONE}).`);
   } catch (e) { if (aMano) avvisa('Aggiornamenti', 'Non riesco a controllare: manca la rete?'); }
 }
 function installa() {
@@ -225,10 +229,16 @@ app.whenReady().then(async () => {
   menu();
   finestra();
   const primaVolta = !L.imp().avviato;
-  if (primaVolta && app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, args: ['--nascosto'] });
+  // a ogni avvio: il percorso del programma può cambiare (1.87.0: "Campo e Stalla.exe" → "Cecutti Hub.exe"); stessa voce del registro (AppUserModelId)
+  if (app.isPackaged && L.imp().avvioSpento === undefined) {      // 1.87.0: la scelta fatta nella 1.86.0 stava solo nel registro
+    const voce = p => app.getLoginItemSettings({ path: p, args: ['--nascosto'] }).openAtLogin;
+    L.imp().avvioSpento = !!L.imp().avviato && !voce(process.execPath) && !voce(path.join(path.dirname(process.execPath), 'Campo e Stalla.exe'));
+    L.salva();
+  }
+  if (app.isPackaged && !L.imp().avvioSpento) app.setLoginItemSettings({ openAtLogin: true, args: ['--nascosto'] });
 
   const t = await L.trova();
-  if (!t.cartella) { mostra(); await dialog.showMessageBox({ type: 'info', title: 'Campo e Stalla', message: 'Non trovo la cartella del progetto', detail: 'Serve per accendere il ponte dell\'archivio. Scegli la cartella PROGETTO CAMPO E STALLA (quella con dentro "strumenti").' }); await scegliCartella(); }
+  if (!t.cartella) { mostra(); await dialog.showMessageBox({ type: 'info', title: NOME, message: 'Non trovo la cartella del progetto', detail: 'Serve per accendere il ponte dell\'archivio. Scegli la cartella PROGETTO CAMPO E STALLA (quella con dentro "strumenti").' }); await scegliCartella(); }
   if (!t.python) avvisa('Non trovo Python', 'Il ponte e l\'archivio hanno bisogno di Python installato sul PC.');
   if (primaVolta) {
     L.imp().avviato = new Date().toISOString();

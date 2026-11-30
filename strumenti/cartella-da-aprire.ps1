@@ -14,10 +14,15 @@ function Collega($nome, $dest, $descr) {
   $l.Description = $descr
   $l.Save()
 }
-$exe = Join-Path $env:LOCALAPPDATA 'Programs\campo-e-stalla-pc\Campo e Stalla.exe'
-$urlSito = Join-Path $D '01 Apri Campo e Stalla (sito).url'
+$exe = Join-Path $env:LOCALAPPDATA 'Programs\campo-e-stalla-pc\Cecutti Hub.exe'
+if (-not (Test-Path $exe)) { $exe = Join-Path $env:LOCALAPPDATA 'Programs\campo-e-stalla-pc\Campo e Stalla.exe' }
+$urlSito = Join-Path $D '01 Apri Cecutti Hub (sito).url'
+$urlVecchio = Join-Path $D '01 Apri Campo e Stalla (sito).url'
+if (Test-Path $urlVecchio) { Remove-Item $urlVecchio }
 if (Test-Path $exe) {
-  Collega '01 Apri Campo e Stalla (programma)' $exe "Il programma per il PC: finestra dell'app e icona vicino all'orologio"
+  $lnkVecchio = Join-Path $D '01 Apri Campo e Stalla (programma).lnk'
+  if (Test-Path $lnkVecchio) { Remove-Item $lnkVecchio }
+  Collega '01 Apri Cecutti Hub (programma)' $exe "Il programma per il PC: finestra dell'app e icona vicino all'orologio"
   if (Test-Path $urlSito) { Remove-Item $urlSito }
 } else {
   Set-Content -Encoding ASCII $urlSito "[InternetShortcut]`r`nURL=https://cekku.github.io/CAMPO-E-STALLA/`r`n"
@@ -36,7 +41,7 @@ Collega '11 Piano 10 su 10 - a che punto siamo' (Join-Path $A 'piano-10\stato.md
 Collega '12 Guida completa (LEGGIMI)' (Join-Path $R 'LEGGIMI.md') "Guida del progetto"
 Collega '13 Registro del ponte (se qualcosa non va)' (Join-Path $A 'ponte-log.txt') "Errori del ponte, da guardare se l'app dice che il ponte non risponde"
 $testo = @'
-COSA APRO E QUANDO (Campo e Stalla)
+COSA APRO E QUANDO (Cecutti Hub)
 ===================================
 
 Tutto il resto della cartella è il programma: non serve aprirlo e non va spostato

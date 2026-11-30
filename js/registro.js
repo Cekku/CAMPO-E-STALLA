@@ -95,7 +95,7 @@ export function registroHTML(y) {
   ${sec('6. Giacenze dei prodotti fitosanitari', ['Prodotto', 'N. reg.', 'Sostanze attive', 'Giacenza', 'Autorizzazione fino al', 'Scadenza lotto'], fito.map(p => `<tr><td>${esc(p.nome)}</td><td>${esc(p.nReg || '')}</td><td>${esc(p.sostanze || '')}</td><td class="n">${nf(giac(p), 3)} ${esc(p.unita || '')}</td><td>${fd(p.scadenzaAut)}</td><td>${fd(p.scadenza)}</td></tr>`), 'Nessun prodotto fitosanitario in magazzino.')}
   ${sec('7. Operatori abilitati e attrezzature', ['Operatore', 'Ruolo', 'Patentino', 'Valido fino al'], operatori.map(o => `<tr><td>${esc(o.nome)}</td><td>${esc(o.ruolo || '')}</td><td>${esc(o.patentino || '')}</td><td class="${okD(o.scadenzaPatentino) && o.scadenzaPatentino < today() ? 'warn' : ''}">${fd(o.scadenzaPatentino)}</td></tr>`).concat(irr.map(m => `<tr><td>${esc(m.nome)}</td><td>Irroratrice ${esc(m.modello || '')}</td><td>${esc(m.targa || '')}</td><td class="${okD(m.controlloFunzionale) && m.controlloFunzionale < today() ? 'warn' : ''}">Controllo funzionale: ${fd(m.controlloFunzionale)}</td></tr>`)), 'Nessun operatore registrato.')}
   <div class="sign"><div>Data ${fd(today())}</div><div>Firma del titolare</div></div>
-  <p class="muted" style="margin-top:14px">Generato con Campo e Stalla. Verifica i dati prima di firmare: la responsabilità della registrazione resta dell'utilizzatore.</p>
+  <p class="muted" style="margin-top:14px">Generato con Cecutti Hub. Verifica i dati prima di firmare: la responsabilità della registrazione resta dell'utilizzatore.</p>
   </body></html>`;
   return html;
 }

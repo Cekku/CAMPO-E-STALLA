@@ -97,7 +97,7 @@ export function stampa(titolo, corpo, piede = 'Prospetto gestionale: non sostitu
   td:first-child { padding-left: calc(6px + var(--ind, 0) * 12px); }
   tr.sez td { background: #3F7D5A; color: #fff; font-weight: 700; } tr.tot td { background: #CFE3D6; font-weight: 700; border-top: 0.5px solid #9DBFA9; } tr.grp td, tr.bold td { font-weight: 700; }
   thead { display: table-header-group; } footer { margin-top: 12px; color: #6B7A72; font-size: 8.5px; }
-  </style></head><body><header><div><h1>${esc(titolo)}</h1><span>${esc(az.nome || '')}${az.iva ? ' · P.IVA ' + esc(az.iva) : ''}</span></div><span>Campo e Stalla · ${new Date().toLocaleDateString('it-IT')}</span></header>${corpo}<footer>${esc(piede)}</footer></body></html>`;
+  </style></head><body><header><div><h1>${esc(titolo)}</h1><span>${esc(az.nome || '')}${az.iva ? ' · P.IVA ' + esc(az.iva) : ''}</span></div><span>Cecutti Hub · ${new Date().toLocaleDateString('it-IT')}</span></header>${corpo}<footer>${esc(piede)}</footer></body></html>`;
   if (nativa) return stampaHtml(html, titolo);
   let fr = document.getElementById('printFrame'); if (fr) fr.remove();
   fr = document.createElement('iframe'); fr.id = 'printFrame'; fr.setAttribute('aria-hidden', 'true');

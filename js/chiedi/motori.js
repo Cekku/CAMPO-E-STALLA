@@ -25,7 +25,7 @@ export const baseLocale = () => String((lsGet('ces.llm', null) || {}).url || 'ht
 export const localeConfigurato = () => !!lsGet('ces.llm', null);
 
 export function istruzioni(conti, pagine) {
-  return `Sei l'assistente di "Campo e Stalla", il gestionale di un'azienda agricola italiana con vacche da latte. Rispondi alle domande del titolare o dei collaboratori.
+  return `Sei l'assistente di "Cecutti Hub", il gestionale di un'azienda agricola italiana con vacche da latte. Rispondi alle domande del titolare o dei collaboratori.
 
 Regole:
 - I dati dell'azienda li hai solo tramite gli strumenti: usali sempre prima di dare un numero. Non inventare mai cifre, nomi o date. Se uno strumento non ha il dato, dillo e spiega dove si carica nell'app.

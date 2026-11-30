@@ -28,7 +28,7 @@ export function render() {
     <div class="btns"><button class="btn sm" data-act="er-tutti"${n ? '' : ' disabled'}>${ic('check')}Segna tutti come visti</button><button class="btn sm ghost" data-act="er-svuota"${gg.length ? '' : ' disabled'}>${ic('trash-2')}Svuota</button></div></section>`;
   if (!gg.length) return { title: "Errori dell'app", html: html + empty('bug', 'Nessun errore registrato', "Se l'app dà un errore su un dispositivo dell'azienda, compare qui") };
   tabella('erElenco', {
-    title: "Errori dell'app", sheet: 'Errori', sort: false, piede: "Registro degli errori di Campo e Stalla: testo ripulito dai dati.",
+    title: "Errori dell'app", sheet: 'Errori', sort: false, piede: "Registro degli errori di Cecutti Hub: testo ripulito dai dati.",
     cols: [{ k: 'ultima', h: 'Ultima volta' }, { k: 'volte', h: 'Volte', fmt: 'int' }, { k: 'stato', h: 'Stato' }, { k: 'errore', h: 'Errore' }, { k: 'dove', h: 'Dove' }, { k: 'versione', h: 'Versione' }, { k: 'disp', h: 'Dispositivi' }, { k: 'codice', h: 'Nel codice' }, { k: 'prima', h: 'Prima volta' }],
     rows: gg.map(g => ({ ultima: quando(g.ultima), volte: g.volte, stato: g.nuovo ? 'Nuovo' : 'Visto', errore: testo(g), dove: g.pagine.map(dove).join(' / '), versione: g.versioni.join(', '), disp: g.disp.join(' / '), codice: g.pila.join(' / '), prima: quando(g.prima) })),
   });

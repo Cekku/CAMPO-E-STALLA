@@ -1,4 +1,4 @@
-// Campo e Stalla — avvisi sul telefono anche ad app chiusa (funzione Supabase "avvisi", passo 10 del piano 10/10).
+// Cecutti Hub — avvisi sul telefono anche ad app chiusa (funzione Supabase "avvisi", passo 10 del piano 10/10).
 //
 // L'app calcola la coda dei prossimi avvisi e la salva in records (config/avvisi-coda per tutti, econfig/avvisi-coda con le fatture,
 // riservata). Ogni mattina pg_cron (supabase/aggiornamento-avvisi.sql) chiama questa funzione con il segreto AVVISI_SEGRETO:
@@ -113,7 +113,7 @@ Deno.serve(async (req: Request) => {
       if (!utente || !utente.id) return json({ errore: 'Accesso scaduto: rientra e riprova' }, 401);
       const righe: Iscr[] = await db(`push_iscrizioni?user_id=eq.${q(utente.id)}&farm_id=eq.${q(farm)}&endpoint=eq.${q(endpoint)}&select=id,user_id,farm_id,endpoint,p256dh,auth,scelte,pausa_fino,errori`) || [];
       if (!righe.length) return json({ errore: 'Questo telefono non è iscritto agli avvisi' }, 409);
-      const r = await invia(righe[0], { titolo: 'Campo e Stalla', testo: 'Gli avvisi funzionano su questo telefono.', go: { tab: 'impostazioni' }, tag: 'ces-prova' });
+      const r = await invia(righe[0], { titolo: 'Cecutti Hub', testo: 'Gli avvisi funzionano su questo telefono.', go: { tab: 'impostazioni' }, tag: 'ces-prova' });
       return r.ok ? json({ mandato: true }) : json({ errore: 'Il servizio delle notifiche ha risposto ' + r.stato + (r.via ? ': iscrizione tolta, riattiva gli avvisi' : '') }, 502);
     }
     return json({ errore: 'Richiesta non valida' }, 400);

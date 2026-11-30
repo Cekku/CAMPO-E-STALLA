@@ -1,4 +1,6 @@
-# Campo e Stalla
+# Cecutti Hub
+
+(Dal 1.87.0 l'app, prima "Campo e Stalla", si chiama Cecutti Hub: dati, accesso e impostazioni restano quelli di prima.)
 
 Gestionale per l'azienda agricola e zootecnica, installabile sul telefono e sul computer.
 
@@ -107,10 +109,10 @@ Si trova in **Conti → Fatture → Preventivi** (anche nel menu "Acquisti e ven
 
 ## Novità della versione 1.15: app Android vera
 
-Campo e Stalla esiste anche come **app Android** da installare (file APK), con l'icona nuova della Frisona.
+Cecutti Hub esiste anche come **app Android** da installare (file APK), con l'icona nuova della Frisona.
 Si scarica dalla pagina principale del progetto su GitHub (pulsante *Scarica l'app Android*): vedi **Installare sul telefono**.
 Dentro l'app:
-- i file esportati (Excel, CSV, copie di sicurezza, allegati) finiscono in **Documenti › Campo e Stalla** del telefono, con il pulsante *Condividi* per mandarli su WhatsApp, mail o Drive;
+- i file esportati (Excel, CSV, copie di sicurezza, allegati) finiscono in **Documenti › Cecutti Hub** del telefono, con il pulsante *Condividi* per mandarli su WhatsApp, mail o Drive;
 - *Stampa / PDF* apre la stampa di Android, dove si sceglie la stampante oppure **Salva come PDF**;
 - il tasto **Indietro** chiude prima il foglio aperto o il menu, poi torna alla pagina precedente;
 - quando esce una versione nuova dell'app compare l'avviso *C'è l'app nuova* con il pulsante *Scarica*.
@@ -203,9 +205,9 @@ Dal collegamento passano solo richieste di cartografia catastale pubblica. L'ele
 
 ## Programma per il PC
 
-Sul computer dell'azienda si può installare un programma che apre l'app in una finestra e fa da solo i lavori dell'archivio.
+Sul computer dell'azienda si può installare il programma "Cecutti Hub" (file `Cecutti Hub.exe`), che apre l'app in una finestra e fa da solo i lavori dell'archivio.
 
-- **Installare**: dalle Release del progetto (https://github.com/Cekku/CAMPO-E-STALLA/releases) scarica `Campo-e-Stalla-PC-Setup.exe` e aprilo. Non serve essere amministratore. Si aggiorna da solo: la versione nuova si mette quando la finestra è chiusa da 10 minuti, o subito con "Aggiorna ora" dall'icona.
+- **Installare**: dalle Release del progetto (https://github.com/Cekku/CAMPO-E-STALLA/releases) scarica `Cecutti-Hub-PC-Setup.exe` e aprilo. Non serve essere amministratore. Si aggiorna da solo: la versione nuova si mette quando la finestra è chiusa da 10 minuti, o subito con "Aggiorna ora" dall'icona.
 - **Cosa fa**: parte con Windows e resta vicino all'orologio, anche a finestra chiusa. Il pallino dell'icona dice come sta il ponte (verde acceso, rosso spento, grigio spento da te, giallo controllo). Con il tasto destro: apri l'app, riaccendi o spegni il ponte, leggi i file nuovi, scansiona tutto, apri le cartelle e i registri, accendi l'IA sul PC.
 - **Da solo**: tiene acceso il ponte, legge i file nuovi ogni 2 ore (dalle 7 alle 21:30) e una volta al giorno rilegge le scansioni vecchie. Al primo avvio spegne le tre attività di Windows dei documenti; si rimettono da icona → Impostazioni.
 - I file `.bat` della cartella `strumenti` restano e funzionano ancora, come riserva. Gli avvisi sul telefono non arrivano nel programma del PC: si attivano dal telefono.

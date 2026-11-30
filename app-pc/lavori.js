@@ -147,7 +147,7 @@ async function controlla() {
     stato.ponte = r.codice === 403 ? 'vecchio' : 'spento';
     guasti++;
     if (guasti === 1 || guasti % 5 === 0) accendiPonte();            // subito, poi ogni 5 controlli se non torna
-    if (guasti === 3) avvisa('Il ponte dell\'archivio non risponde', 'Provo a riaccenderlo. Se resta spento: icona di Campo e Stalla vicino all\'orologio → Riaccendi il ponte.');
+    if (guasti === 3) avvisa('Il ponte dell\'archivio non risponde', 'Provo a riaccenderlo. Se resta spento: icona di Cecutti Hub vicino all\'orologio → Riaccendi il ponte.');
   }
   stato.copia = ultimaCopia();
   if (prima !== stato.ponte) cambiato();

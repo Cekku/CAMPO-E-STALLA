@@ -91,12 +91,12 @@ export function componi(voci, { oggi, dettagli = false } = {}) {
   }
   const tag = 'ces-' + oggi;
   if (righe.length === 1) {
-    const v = voci[0], tipo = TIPI[v.t] ? TIPI[v.t].breve : 'Campo e Stalla';
+    const v = voci[0], tipo = TIPI[v.t] ? TIPI[v.t].breve : 'Cecutti Hub';
     return { titolo: tipo, testo: righe[0], go: gos[0] || { tab: 'oggi' }, tag, chiavi };
   }
   const MAX = 6, vis = righe.slice(0, MAX), resto = righe.length - vis.length;
   return {
-    titolo: 'Campo e Stalla: ' + righe.length + ' cose per oggi',
+    titolo: 'Cecutti Hub: ' + righe.length + ' cose per oggi',
     testo: vis.map(r => '• ' + r).join('\n') + (resto > 0 ? '\n…e altre ' + resto : ''),
     go: { tab: 'oggi' }, tag, chiavi,
   };

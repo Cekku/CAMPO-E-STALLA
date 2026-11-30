@@ -1,4 +1,4 @@
-// Crea l'installatore di Windows (dist/Campo-e-Stalla-PC-Setup.exe e latest.yml per gli aggiornamenti)
+// Crea l'installatore di Windows (dist/Cecutti-Hub-PC-Setup.exe e latest.yml per gli aggiornamenti)
 // con la versione dell'app (js/version.js): programma e pagine hanno sempre lo stesso numero.
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';

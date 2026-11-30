@@ -25,7 +25,7 @@ public class StampaPlugin extends Plugin {
     @PluginMethod
     public void html(PluginCall call) {
         final String html = call.getString("html", "");
-        final String titolo = call.getString("titolo", "Campo e Stalla");
+        final String titolo = call.getString("titolo", "Cecutti Hub");
         final boolean orizzontale = Boolean.TRUE.equals(call.getBoolean("orizzontale", false));
         getActivity().runOnUiThread(() -> {
             WebView w = new WebView(getContext());

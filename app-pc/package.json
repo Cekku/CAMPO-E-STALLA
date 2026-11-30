@@ -1,9 +1,9 @@
 {
   "name": "campo-e-stalla-pc",
-  "productName": "Campo e Stalla",
+  "productName": "Cecutti Hub",
   "version": "0.0.0",
   "private": true,
-  "description": "Programma per il PC di Campo e Stalla: l'app in una finestra, il ponte dell'archivio e i giri dell'archivio",
+  "description": "Programma per il PC di Cecutti Hub: l'app in una finestra, il ponte dell'archivio e i giri dell'archivio",
   "author": "Az. Agr. Cecutti",
   "main": "main.js",
   "scripts": {
@@ -20,7 +20,7 @@
   },
   "build": {
     "appId": "it.cecutti.campoestalla.pc",
-    "productName": "Campo e Stalla",
+    "productName": "Cecutti Hub",
     "copyright": "Az. Agr. Cecutti",
     "directories": { "output": "dist", "buildResources": "build" },
     "files": ["main.js", "lavori.js", "icona.js", "package.json", "sito/**/*", "build/icon.png"],
@@ -32,12 +32,13 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "Campo-e-Stalla-PC-Setup.${ext}",
-      "shortcutName": "Campo e Stalla",
-      "uninstallDisplayName": "Campo e Stalla",
+      "artifactName": "Cecutti-Hub-PC-Setup.${ext}",
+      "shortcutName": "Cecutti Hub",
+      "uninstallDisplayName": "Cecutti Hub",
       "createDesktopShortcut": "always",
       "runAfterFinish": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "include": "installer.nsh"
     },
     "publish": [{ "provider": "github", "owner": "Cekku", "repo": "CAMPO-E-STALLA", "releaseType": "release" }]
   }

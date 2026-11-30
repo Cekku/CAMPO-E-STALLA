@@ -198,14 +198,14 @@ function render() {
   $('#mapView').hidden = !isMap; $('#view').hidden = isMap;
   $('#menuBtn').hidden = !!UI.detail; $('#backBtn').hidden = !UI.detail;
   $('#yearSel').hidden = !!UI.detail || !YEARLY.has(UI.tab);
-  if (isMap) { $('#abTitle').textContent = 'Mappa'; document.title = 'Mappa · Campo e Stalla'; MAP.showMap(); MAP.mapUpdate(); return; }
+  if (isMap) { $('#abTitle').textContent = 'Mappa'; document.title = 'Mappa · Cecutti Hub'; MAP.showMap(); MAP.mapUpdate(); return; }
   const ae = document.activeElement; const fid = ae && ae.id && $('#view').contains(ae) ? ae.id : null; const sel = fid && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null;
   let r;
   if (!UI.loaded) r = { title: '', html: '<div class="loading"><span class="spinner"></span>Carico i dati…</div>' };
   else r = (VIEWS[UI.tab] || vOggi)();
   const t = UI.detail || UI.tab === 'conti' || UI.tab === 'archivio' ? r.title : (UI.tab === 'oggi' && UI.area === 'stalla' ? 'Stalla' : TITLES[UI.tab] || r.title);
   $('#abTitle').textContent = t;
-  document.title = (t ? t + ' · ' : '') + 'Campo e Stalla';
+  document.title = (t ? t + ' · ' : '') + 'Cecutti Hub';
   // Le tabelle con scorrimento proprio restano dov'erano (1.64.3): prima dopo ogni casella salvata tornavano tutte a sinistra
   const scorr = [...$('#view').querySelectorAll('.tablewrap, .ch-tab')].map(w => [w.scrollLeft, w.scrollTop]);
   $('#view').innerHTML = r.html;
@@ -411,7 +411,7 @@ async function restore(file) {
   try {
     const o = JSON.parse(await file.text()); const rows = [];
     COLS.filter(c => c !== 'errori').forEach(c => (o[c] || []).forEach(x => { if (x && x.id) { const { id, ...data } = x; rows.push({ col: c, id, data }); } }));   // gli errori dell'app non si ripristinano (1.77.0)
-    if (!rows.length) throw new Error('Il file non contiene dati di Campo e Stalla.');
+    if (!rows.length) throw new Error('Il file non contiene dati di Cecutti Hub.');
     await store.bulkPut(rows); toast('Caricate ' + rows.length + ' registrazioni');
   } catch (e) { toast(e.message || 'File non valido', 'err'); }
 }

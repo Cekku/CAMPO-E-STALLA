@@ -26,12 +26,12 @@ function avvisoFisso(testo, bottone, azione) {
   setTimeout(chiudi, 9000);
 }
 
-/** Salva un file nella cartella Documenti/Campo e Stalla del telefono; se non si può, apre subito Condividi. */
+/** Salva un file nella cartella Documenti/Cecutti Hub del telefono; se non si può, apre subito Condividi. */
 export async function salvaFile(nome, blob) {
   const data = await base64(blob);
   try {
-    const { uri } = await P.Filesystem.writeFile({ path: 'Campo e Stalla/' + nome, data, directory: 'DOCUMENTS', recursive: true });
-    avvisoFisso(`Salvato in Documenti › Campo e Stalla`, 'Condividi', () => P.Share.share({ title: nome, files: [uri] }).catch(() => { }));
+    const { uri } = await P.Filesystem.writeFile({ path: 'Cecutti Hub/' + nome, data, directory: 'DOCUMENTS', recursive: true });
+    avvisoFisso(`Salvato in Documenti › Cecutti Hub`, 'Condividi', () => P.Share.share({ title: nome, files: [uri] }).catch(() => { }));
   } catch (e) {
     try {
       const { uri } = await P.Filesystem.writeFile({ path: nome, data, directory: 'CACHE' });
@@ -42,7 +42,7 @@ export async function salvaFile(nome, blob) {
 
 /** Stampa (o salva in PDF dal dialogo di Android) una pagina HTML completa. */
 export function stampaHtml(html, titolo) {
-  return P.Stampa.html({ html, titolo: titolo || 'Campo e Stalla', orizzontale: /size:\s*A4\s+landscape/i.test(html) }).catch(e => toast('Stampa non riuscita: ' + (e.message || e), 'err'));
+  return P.Stampa.html({ html, titolo: titolo || 'Cecutti Hub', orizzontale: /size:\s*A4\s+landscape/i.test(html) }).catch(e => toast('Stampa non riuscita: ' + (e.message || e), 'err'));
 }
 
 /** Tasto Indietro di Android: `gestisci(puoTornare)` restituisce true se ha fatto qualcosa, altrimenti l'app va in secondo piano. */

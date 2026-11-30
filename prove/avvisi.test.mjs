@@ -88,7 +88,7 @@ t('fatture: chiavi da segnare (scaduta → riepilogo del giorno)', n.chiavi.join
 n = R.componi([vf[0]], { oggi: T, dettagli: true });
 t('fatture con dettagli: fornitore e importo', n.testo === 'Fattura 1 di Ditta Finta, 100 €: oggi' && n.go.sub === 'fatture', n);
 n = R.componi([{ k: 'a', t: 'carenza', tx: 'Campo: finita la carenza', go: { type: 'campo' } }, ...vf], { oggi: T });
-t('più voci: titolo con il numero, apre la dashboard', n.titolo === 'Campo e Stalla: 3 cose per oggi' && n.go.tab === 'oggi' && n.testo.split('\n').length === 3, n);
+t('più voci: titolo con il numero, apre la dashboard', n.titolo === 'Cecutti Hub: 3 cose per oggi' && n.go.tab === 'oggi' && n.testo.split('\n').length === 3, n);
 t('carenza: senza "quando" in coda', n.testo.startsWith('• Campo: finita la carenza\n'), n.testo);
 const molte = Array.from({ length: 9 }, (_, i) => ({ k: 'k' + i, t: 'mezzi', tx: 'Voce ' + i }));
 n = R.componi(molte, { oggi: T });
@@ -182,7 +182,7 @@ t('fatture: aprono le fatture non pagate', vc.every(x => x.go.sub === 'fatture' 
 m = R.daMandare({ coda: { tutti: vt, conti: vc }, ruolo: 'titolare', scelte: R.sceltePredefinite('titolare'), oggi: T, inviati: new Set() });
 t('oggi al titolare: revisione 30 gg, assicurazione, bollo 7 gg, minerali, fattura f1', chiavi(m).join() === ['ft:f1:2026-11-27:3', 'mg:min:x:min', 'mz:m1:s0:Bollo:2026-11-27:7', 'mz:m1:scadenzaAssicurazione:2026-11-01:scaduta', 'mz:m1:scadenzaRevisione:2026-12-10:30'].join(), chiavi(m));
 n = R.componi(m, { oggi: T });
-t('notifica del titolare: 5 righe, fattura generica', n.titolo === 'Campo e Stalla: 5 cose per oggi' && !/Ditta Finta/.test(n.testo) && /Una fattura da pagare/.test(n.testo), n.testo);
+t('notifica del titolare: 5 righe, fattura generica', n.titolo === 'Cecutti Hub: 5 cose per oggi' && !/Ditta Finta/.test(n.testo) && /Una fattura da pagare/.test(n.testo), n.testo);
 t('notifica: la revisione dice fra quanto', /Revisione · Rimorchio Finto: fra 15 giorni \(10\/12\)/.test(n.testo), n.testo);
 t('notifica: l\'assicurazione dice scaduta', /Assicurazione · Rimorchio Finto: scaduta dal 1\/11/.test(n.testo), n.testo);
 t('messaggio sotto i 3000 caratteri', JSON.stringify(n).length < 3000);
@@ -195,7 +195,7 @@ sezione('webpush');
 const ua = nodeCrypto.createECDH('prime256v1'); ua.generateKeys();
 const authSeg = nodeCrypto.randomBytes(16);
 const iscr = { endpoint: 'https://push.esempio.test/abc', p256dh: W.b64u(ua.getPublicKey()), auth: W.b64u(authSeg) };
-const testo = JSON.stringify({ titolo: 'Campo e Stalla', testo: 'Prova di cifratura con lettere accentate: àèìòù €' });
+const testo = JSON.stringify({ titolo: 'Cecutti Hub', testo: 'Prova di cifratura con lettere accentate: àèìòù €' });
 const corpo = await W.cifra(testo, iscr);
 // ricevitore indipendente (RFC 8291 §3.4 e RFC 8188 §2.1) con node:crypto
 function decifra(body) {

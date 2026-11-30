@@ -67,10 +67,10 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           cd app-pc/dist
-          f="Campo-e-Stalla-PC-Setup.exe Campo-e-Stalla-PC-Setup.exe.blockmap latest.yml"
+          f="Cecutti-Hub-PC-Setup.exe Cecutti-Hub-PC-Setup.exe.blockmap latest.yml"
           if gh release view "v$V" >/dev/null 2>&1; then
             gh release upload "v$V" $f --clobber
           else
-            gh release create "v$V" $f --target "$SHA" --title "Campo e Stalla $V" --notes "${NOTE:-Programma per il PC (Campo-e-Stalla-PC-Setup.exe) con le pagine della versione $V.}" \
+            gh release create "v$V" $f --target "$SHA" --title "Cecutti Hub $V" --notes "${NOTE:-Programma per il PC (Cecutti-Hub-PC-Setup.exe) con le pagine della versione $V.}" \
               || { sleep 5; gh release upload "v$V" $f --clobber; }
           fi
