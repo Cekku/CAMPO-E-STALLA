@@ -14,7 +14,7 @@ function Collega($nome, $dest, $descr) {
   $l.Description = $descr
   $l.Save()
 }
-$exe = Join-Path $env:LOCALAPPDATA 'Programs\Campo e Stalla\Campo e Stalla.exe'
+$exe = Join-Path $env:LOCALAPPDATA 'Programs\campo-e-stalla-pc\Campo e Stalla.exe'
 $urlSito = Join-Path $D '01 Apri Campo e Stalla (sito).url'
 if (Test-Path $exe) {
   Collega '01 Apri Campo e Stalla (programma)' $exe "Il programma per il PC: finestra dell'app e icona vicino all'orologio"
