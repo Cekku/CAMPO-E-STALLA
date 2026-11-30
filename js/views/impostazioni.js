@@ -5,7 +5,7 @@ import { esc, fd, nf, okD, today, diff, byName, lsGet } from '../util.js';
 import { fitoMeta } from '../fitodb.js';
 import { aiConfig } from '../nlp.js';
 import { ic } from '../icons.js';
-import { sync, cloudConfig, soloLettura, protezione, ultimaCopia, copiaDaFare } from '../store.js';
+import { sync, cloudConfig, soloLettura, protezione, ultimaCopia, copiaDaFare, conflitti } from '../store.js';
 
 // Permessi delle persone (dalla 1.26.0): li sceglie il titolare, le regole vere sono nel database
 const PERMESSI = { collaboratore: 'Collaboratore', senzaAllegati: 'Collaboratore senza allegati', lettore: 'Solo lettura' };
@@ -14,9 +14,23 @@ const ruoloTxt = m => m.role === 'titolare' ? 'Titolare' : PERMESSI[sceltaDi(m)]
 import { canInstall, isStandalone } from '../install.js';
 import { VERSION } from '../version.js';
 import { contiVisibili } from './conti.js';
+import { RISERVATE } from '../conti/dati.js';
 
 export const authUI = { tab: 'login' };
 
+// Stesso dato cambiato da due dispositivi senza rete (store.js → unione.js, dalla 1.82.0): cosa è stato unito e cosa no
+const RACCOLTA = { campi: 'campo', operazioni: 'attività', prodotti: 'prodotto', movimenti: 'movimento di magazzino', mezzi: 'mezzo', manutenzioni: 'manutenzione', capi: 'capo', eventi: 'evento della stalla', latte: 'latte', razioni: 'razione', note: 'nota', operatori: 'persona', strutture: 'struttura', silos: 'silo', misure: 'misura', tracciabilita: 'registro del caseificio', carichi: 'carico', config: 'impostazione', fatture: 'fattura', bilanci: 'bilancio', econfig: 'impostazione dei conti', paghe: 'cedolino', pagamenti: 'pagamento' };
+const valTxt = v => { if (v === undefined || v === null || v === '') return '(vuoto)'; const t = typeof v === 'object' ? JSON.stringify(v) : String(v); return t.length > 60 ? t.slice(0, 57) + '…' : t; };
+function avvisiUnione() {
+  const cs = conflitti().filter(c => contiVisibili() || !RISERVATE.includes(c.col)); if (!cs.length) return '';
+  const nome = c => { const r = (S[c.col] || []).find(x => x.id === c.id) || {}; return r.nome || r.titolo || r.descrizione || r.prodotto || r.numero || r.tipo || c.id; };
+  const riga = c => c.tipo === 'tenuto' ? "l'avevi cancellato qui, ma un altro dispositivo l'aveva cambiato: l'ho tenuto, con i suoi dati"
+    : c.tipo === 'rimesso' ? "un altro dispositivo l'aveva cancellato, ma qui l'avevi cambiato: l'ho rimesso, con i tuoi dati"
+    : c.conflitti.map(x => `<b>${esc(x.campo)}</b>: tenuto il tuo «${esc(valTxt(x.mio))}», l'altro aveva «${esc(valTxt(x.altro))}»`).join(' · ');
+  return `<section class="card note">${ic('triangle-alert')}<div><b>${cs.length === 1 ? 'Un dato cambiato' : cs.length + ' dati cambiati'} da due dispositivi insieme.</b> Le modifiche diverse le ho unite da solo; qui sotto quelle sulla stessa casella. Se serve, correggi il dato a mano.
+    <ul class="small">${cs.map(c => `<li>${fd(c.quando.slice(0, 10))} · ${esc(RACCOLTA[c.col] || c.col)} «${esc(String(nome(c)))}»: ${riga(c)}</li>`).join('')}</ul>
+    <button class="btn sm" data-act="conflittiVisti">${ic('check')}Ho visto</button></div></section>`;
+}
 // Quanto sono al sicuro i dati di questo dispositivo: ultima copia di sicurezza scaricata e archiviazione permanente del browser (store.js)
 function statoDati() {
   const u = ultimaCopia(), c = copiaDaFare(), gg = u ? diff(u, today()) : null;
@@ -75,6 +89,7 @@ function cloudSection() {
     <div class="syncbox ${sync.status}">${ic(st[0])}<div><b>${st[1]}</b><span>${sync.pending ? sync.pending + ' modifiche da inviare · ' : ''}${sync.lastSync ? 'ultimo aggiornamento ' + new Date(sync.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato'}${sync.error && sync.status === 'error' ? ' · ' + esc(sync.error) : ''}</span></div><button class="btn sm" data-act="syncNow">${ic('refresh-cw')}Ora</button></div>
     ${owner ? `<div class="invite"><div><span class="eyebrow">Codice di invito</span><div class="code mono">${esc(sync.farm.join_code || '…')}</div><p class="muted small">Il collaboratore installa l'app, crea il suo account e inserisce questo codice. Lo vedi solo tu: quando una persona lascia l'azienda, crea un nuovo codice.</p></div><div class="btns"><button class="btn sm" data-act="copy" data-txt="${esc(sync.farm.join_code || '')}">${ic('copy')}Copia</button><button class="btn sm ghost" data-act="newCode">${ic('refresh-cw')}Nuovo codice</button></div></div>` : ''}
     ${sync.scartate ? `<section class="card note">${ic('triangle-alert')}<div><b>${sync.scartate} ${sync.scartate === 1 ? 'modifica non inviata' : 'modifiche non inviate'}.</b> Il titolare ti ha messo in sola lettura prima che partissero: se ti servono, chiedigli di registrarle.</div></section>` : ''}
+    ${avvisiUnione()}
     <div class="card-h"><h3>Persone</h3><span class="count">${sync.members.length}</span></div>
     <div class="list">${sync.members.map(m => `<div class="row static"><span class="avatar">${esc((m.email || '?')[0].toUpperCase())}</span><span class="r-main"><b>${esc(m.email || 'utente')}${m.user_id === sync.user.id ? ' <span class="muted">(tu)</span>' : ''}</b><span>${ruoloTxt(m)} · dal ${fd((m.joined_at || '').slice(0, 10))}</span></span>${owner && m.role !== 'titolare' ? `<span class="btns"><select class="inp sm" data-act="memberRole" data-id="${m.user_id}" aria-label="Permessi di ${esc(m.email || 'utente')}">${Object.entries(PERMESSI).map(([k, l]) => `<option value="${k}"${sceltaDi(m) === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm ghost danger" data-act="removeMember" data-id="${m.user_id}">Rimuovi</button></span>` : ''}</div>`).join('')}</div>
     ${owner ? `<p class="muted small">Permessi: <b>Collaboratore</b> registra e vede fattura e foto degli interventi; <b>senza allegati</b> registra ma non vede fattura e foto; <b>Solo lettura</b> guarda campagna e stalla e non registra niente. I conti li vedi solo tu. Chi ha permessi ridotti non può togliersi da solo: lo togli tu.</p>` : soloLettura() ? `<p class="muted small">${ic('shield-check')} Sei in <b>sola lettura</b>: puoi guardare i dati ma non registrare.</p>` : ''}

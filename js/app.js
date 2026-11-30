@@ -497,6 +497,7 @@ async function clic(e) {
       }
       case 'wipe': return arm(b, 'Conferma: cancella tutto da questo dispositivo', () => store.wipeLocal());
       case 'syncNow': return store.syncNow();
+      case 'conflittiVisti': return store.togliConflitti();
       case 'findFarms': return store.findFarms();
       case 'attachFarm': {
         const go = async () => { try { await store.attachExisting(d.id, d.modo); toast('Collegato all\'azienda ' + sync.farm.name); } catch (err) { toast(traduci(err), 'err'); } render(); };

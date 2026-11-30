@@ -3,6 +3,7 @@ import { S, COLS, UI, bus } from './state.js';
 import { uid, lsGet, lsSet, debounce, today, diff } from './util.js';
 import { CONFIG } from './config.js';
 import { indirizzoPubblico } from './nativo.js';
+import { stabile, decidi, unisci } from './unione.js';
 
 const DBN = 'campoestalla', VER = 1;
 let idb = null;
@@ -49,6 +50,7 @@ export async function initStore() {
     sync.lastSync = await metaGet('lastSync') || null;
     const farm = await metaGet('farm'); if (farm) { sync.farm = farm; sync.perm = lsGet(permKey(), null); }
   }
+  sync.conflitti = conflitti().length;
   rebuild(); UI.loaded = true; schedule();
   proteggiDati();
   initCloud();
@@ -110,7 +112,19 @@ async function writeLocal(col, id, data, deleted) {
   if (deleted) mem[col].delete(id); else mem[col].set(id, Object.assign({}, data, { id }));
   rebuild([col]); schedule();
   if (idb) {
-    await tx(['records', 'outbox'], 'readwrite', t => { t.objectStore('records').put(rec); if (sync.farm) t.objectStore('outbox').put(rec); });
+    // Nella coda va anche la base: i dati com'erano prima della prima modifica non ancora inviata (dalla 1.82.0), per unire
+    // all'invio le modifiche fatte intanto da un altro dispositivo (unione.js). Modifiche di fila: resta la base della prima.
+    await tx(['records', 'outbox'], 'readwrite', t => {
+      const rs = t.objectStore('records'), os = t.objectStore('outbox');
+      if (!sync.farm) { rs.put(rec); return; }
+      // in 'records' senza la base (raddoppierebbe lo spazio e tornerebbe vecchia nella coda ricollegando l'azienda)
+      const q = Object.assign({}, rec), g = os.get(k);
+      g.onsuccess = () => {
+        if (g.result) { if ('base' in g.result) q.base = g.result.base; rs.put(rec); os.put(q); return; }
+        const v = rs.get(k);   // prima di scrivere il nuovo: la base è quello che c'era
+        v.onsuccess = () => { const p = v.result; if (p) q.base = p.deleted ? null : p.data; rs.put(rec); os.put(q); };
+      };
+    });
     if (sync.farm) { sync.pending = (await getAll('outbox')).length; emitSync(); syncSoon(); }
   }
   if (!protezione.stato && !chiesto) proteggiDati();
@@ -243,7 +257,7 @@ async function attachFarm(farmId, uploadLocal) {
     // true = tutto (azienda appena creata); una funzione = solo le registrazioni che la soddisfano
     const tutti = await getAll('records'), scelti = typeof uploadLocal === 'function' ? tutti.filter(uploadLocal) : tutti;
     const presi = new Set(scelti.map(r => r.k)), via = tutti.filter(r => !presi.has(r.k));   // esempi e impostazioni del dispositivo: lasciano il posto a quelli dell'azienda
-    await tx(['records', 'outbox'], 'readwrite', t => { scelti.forEach(r => t.objectStore('outbox').put(r)); via.forEach(r => t.objectStore('records').delete(r.k)); });
+    await tx(['records', 'outbox'], 'readwrite', t => { scelti.forEach(r => { const { base, ...q } = r; t.objectStore('outbox').put(q); }); via.forEach(r => t.objectStore('records').delete(r.k)); });
     via.forEach(r => mem[r.col] && mem[r.col].delete(r.id)); if (via.length) { rebuild(); schedule(); }
   } else {
     // entrando in un'azienda esistente, i dati locali vengono sostituiti da quelli condivisi
@@ -288,12 +302,70 @@ async function push() {
   if (soloLettura()) { sync.scartate = (sync.scartate || 0) + items.length; await tx(['outbox'], 'readwrite', t => t.objectStore('outbox').clear()); return; }
   for (let i = 0; i < items.length; i += 300) {
     const chunk = items.slice(i, i + 300);
-    const rows = chunk.map(r => ({ farm_id: sync.farm.id, col: r.col, id: r.id, data: r.data, deleted: !!r.deleted }));
+    // Unione con le modifiche di un altro dispositivo (1.82.0): per i record cambiati qui si legge prima la versione nel cloud.
+    // Resta scoperto il breve tempo fra questa lettura e l'invio: un terzo dispositivo che invia proprio lì si perde come
+    // prima (chiuderlo davvero vorrebbe l'unione sul server, con una funzione del database).
+    const rem = await remoti(chunk.filter(r => r.base !== undefined));
+    const dec = chunk.map(r => decidi(r, rem.get(r.k) || null));
+    const rows = chunk.map((r, i) => ({ farm_id: sync.farm.id, col: r.col, id: r.id, data: dec[i].data, deleted: dec[i].deleted }));
     const { error } = await sb.from('records').upsert(rows, { onConflict: 'farm_id,col,id' });
     if (error) throw error;
-    await tx(['outbox'], 'readwrite', t => { const os = t.objectStore('outbox'); chunk.forEach(r => { const g = os.get(r.k); g.onsuccess = () => { if (g.result && g.result.ts === r.ts) os.delete(r.k); }; }); });
+    const cambiati = [];
+    await tx(['outbox', 'records'], 'readwrite', t => {
+      const os = t.objectStore('outbox'), rs = t.objectStore('records');
+      chunk.forEach((r, i) => {
+        const g = os.get(r.k);
+        g.onsuccess = () => {
+          if (!g.result) return;
+          const d = dec[i];
+          if (g.result.ts !== r.ts) {
+            // Cambiato di nuovo durante l'invio: resta in coda, con base = quello che ora è nel cloud (d) e sopra le
+            // modifiche fatte intanto (differenza fra r e g.result), così al prossimo invio non si confonde con l'altro dispositivo
+            const n = g.result, base = d.deleted ? null : d.data;
+            const data = n.deleted ? n.data : unisci(r.deleted ? {} : r.data, n.data, d.deleted ? {} : d.data).data;
+            const rec = { k: r.k, col: r.col, id: r.id, data, deleted: !!n.deleted, ts: n.ts, base };
+            os.put(rec); rs.put({ k: r.k, col: r.col, id: r.id, data, deleted: !!n.deleted, ts: n.ts });
+            if (!n.deleted && stabile(data) !== stabile(n.data)) cambiati.push([n, { data, deleted: false }]);
+            return;
+          }
+          os.delete(r.k);
+          if (d.deleted !== !!r.deleted || stabile(d.data) !== stabile(r.data)) { rs.put({ k: r.k, col: r.col, id: r.id, data: d.data, deleted: d.deleted, ts: r.ts }); cambiati.push([r, d]); }
+        };
+      });
+    });
+    if (cambiati.length) {
+      // In memoria solo se c'è ancora quello che si è unito: un salvataggio arrivato intanto (writeLocal cambia la memoria
+      // prima di scrivere in IndexedDB) non va coperto per un momento con il valore vecchio
+      cambiati.forEach(([r, d]) => {
+        const m = mem[r.col]; if (!m) return;
+        const ora = m.get(r.id), era = r.deleted ? !ora : (ora && stabile(ora) === stabile(Object.assign({}, r.data, { id: r.id })));
+        if (!era) return;
+        if (d.deleted) m.delete(r.id); else m.set(r.id, Object.assign({}, d.data, { id: r.id }));
+      });
+      rebuild([...new Set(cambiati.map(([r]) => r.col))]); schedule();
+    }
+    const nuovi = chunk.map((r, i) => dec[i].avviso && { quando: new Date().toISOString(), col: r.col, id: r.id, tipo: dec[i].avviso.tipo, conflitti: dec[i].avviso.conflitti }).filter(Boolean);
+    if (nuovi.length) segnaConflitti(nuovi);
   }
 }
+// Versione nel cloud dei record in coda (per l'unione) → Map 'col/id' → { data, deleted }
+async function remoti(items) {
+  const out = new Map(); if (!items.length) return out;
+  const ids = [...new Set(items.map(r => r.id))];
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await sb.from('records').select('col,id,data,deleted').eq('farm_id', sync.farm.id).in('id', ids.slice(i, i + 100));
+    if (error) throw error;
+    (data || []).forEach(r => out.set(r.col + '/' + r.id, r));
+  }
+  return out;
+}
+// Avvisi delle modifiche dello stesso dato da due dispositivi (sul dispositivo, localStorage 'ces.conflitti', gli ultimi 30)
+export const conflitti = () => lsGet('ces.conflitti', []) || [];
+// valori accorciati: un elenco o un'impostazione grande riempirebbe localStorage e l'avviso si perderebbe senza dire niente
+const corto = v => { if (v === undefined || v === null) return v; const t = typeof v === 'object' ? JSON.stringify(v) : v; return typeof t === 'string' && t.length > 200 ? t.slice(0, 197) + '…' : v; };
+function segnaConflitti(nuovi) { nuovi.forEach(n => { n.conflitti = (n.conflitti || []).map(c => ({ campo: c.campo, mio: corto(c.mio), altro: corto(c.altro) })); }); lsSet('ces.conflitti', [...nuovi.reverse(), ...conflitti()].slice(0, 30)); sync.conflitti = conflitti().length; emitSync(); schedule(); }
+export function togliConflitti() { try { localStorage.removeItem('ces.conflitti'); } catch (e) { } sync.conflitti = 0; emitSync(); schedule(); }
+
 // Scarica le righe cambiate dopo `since` (solo delle raccolte `cols`, se date) → ora dell'ultima scaricata
 async function scarica(since, cols) {
   let maxTs = null;
@@ -323,8 +395,6 @@ async function pull() {
   if (maxTs) { sync.lastSync = maxTs; await metaSet('lastSync', maxTs); }
   if (!Array.isArray(note) || nuove.length) await metaSet('cols', COLS);
 }
-// JSON con le chiavi in ordine: il database (jsonb) può restituire le chiavi in un altro ordine
-const stabile = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, c) => { o[c] = x[c]; return o; }, {}) : x));
 async function applyRemote(rows) {
   if (!idb) return;
   const pend = new Set((await getAll('outbox')).map(r => r.k));
