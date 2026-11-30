@@ -14,7 +14,14 @@ function Collega($nome, $dest, $descr) {
   $l.Description = $descr
   $l.Save()
 }
-Set-Content -Encoding ASCII (Join-Path $D '01 Apri Campo e Stalla (sito).url') "[InternetShortcut]`r`nURL=https://cekku.github.io/CAMPO-E-STALLA/`r`n"
+$exe = Join-Path $env:LOCALAPPDATA 'Programs\Campo e Stalla\Campo e Stalla.exe'
+$urlSito = Join-Path $D '01 Apri Campo e Stalla (sito).url'
+if (Test-Path $exe) {
+  Collega '01 Apri Campo e Stalla (programma)' $exe "Il programma per il PC: finestra dell'app e icona vicino all'orologio"
+  if (Test-Path $urlSito) { Remove-Item $urlSito }
+} else {
+  Set-Content -Encoding ASCII $urlSito "[InternetShortcut]`r`nURL=https://cekku.github.io/CAMPO-E-STALLA/`r`n"
+}
 $S = Join-Path $R 'strumenti\archivio'
 Collega '02 Ponte del PC - riaccendi' (Join-Path $S 'Archivio - ponte riaccendi.bat') "Spegne e riaccende il collegamento fra l'app e l'archivio del PC"
 Collega '03 Ponte del PC - spegni' (Join-Path $S 'Archivio - ponte spegni.bat') "Spegne il ponte (riparte da solo entro 15 minuti)"
@@ -35,7 +42,10 @@ COSA APRO E QUANDO (Campo e Stalla)
 Tutto il resto della cartella è il programma: non serve aprirlo e non va spostato
 (il sito e le attività di Windows lo cercano lì).
 
-01  Il sito dell'app. Sul telefono usa l'app o il sito installato.
+01  Il programma (o il sito). Il programma parte da solo con Windows: icona vicino
+    all'orologio con lo stato del ponte e i comandi qui sotto.
+    Sul telefono usa l'app o il sito installato.
+    Le voci 02-07 si trovano anche nel menu dell'icona del programma.
 02  Quando l'app dice "il ponte del PC non risponde" o "versione vecchia",
     oppure dopo un aggiornamento del ponte.
 03  Solo se vuoi fermare il ponte (riparte da solo entro 15 minuti).

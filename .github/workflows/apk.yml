@@ -65,6 +65,7 @@ jobs:
           if gh release view "v$v" >/dev/null 2>&1; then
             gh release upload "v$v" Campo-e-Stalla.apk --clobber
           else
-            gh release create "v$v" Campo-e-Stalla.apk --target "$GITHUB_SHA" --title "Campo e Stalla $v - app Android" --notes "${NOTE:-App Android con i file della versione $v.}"
+            gh release create "v$v" Campo-e-Stalla.apk --target "$GITHUB_SHA" --title "Campo e Stalla $v - app Android" --notes "${NOTE:-App Android con i file della versione $v.}" \
+              || { sleep 5; gh release upload "v$v" Campo-e-Stalla.apk --clobber; }
           fi
           rm -rf "$GITHUB_WORKSPACE/../chiave-android"

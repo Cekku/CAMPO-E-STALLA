@@ -38,12 +38,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import archivio as A  # noqa: E402
 import copie as CS  # noqa: E402  copie di sicurezza dell'app (1.80.0)
 
-VERSIONE = 6          # 6 (1.84.0): copie vuote o molto più piccole rifiutate, originali dei Conti dall'archivio
+VERSIONE = 7          # 7 (1.86.0): ammesso il programma per il PC (campoestalla://app)
+# 6 (1.84.0): copie vuote o molto più piccole rifiutate, originali dei Conti dall'archivio
 PORTA = 1236
 ORIGINI = {
     'https://cekku.github.io',
     'http://localhost:8765',
     'http://127.0.0.1:8765',
+    'campoestalla://app',     # programma per il PC (app-pc/, 1.86.0)
 }
 HOST_OK = {f'127.0.0.1:{PORTA}', f'localhost:{PORTA}'}
 NON_APRIRE = {'.exe', '.msi', '.bat', '.cmd', '.com', '.ps1', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.wsh', '.hta',

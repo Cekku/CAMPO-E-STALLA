@@ -1,0 +1,76 @@
+# Crea l'installatore del programma per il PC (app-pc/, Electron) e lo mette nella Release v<versione>, con latest.yml per gli aggiornamenti.
+# Le pagine stanno dentro il programma (scelta di Marco del 30/11/2026): parte da solo dopo ogni pubblicazione riuscita del sito
+# (prove passate), solo se la Release di quella versione non ha ancora l'installatore. A mano: Actions → Programma per il PC → Run workflow.
+name: Programma per il PC
+
+on:
+  workflow_run:
+    workflows: ['Prove e pubblicazione']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      note:
+        description: Testo della Release (facoltativo)
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-pc
+  cancel-in-progress: false
+
+jobs:
+  installatore:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Versione e Release
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n "s/.*VERSION = '\([0-9.]*\)'.*/\1/p" js/version.js)
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && gh release view "v$v" --json assets -q '.assets[].name' 2>/dev/null | grep -q '^latest.yml$'; then
+            echo "La Release v$v ha già l'installatore"; echo "salta=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v5
+        if: steps.v.outputs.salta != '1'
+        with:
+          node-version: '22'
+
+      - name: Installatore
+        if: steps.v.outputs.salta != '1'
+        working-directory: app-pc
+        run: |
+          npm ci --no-audit --no-fund
+          node prepara.mjs
+          node installatore.mjs
+          ls -la dist
+
+      - name: Release
+        if: steps.v.outputs.salta != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTE: ${{ inputs.note }}
+          V: ${{ steps.v.outputs.v }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          cd app-pc/dist
+          f="Campo-e-Stalla-PC-Setup.exe Campo-e-Stalla-PC-Setup.exe.blockmap latest.yml"
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" $f --clobber
+          else
+            gh release create "v$V" $f --target "$SHA" --title "Campo e Stalla $V" --notes "${NOTE:-Programma per il PC (Campo-e-Stalla-PC-Setup.exe) con le pagine della versione $V.}" \
+              || { sleep 5; gh release upload "v$V" $f --clobber; }
+          fi

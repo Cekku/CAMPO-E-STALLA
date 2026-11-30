@@ -20,6 +20,7 @@ ORIGINI = {
     'https://cekku.github.io',
     'http://localhost:8765',
     'http://127.0.0.1:8765',
+    'campoestalla://app',     # programma per il PC (app-pc/, 1.86.0)
 }
 PERCORSI = {('GET', '/v1/models'), ('POST', '/v1/chat/completions')}
 

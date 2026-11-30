@@ -1,0 +1,44 @@
+{
+  "name": "campo-e-stalla-pc",
+  "productName": "Campo e Stalla",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Programma per il PC di Campo e Stalla: l'app in una finestra, il ponte dell'archivio e i giri dell'archivio",
+  "author": "Az. Agr. Cecutti",
+  "main": "main.js",
+  "scripts": {
+    "prepara": "node prepara.mjs",
+    "avvia": "node prepara.mjs && electron .",
+    "installatore": "node prepara.mjs && node installatore.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.3.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "it.cecutti.campoestalla.pc",
+    "productName": "Campo e Stalla",
+    "copyright": "Az. Agr. Cecutti",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "lavori.js", "icona.js", "package.json", "sito/**/*", "build/icon.png"],
+    "asar": true,
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Campo-e-Stalla-PC-Setup.${ext}",
+      "shortcutName": "Campo e Stalla",
+      "uninstallDisplayName": "Campo e Stalla",
+      "createDesktopShortcut": "always",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [{ "provider": "github", "owner": "Cekku", "repo": "CAMPO-E-STALLA", "releaseType": "release" }]
+  }
+}

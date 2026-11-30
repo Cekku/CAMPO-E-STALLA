@@ -14,7 +14,7 @@ import { previsione } from './razauto.js';
 import { isTrattore, compDi, stato } from './trattori.js';
 import { statoPagamento } from './conti/banca.js';
 import { contiVisibili } from './views/conti.js';
-import { nativa } from './nativo.js';
+import { nativa, pc } from './nativo.js';
 import { stabile } from './unione.js';
 import { TIPI, tipiDi, sceltePredefinite, vociScadenza, VOCI_MAX } from '../supabase/functions/_shared/avvisi.js';
 
@@ -233,6 +233,7 @@ export function avvisiSection() {
   const s = store.sync;
   if (!s.farm || !s.user) return sez(`<p class="muted small">Per gli avvisi serve l'azienda collegata online (Sincronizzazione, più sotto).</p>`);
   if (nativa) return sez(`<p class="muted small">Dentro l'app Android gli avvisi non arrivano ancora. Per averli subito apri il sito con Chrome (cekku.github.io/CAMPO-E-STALLA), menu ⋮ → <b>Installa app</b>, accedi e attivali da qui.</p>`);
+  if (pc) return sez(`<p class="muted small">Gli avvisi arrivano sul telefono: attivali da qui aprendo l'app sul telefono. Il programma del PC non li riceve.</p>`);
   if (!supportato()) return sez(`<p class="muted small">Questo browser non può ricevere avvisi. Su iPhone: aggiungi il sito alla schermata Home (Condividi → Aggiungi a Home) e aprilo da lì.</p>`);
   if (!PUSH.caricato || PUSH.per !== chiDi()) { PUSH.caricato = false; PUSH.per = chiDi(); caricaStato(); return sez(`<p class="muted small">Controllo…</p>`); }
   const err = PUSH.errore ? `<p class="small" style="color:var(--bad)">${esc(PUSH.errore)}</p>` : '';

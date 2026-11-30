@@ -201,6 +201,15 @@ Dal collegamento passano solo richieste di cartografia catastale pubblica. L'ele
 - **Android (Chrome), senza installare file**: apri l'indirizzo, tocca *Installa l'app* nella schermata Oggi o dal menu ⋮ → *Installa app*.
 - **iPhone (Safari)**: tocca Condividi → *Aggiungi alla schermata Home*.
 
+## Programma per il PC
+
+Sul computer dell'azienda si può installare un programma che apre l'app in una finestra e fa da solo i lavori dell'archivio.
+
+- **Installare**: dalle Release del progetto (https://github.com/Cekku/CAMPO-E-STALLA/releases) scarica `Campo-e-Stalla-PC-Setup.exe` e aprilo. Non serve essere amministratore. Si aggiorna da solo: la versione nuova si mette quando la finestra è chiusa da 10 minuti, o subito con "Aggiorna ora" dall'icona.
+- **Cosa fa**: parte con Windows e resta vicino all'orologio, anche a finestra chiusa. Il pallino dell'icona dice come sta il ponte (verde acceso, rosso spento, grigio spento da te, giallo controllo). Con il tasto destro: apri l'app, riaccendi o spegni il ponte, leggi i file nuovi, scansiona tutto, apri le cartelle e i registri, accendi l'IA sul PC.
+- **Da solo**: tiene acceso il ponte, legge i file nuovi ogni 2 ore (dalle 7 alle 21:30) e una volta al giorno rilegge le scansioni vecchie. Al primo avvio spegne le tre attività di Windows dei documenti; si rimettono da icona → Impostazioni.
+- I file `.bat` della cartella `strumenti` restano e funzionano ancora, come riserva. Gli avvisi sul telefono non arrivano nel programma del PC: si attivano dal telefono.
+
 ## Dati da Alpro, MooMonitor e altri sistemi di stalla
 
 Esporta dal programma della sala di mungitura o dei collari un file CSV con una riga per vacca e per giorno (numero o matricola, data, latte, ruminazione, attività). In **Stalla → Indici e benessere → Importa CSV** l'app riconosce le colonne e abbina gli animali per matricola, **numero aziendale** (da inserire nella scheda del capo) o nome.

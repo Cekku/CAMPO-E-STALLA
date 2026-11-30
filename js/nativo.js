@@ -10,8 +10,11 @@ const P = nativa ? CAP.Plugins : {};
 export const SITO = 'https://cekku.github.io/CAMPO-E-STALLA/';
 const RILASCI = 'https://github.com/Cekku/CAMPO-E-STALLA/releases/latest';
 
-/** Indirizzo per i collegamenti nelle mail (conferma account, nuova password): nell'app è quello del sito. */
-export const indirizzoPubblico = () => nativa ? SITO : location.origin + location.pathname;
+/** Programma per il PC (app-pc/, Electron, 1.86.0): pagine dentro il programma, indirizzo campoestalla://app. */
+export const pc = location.protocol === 'campoestalla:';
+
+/** Indirizzo per i collegamenti nelle mail (conferma account, nuova password): nell'app e nel programma del PC è quello del sito. */
+export const indirizzoPubblico = () => nativa || pc ? SITO : location.origin + location.pathname;
 
 const base64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => ko(r.error); r.readAsDataURL(blob); });
 
@@ -56,9 +59,11 @@ export async function controllaAggiornamento(versione) {
   if (!nativa || !navigator.onLine) return;
   try {
     try { const info = await P.App.getInfo(); if (info && info.version) versione = info.version; } catch (e) { }
-    const r = await fetch('https://api.github.com/repos/Cekku/CAMPO-E-STALLA/releases/latest', { cache: 'no-store' }); if (!r.ok) return;
-    const nuova = String((await r.json()).tag_name || '').replace(/^v/, '');
-    if (nuova && piuNuova(nuova, versione)) avvisoFisso(`C'è l'app nuova (${nuova})`, 'Scarica', () => window.open(RILASCI, '_blank'));
+    // dalla 1.86.0 ogni versione ha la sua Release (programma per il PC): conta solo l'ultima che ha dentro l'APK
+    const r = await fetch('https://api.github.com/repos/Cekku/CAMPO-E-STALLA/releases?per_page=20', { cache: 'no-store' }); if (!r.ok) return;
+    const rel = (await r.json()).find(x => !x.draft && !x.prerelease && (x.assets || []).some(a => /\.apk$/i.test(a.name)));
+    const nuova = rel ? String(rel.tag_name || '').replace(/^v/, '') : '';
+    if (nuova && piuNuova(nuova, versione)) avvisoFisso(`C'è l'app nuova (${nuova})`, 'Scarica', () => window.open(rel.html_url || RILASCI, '_blank'));
   } catch (e) { }
 }
 

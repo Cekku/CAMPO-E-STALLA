@@ -19,6 +19,7 @@ Partono solo se l'app Claude è aperta; se era chiusa, partono alla prima apertu
 ## 2. Attività di Windows sul PC (Utilità di pianificazione)
 
 Dell'utente, senza privilegi. Si vedono e si fermano da "Utilità di pianificazione" di Windows.
+**Dalla 1.86.0, con il programma per il PC installato (sezione 2b), le prime tre (file nuovi, scansioni vecchie, ponte) sono spente** e i lavori li fa il programma, con gli stessi orari; la rilettura delle scansioni vecchie è una volta al giorno invece che a ogni accesso. Si riaccendono da icona → Impostazioni → "Ridai i lavori alle attività di Windows".
 
 | Nome | Quando | Cosa fa | Note |
 |---|---|---|---|
@@ -26,6 +27,17 @@ Dell'utente, senza privilegi. Si vedono e si fermano da "Utilità di pianificazi
 | Archivio documenti - scansioni vecchie | 10 minuti dopo l'accesso a Windows | Rilegge con la lettura ottica le scansioni vecchie, al massimo 2 ore | registro `ArchivioAzienda\ocr-avvio-log.txt` |
 | Archivio documenti - ponte | all'accesso e poi ogni 15 minuti | Tiene acceso il ponte fra l'app e l'archivio (porta 1236); ogni 10 minuti chiude i programmi rimasti accesi per sbaglio (server delle prove da più di 6 ore, processi orfani) | registro `ArchivioAzienda\ponte-log.txt`; spegnere con `Archivio - ponte spegni.bat` |
 | Campo e Stalla - sicurezza del PC | lunedì alle 7:00 | Controlla Python, pacchetti, porte aperte, Defender, firewall, aggiornamenti di Windows e dati a rischio nel repository; manda il risultato al controllo di Supabase | resoconto in app: Archivio → Sicurezza (`.claude/rules/sicurezza.md`) |
+
+## 2b. Programma per il PC (dalla 1.86.0, `app-pc/`, Electron)
+
+Parte con Windows, nascosto vicino all'orologio, e resta acceso anche a finestra chiusa. Al primo avvio dell'installato spegne (senza cancellarle) le tre attività di Windows dei documenti.
+
+| Nome | Quando | Cosa fa |
+|---|---|---|
+| Ponte dell'archivio | controllato ogni minuto | Avvia `ponte-guardiano.py` e lo riaccende se è caduto; "Spegni" dall'icona lo lascia spento finché non lo riaccendi |
+| File nuovi dell'archivio | ogni 2 ore dalle 7 alle 21:30 | `archivio.py nuovi --log` (come l'attività di Windows); registro dei giri `ArchivioAzienda\programma-pc-log.txt` |
+| Scansioni vecchie | una volta al giorno, 10 minuti dopo l'avvio | `archivio.py ocr-avvio --minuti 120`, al massimo 2 ore |
+| Controllo aggiornamenti | ogni 3 ore | Cerca una versione nuova nelle Release; la mette quando la finestra è chiusa da 10 minuti, o subito con "Aggiorna ora" dall'icona |
 
 ## 3. Supabase (nel cloud, anche a PC spento)
 
@@ -43,6 +55,7 @@ Programmate con `pg_cron`; per vederle: `select * from cron.job;` nell'editor SQ
 |---|---|---|
 | Prove e pubblicazione (`.github/workflows/pubblica.yml`) | a ogni invio su `main` | Mette TypeScript (`npm ci`) e fa girare `npm test`, compreso il controllo dei tipi dei Conti e dei lettori (`prove/tipi.test.mjs`, dal 27/11/2026); **il sito si pubblica solo se le prove passano**, altrimenti resta com'era e arriva una email |
 | APK Android (`.github/workflows/apk.yml`) | a ogni invio che tocca `app-android/`, o a mano | Crea e firma l'app Android e la mette nella Release della versione |
+| Programma per il PC (`.github/workflows/app-pc.yml`) | dopo ogni pubblicazione riuscita del sito su `main`, o a mano (Run workflow) | Crea l'installatore Windows e lo mette nella Release `v<versione>` con `latest.yml`, se non c'è già |
 
 ## 5. Dentro l'app (sui dispositivi, mentre l'app è aperta)
 
