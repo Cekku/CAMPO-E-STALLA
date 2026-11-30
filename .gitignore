@@ -20,6 +20,10 @@ prova-*.html
 prova-*/
 campo-e-stalla-*.json
 
+# cartella dei collegamenti per Marco (percorsi del suo PC) e appunti che restano solo sul PC (30/11/2026)
+/00 DA APRIRE/
+/appunti-locali/
+
 # indice di lavoro dello scarico delle etichette dei fitosanitari
 strumenti/fitosanitari/etichette-indice.json
 

@@ -35,5 +35,5 @@ Chiesto da Marco: una pagina al giorno con riassunto, analisi e prospettive degl
 
 ## Prove
 
-- Lettori provati con il Node di LM Studio sulle pagine vere salvate in `prova-mercati/` (fuori dal repository, `.gitignore` `prova-*/`): 9 serie su 9, feed di Ruminantia (10) e CLAL (20).
+- Lettori provati con il Node di LM Studio sulle pagine vere salvate in `appunti-locali/prova-mercati/` (fuori dal repository, `.gitignore` `prova-*/`): 9 serie su 9, feed di Ruminantia (10) e CLAL (20).
 - **Non provato**: la funzione pubblicata (Deno non c'è sul PC: sintassi controllata con `node --experimental-strip-types --check`), pg_cron, Claude vero.
