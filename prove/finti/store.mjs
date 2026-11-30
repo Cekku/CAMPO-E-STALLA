@@ -19,5 +19,5 @@ export const sync = { mode: 'local', farm: null, user: null, members: [] };
 export const soloLettura = () => !!(sync.farm && sync.perm && sync.perm.role === 'lettore');
 export const onSync = () => { };
 export const cloudConfig = () => null;
-export const puoAllegati = () => !sync.farm;   // come quello vero: senza azienda collegata gli allegati si vedono
+export const puoAllegati = () => !sync.farm || !sync.perm || sync.perm.role === 'titolare' || (sync.perm.role === 'membro' && sync.perm.allegati !== false);   // come quello vero
 export const schemaVersion = () => 0;

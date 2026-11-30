@@ -38,7 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import archivio as A  # noqa: E402
 import copie as CS  # noqa: E402  copie di sicurezza dell'app (1.80.0)
 
-VERSIONE = 5
+VERSIONE = 6          # 6 (1.84.0): copie vuote o molto più piccole rifiutate, originali dei Conti dall'archivio
 PORTA = 1236
 ORIGINI = {
     'https://cekku.github.io',
@@ -615,6 +615,8 @@ def accendi_ia(corpo):
 
 
 # ---------------------------------------------------------------- server
+
+CS.DA_ARCHIVIO = lambda id_: file_doc(id_)[2]      # copie di sicurezza: originali dei Conti che il browser non ha (1.84.0)
 
 LETTURE = {'/stato': stato, '/aree': aree, '/valori': valori, '/documenti': documenti, '/registro': registro, '/ia': stato_ia,
            '/copie': CS.elenco}

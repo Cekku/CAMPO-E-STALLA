@@ -26,7 +26,7 @@ const CARTELLA = arg('--cartella') || process.env.CES_COPIE || join(homedir(), '
 const URL_SITO = arg('--url');
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 const MASSIMO = 10 * 60e3;   // la prova intera; il ponte la ferma comunque dopo 15 minuti
-const { allegatiDi, attesi, confronta } = await import(pathToFileURL(join(RADICE, 'js', 'copia-conta.js')).href);
+const { allegatiDi, attesi, confronta, difettoCopia } = await import(pathToFileURL(join(RADICE, 'js', 'copia-conta.js')).href);
 const COLS = await (async () => { const t = readFileSync(join(RADICE, 'js', 'state.js'), 'utf8'); const m = t.match(/export const COLS = \[([^\]]*)\]/); return m[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1)); })();
 
 const aperti = []; let profilo = null;
@@ -114,6 +114,18 @@ async function principale() {
   if (!nome) throw new Error('nessuna copia nella cartella ' + CARTELLA);
   const tutto = JSON.parse(gunzipSync(readFileSync(join(CARTELLA, nome))).toString('utf8'));
   const { _copia: meta, ...dati } = tutto;
+  // una copia vuota o molto più piccola della precedente non deve dare "ok" (30/11/2026: "ok" con 1 registrazione su 1)
+  // come ultima_buona di copie.py: la più recente prima di questa, non rovinata e non quasi vuota
+  let copiaPrima = null;
+  for (const prec of nomi.filter(n => n < nome).reverse()) {
+    try {
+      const m = JSON.parse(gunzipSync(readFileSync(join(CARTELLA, prec))).toString('utf8'))._copia;
+      const tot = m && m.conteggi ? Object.values(m.conteggi).reduce((s, x) => s + x, 0) : 0, vere = m && m.vere != null ? m.vere : (tot > 1 ? tot : 0);
+      if (vere > 0) { copiaPrima = { nome: prec, registrazioni: tot }; break; }
+    } catch {}
+  }
+  const difetto = difettoCopia(dati, copiaPrima);
+  if (difetto) throw new Error(`la copia ${nome} ${difetto}: non è una copia buona, rifai "Copia sul PC ora" dal dispositivo con l'azienda collegata`);
   const att = attesi(dati, COLS);
   const all = controllaAllegati(dati);
 

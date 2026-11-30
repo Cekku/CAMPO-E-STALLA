@@ -43,6 +43,16 @@ t('7 giorni: sì', K.dovuta('2026-11-18', '2026-11-25', 7));
 t('con l\'ora', !K.dovuta('2026-11-24T23:50:00Z', '2026-11-25', 7));
 t('30 giorni per la prova', K.dovuta('2026-10-26', '2026-11-25', 30) && !K.dovuta('2026-10-27', '2026-11-25', 30));
 
+sezione('3b. Copie vuote o troppo piccole (1.84.0)');
+// lo stato della copia (econfig copia-pc) non conta: c'è anche in un browser vuoto
+t('solo lo stato = 0', K.registrazioniVere({ econfig: [{ id: 'copia-pc' }], campi: [] }) === 0);
+t('vere', K.registrazioniVere(finti) === 9, K.registrazioniVere(finti));   // 2 campi + 2 note (anche quella senza id) + 3 econfig + 2 errori = 9
+t('metà esatta va bene', !K.troppoPiccola(50, 100) && K.troppoPiccola(49, 100) && !K.troppoPiccola(1, 0));
+t('difetto: vuota', /vuota/.test(K.difettoCopia({ econfig: [{ id: 'copia-pc' }] }, null)));
+// come il caso del 30/11/2026 (21.247 registrazioni nella copia prima), con una registrazione in più dello stato: 2 in tutto
+t('difetto: piccola', /2 registrazioni contro 21247/.test(K.difettoCopia({ econfig: [{ id: 'copia-pc' }, { id: 'x' }] }, { nome: 'copia-2026-11-29.json.gz', registrazioni: 21247 })));
+t('difetto: nessuno', K.difettoCopia(finti, { nome: 'p', registrazioni: 12 }) === '' && K.difettoCopia(finti, null) === '');
+
 /* ---------------------------------------------------------------- */
 sezione('4. Invio al ponte (ponte finto)');
 {
@@ -60,8 +70,17 @@ sezione('4. Invio al ponte (ponte finto)');
     if (p === '/copia/prova') return r({ avviata: true, in_corso: true });
     return new Response('{"errore":"richiesta sconosciuta"}', { status: 404 });
   };
-  S.campi = finti.campi; S.note = finti.note; S.econfig = [...finti.econfig];
   const CP = await import(ROOT + '/copia-pc.js');
+  const { sync } = await import(ROOT + '/store.js');
+  // 1.84.0: da un browser in modo locale (come quello di prova del 30/11/2026) niente copia, nemmeno dal pulsante
+  S.econfig = [{ id: 'copia-pc', giorno: '2026-11-20' }];
+  let err0 = ''; try { await CP.copiaSulPC(); } catch (e) { err0 = e.message; }
+  t('modo locale: niente copia', /azienda collegata/.test(err0) && !chiamate.length, err0);
+  // collegata ma vuota (c'è solo lo stato della copia): niente copia
+  sync.mode = 'cloud'; sync.farm = { id: 'f' }; sync.status = 'ok'; sync.pending = 0;
+  err0 = ''; try { await CP.copiaSulPC(); } catch (e) { err0 = e.message; }
+  t('vuota: niente copia', /niente da copiare/.test(err0) && !chiamate.length, err0);
+  S.campi = finti.campi; S.note = finti.note; S.econfig = [...finti.econfig];
   const c = await CP.copiaSulPC();
   const copia = chiamate.find(x => x.p === '/copia');
   t('manda tutte le raccolte', copia && copia.corpo.dati.campi.length === 2 && Array.isArray(copia.corpo.dati.fatture) && copia.corpo.versione, copia && Object.keys(copia.corpo));
@@ -101,8 +120,22 @@ sezione('4. Invio al ponte (ponte finto)');
   await CP.copiaSulPC();
   t('motivo della prova non partita', /Node/.test(CP.stato().provaErrore || '') && !CP.stato().provaChiesta, CP.stato());
   globalThis.fetch = vero;
+  // il ponte rifiuta la copia (molto più piccola dell'ultima): il suo testo arriva com'è e lo stato resta quello di prima
+  const primaDelRifiuto = JSON.stringify((({ rifiutata, ...x }) => x)(CP.stato()));
+  globalThis.fetch = async (url, o) => { if (new URL(url).pathname === '/copia') return new Response('{"errore":"copia rifiutata: ha 9 registrazioni, l\'ultima copia sul PC ne ha 100"}', { status: 409 }); return vero(url, o); };
+  err = ''; try { await CP.copiaSulPC(); } catch (e) { err = e.message; }
+  const dopo = CP.stato(), { rifiutata, ...resto } = dopo;
+  t('rifiuto del ponte', /copia rifiutata/.test(err) && rifiutata && rifiutata.giorno === '2026-11-25' && /copia rifiutata/.test(rifiutata.motivo) && JSON.stringify(resto) === primaDelRifiuto, dopo);
+  // il rifiuto è fra le cose da controllare del Centro
+  const AU = await import(ROOT + '/automazioni.js'), def = AU.elenco().find(x => x.id === 'copia-pc');
+  t('rifiuto da controllare', def.dubbi().some(x => /non salvata il 2026-11-25/.test(x.testo) && /copia rifiutata/.test(x.proposta)), def.dubbi());
+  // originali presi dall'archivio del PC: si contano
+  globalThis.fetch = async (url, o) => { if (new URL(url).pathname === '/copia') return new Response(JSON.stringify({ file: 'copia-2026-11-25.json.gz', registrazioni: 9, mancanti: [], dal_pc: 2, tolte: [] }), { status: 200 }); return vero(url, o); };
+  const c3 = await CP.copiaSulPC();
+  t('presi dal PC', c3.dalPC === 2 && CP.stato().dalPC === 2, c3);
+  t('rifiuto tolto dopo una copia buona', CP.stato().rifiutata === null && !def.dubbi().some(x => /non salvata/.test(x.testo)), CP.stato());
+  globalThis.fetch = vero;
   // sincronizzazione non finita: niente copia (anche dal pulsante)
-  const { sync } = await import(ROOT + '/store.js');
   sync.mode = 'cloud'; sync.farm = { id: 'f' }; sync.status = 'sincronizzo'; chiamate.length = 0; err = '';
   try { await CP.copiaSulPC(); } catch (e) { err = e.message; }
   t('aspetta la sincronizzazione', /sincronizzazione/.test(err) && !chiamate.length, err);

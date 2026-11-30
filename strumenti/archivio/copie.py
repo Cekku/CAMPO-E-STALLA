@@ -13,6 +13,11 @@ che la cartella non ha ancora (POST /copia/allegato). Qui si salvano, fuori dal 
 Si tengono le copie più recenti di ognuna delle ultime 8 settimane e di ognuno degli ultimi 12 mesi (da_tenere).
 Gli allegati non si cancellano mai (sono pochi e ogni copia li può nominare).
 
+Dalla 1.84.0 (difetto del 30/11/2026: due copie quasi vuote da un browser di prova hanno preso il posto di quella buona
+dello stesso giorno): una copia vuota (solo lo stato della copia stessa) o con meno della metà delle registrazioni
+dell'ultima copia salvata si rifiuta (409). Gli originali dei Conti che il browser non ha si prendono dall'archivio
+del PC (DA_ARCHIVIO, messo dal ponte), controllando che l'impronta sia quella del file.
+
 Prova: python copie.py --prova   (cartella temporanea, dati finti; la lancia anche npm test)
 """
 import base64
@@ -34,6 +39,8 @@ MAX_ALLEGATO = 30 * 1024 * 1024
 NOME = re.compile(r'^copia-(\d{4}-\d{2}-\d{2})\.json\.gz$')
 ID_ALLEGATO = re.compile(r'^(conti/)?[A-Za-z0-9_-]{1,100}$')
 _LOCK = threading.Lock()
+SOGLIA_PICCOLA = 0.5          # come troppoPiccola di js/copia-conta.js
+DA_ARCHIVIO = None            # id del catalogo o impronta → byte del file (il ponte ci mette file_doc); None = niente archivio
 
 
 class Errore(Exception):
@@ -136,6 +143,77 @@ def conteggi(dati):
     return {c: len(v) for c, v in dati.items() if isinstance(v, list) and not c.startswith('_')}
 
 
+def registrazioni_vere(dati):
+    """Registrazioni tranne lo stato della copia stessa (econfig "copia-pc"), che c'è anche in un browser vuoto.
+    Uguale a registrazioniVere di js/copia-conta.js."""
+    n = 0
+    for c, v in dati.items():
+        if isinstance(v, list) and not c.startswith('_'):
+            n += sum(1 for r in v if not (c == 'econfig' and isinstance(r, dict) and r.get('id') == 'copia-pc'))
+    return n
+
+
+def troppo_piccola(n, prima):
+    """Una copia di n registrazioni è troppo piccola rispetto a quella prima? Uguale a troppoPiccola di js/copia-conta.js."""
+    return bool(prima) and prima > 0 and n < prima * SOGLIA_PICCOLA
+
+
+def _meta(f, st=None):
+    """Dati "_copia" di un file di copia (letti una volta, poi in memoria finché il file non cambia)."""
+    st = st or f.stat()
+    chiave = (f.name, st.st_mtime_ns, st.st_size)
+    meta = _META.get(chiave)
+    if meta is None:
+        try:
+            with gzip.open(f, 'rb') as g:          # "_copia" è in fondo: si legge tutta una volta
+                meta = json.loads(g.read().decode('utf-8')).get('_copia') or {}
+        except (OSError, ValueError, EOFError):
+            meta = {'rovinata': True}
+        _META[chiave] = meta
+    return meta
+
+
+def ultima_buona(oggi):
+    """(data, registrazioni) dell'ultima copia non rovinata, non vuota, con data fino a oggi, o (None, 0)."""
+    for d, f in sorted(_date_copie().items(), reverse=True):
+        if d > oggi.isoformat():
+            continue
+        try:
+            m = _meta(f)
+        except OSError:
+            continue
+        tot = sum((m.get('conteggi') or {}).values())
+        vere = m.get('vere', tot if tot > 1 else 0)    # copie di prima della 1.84.0: una sola registrazione = solo lo stato
+        if not m.get('rovinata') and vere > 0:         # una copia quasi vuota non fa da metro (revisione 1.84.0)
+            return d, tot
+    return None, 0
+
+
+def _dall_archivio(mancanti, dati):
+    """Originali dei Conti ("conti/<impronta>") che il browser non ha: presi dall'archivio del PC se il file c'è e ha
+    proprio quell'impronta (sha256). Toglie da mancanti quelli presi → quanti presi."""
+    if not DA_ARCHIVIO:
+        return 0
+    doc = {r.get('impronta'): r.get('archivio') for r in (dati.get('econfig') or [])
+           if isinstance(r, dict) and str(r.get('id', '')).startswith('do-')}
+    presi = 0
+    for a in list(mancanti):
+        if not a['id'].startswith('conti/'):
+            continue
+        imp = a['id'][6:]
+        for chi in [x for x in (doc.get(imp), imp) if x]:
+            try:
+                b = DA_ARCHIVIO(str(chi))
+            except Exception:                       # non nel catalogo, riservato, file spostato: resta mancante
+                continue
+            if b and len(b) <= MAX_ALLEGATO and hashlib.sha256(b).hexdigest() == imp:
+                _salva_byte(a['id'], a.get('tipo') or '', b)
+                mancanti.remove(a)
+                presi += 1
+                break
+    return presi
+
+
 def salva_copia(corpo, oggi=None):
     """POST /copia {dati: {raccolta: [registrazioni]}, versione, quando} → {file, conteggi, registrazioni, allegati, mancanti, tolte}."""
     if not isinstance(corpo, dict) or not isinstance(corpo.get('dati'), dict):
@@ -145,20 +223,27 @@ def salva_copia(corpo, oggi=None):
         if not isinstance(c, str) or not re.fullmatch(r'[a-z]{1,30}', c) or not isinstance(v, list):
             raise Errore(400, f'raccolta non valida: {str(c)[:40]}')
     n = conteggi(dati)
-    if not sum(n.values()):
-        raise Errore(400, 'la copia è vuota')
+    if not sum(n.values()) or not registrazioni_vere(dati):
+        raise Errore(400, "la copia è vuota: su questo dispositivo non ci sono i dati dell'azienda")
     oggi = oggi or dt.date.today()
+    tot = sum(n.values())
     alleg = allegati_di(dati)
     meta = {'quando': dt.datetime.now().isoformat(timespec='seconds'), 'versione': str(corpo.get('versione') or '')[:20],
-            'dispositivo': str(corpo.get('quando') or '')[:40], 'conteggi': n, 'allegati': len(alleg)}
+            'dispositivo': str(corpo.get('quando') or '')[:40], 'conteggi': n, 'vere': registrazioni_vere(dati), 'allegati': len(alleg)}
     testo = json.dumps(dict(dati, _copia=meta), ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     nome = f'copia-{oggi.isoformat()}.json.gz'
     with _LOCK:
+        d_prima, prima = ultima_buona(oggi)
+        if troppo_piccola(tot, prima):
+            raise Errore(409, f"copia rifiutata: ha {tot} registrazioni, l'ultima copia sul PC (del {d_prima}) ne ha {prima}. "
+                              "Non la salvo per non perdere quella buona: fai la copia dal dispositivo con l'azienda collegata "
+                              "e la sincronizzazione finita.")
         _scrivi(_cartella() / nome, gzip.compress(testo, 6))
         tolte = ruota(oggi)
     ind = _indice()
     mancanti = [{'id': i, 'tipo': t} for i, t in alleg.items() if i not in ind or not file_allegato(i).exists()]
-    return {'file': nome, 'conteggi': n, 'registrazioni': sum(n.values()), 'allegati': len(alleg), 'mancanti': mancanti, 'tolte': tolte}
+    dal_pc = _dall_archivio(mancanti, dati)
+    return {'file': nome, 'conteggi': n, 'registrazioni': tot, 'allegati': len(alleg), 'mancanti': mancanti, 'dal_pc': dal_pc, 'tolte': tolte}
 
 
 def salva_allegato(corpo):
@@ -179,11 +264,21 @@ def salva_allegato(corpo):
             raise Errore(400, 'allegato vuoto')
         if len(b) > MAX_ALLEGATO:
             raise Errore(413, 'allegato troppo grande')
-        _scrivi(f, b)
-        ind[id_] = {'tipo': str(corpo.get('tipo') or '')[:100], 'byte': len(b), 'sha256': hashlib.sha256(b).hexdigest(),
-                    'quando': dt.datetime.now().isoformat(timespec='seconds')}
-        _scrivi(_cartella() / 'allegati' / 'indice.json', json.dumps(ind, ensure_ascii=False, indent=0).encode('utf-8'))
+        _scrivi_allegato(ind, id_, corpo.get('tipo'), b)
     return {'id': id_, 'byte': len(b), 'gia': False}
+
+
+def _scrivi_allegato(ind, id_, tipo, b):
+    """File e riga dell'indice (chi la chiama tiene _LOCK)."""
+    _scrivi(file_allegato(id_), b)
+    ind[id_] = {'tipo': str(tipo or '')[:100], 'byte': len(b), 'sha256': hashlib.sha256(b).hexdigest(),
+                'quando': dt.datetime.now().isoformat(timespec='seconds')}
+    _scrivi(_cartella() / 'allegati' / 'indice.json', json.dumps(ind, ensure_ascii=False, indent=0).encode('utf-8'))
+
+
+def _salva_byte(id_, tipo, b):
+    with _LOCK:
+        _scrivi_allegato(_indice(), id_, tipo, b)
 
 
 def leggi_copia(nome):
@@ -209,15 +304,7 @@ def elenco(_q=None):
             st = f.stat()
         except OSError:                             # tolta in questo momento dalla rotazione
             continue
-        chiave = (f.name, st.st_mtime_ns)
-        meta = _META.get(chiave)
-        if meta is None:
-            try:
-                with gzip.open(f, 'rb') as g:      # "_copia" è in fondo: si legge tutta una volta, poi resta in memoria
-                    meta = json.loads(g.read().decode('utf-8')).get('_copia') or {}
-            except (OSError, ValueError, EOFError):
-                meta = {'rovinata': True}
-            _META[chiave] = meta
+        meta = _meta(f, st)
         out.append({'file': f.name, 'data': d, 'byte': st.st_size, 'quando': meta.get('quando'),
                     'registrazioni': sum((meta.get('conteggi') or {}).values()), 'allegati': meta.get('allegati'), 'rovinata': bool(meta.get('rovinata'))})
     return {'cartella': str(_cartella()), 'copie': out, 'allegati_salvati': len(_indice()), 'ripristino': _ripristino(),
@@ -343,6 +430,63 @@ def _prove():
         e = elenco()
         t('elenco', [c['data'] for c in e['copie']] == ['2026-11-26', '2026-11-19'] and e['copie'][0]['registrazioni'] == 4 and e['allegati_salvati'] == 1, e)
         t('niente file a metà', not list(Path(d).glob('*.tmp')))
+
+    # 1.84.0: copie vuote o molto più piccole rifiutate, originali dei Conti presi dall'archivio del PC (dati inventati)
+    global DA_ARCHIVIO
+    with tempfile.TemporaryDirectory() as d:
+        CARTELLA = Path(d)
+        g = dt.date(2026, 11, 30)
+        solo_stato = {'econfig': [{'id': 'copia-pc', 'giorno': '2026-11-30'}], 'campi': []}
+        try:
+            salva_copia({'dati': solo_stato}, oggi=g)
+            t('vuota rifiutata', False)
+        except Errore as e:
+            t('vuota rifiutata', e.codice == 400 and 'vuota' in e.testo, e.testo)
+        buona = {'campi': [{'id': f'c{i}'} for i in range(10)], 'econfig': [{'id': 'copia-pc'}]}     # 11 registrazioni
+        salva_copia({'dati': buona}, oggi=g)
+        # 5 registrazioni contro 11: meno della metà (5,5) → rifiutata, la copia buona resta com'era
+        piccola = {'campi': [{'id': f'c{i}'} for i in range(4)], 'econfig': [{'id': 'copia-pc'}]}
+        try:
+            salva_copia({'dati': piccola}, oggi=g)
+            t('piccola rifiutata', False)
+        except Errore as e:
+            t('piccola rifiutata', e.codice == 409 and '11' in e.testo and '5' in e.testo, e.testo)
+        t('buona intatta', len(leggi_copia('copia-2026-11-30.json.gz')['campi']) == 10)
+        # anche il giorno dopo si confronta con l'ultima buona
+        try:
+            salva_copia({'dati': piccola}, oggi=g + dt.timedelta(days=1))
+            t('piccola rifiutata il giorno dopo', False)
+        except Errore as e:
+            t('piccola rifiutata il giorno dopo', e.codice == 409)
+        t('niente file della piccola', not (Path(d) / 'copia-2026-12-01.json.gz').exists())
+        # 6 contro 11 (più della metà): si salva
+        sei = {'campi': [{'id': f'c{i}'} for i in range(5)], 'econfig': [{'id': 'copia-pc'}]}
+        t('metà o più accettata', salva_copia({'dati': sei}, oggi=g)['registrazioni'] == 6)
+        # una copia con data nel futuro (orologio sbagliato) non conta come "ultima"
+        _scrivi(Path(d) / 'copia-2027-05-01.json.gz', gzip.compress(json.dumps({'_copia': {'conteggi': {'campi': 999}}}).encode()))
+        t('futura non conta', ultima_buona(g) == ('2026-11-30', 6), ultima_buona(g))
+        (Path(d) / 'copia-2027-05-01.json.gz').unlink()
+        # una copia quasi vuota più recente (come quella del 30/11/2026, di prima della 1.84.0) non fa da metro
+        _scrivi(Path(d) / 'copia-2026-12-01.json.gz', gzip.compress(json.dumps({'_copia': {'conteggi': {'econfig': 1}}}).encode()))
+        _scrivi(Path(d) / 'copia-2026-12-02.json.gz', gzip.compress(json.dumps({'_copia': {'conteggi': {'econfig': 3}, 'vere': 0}}).encode()))
+        t('quasi vuota non conta', ultima_buona(dt.date(2026, 12, 3)) == ('2026-11-30', 6), ultima_buona(dt.date(2026, 12, 3)))
+        (Path(d) / 'copia-2026-12-01.json.gz').unlink()
+        (Path(d) / 'copia-2026-12-02.json.gz').unlink()
+        t('vere nei dati della copia', elenco()['copie'][0]['data'] == '2026-11-30' and _meta(Path(d) / 'copia-2026-11-30.json.gz').get('vere') == 5)
+        # originali dei Conti dall'archivio del PC: c'è quello con l'impronta giusta, non quello con il file cambiato
+        pdf1, pdf2 = b'%PDF-uno inventato', b'%PDF-due inventato'
+        i1, i2 = hashlib.sha256(pdf1).hexdigest(), hashlib.sha256(b'altro contenuto').hexdigest()
+        archivio = {'12': pdf1, i2: pdf2}
+        DA_ARCHIVIO = lambda x: archivio[x]
+        conti = dict(sei, econfig=[{'id': 'copia-pc'}, {'id': 'do-' + i1, 'impronta': i1, 'copia': True, 'mime': 'application/pdf', 'archivio': 12},
+                                   {'id': 'do-' + i2, 'impronta': i2, 'copia': True, 'mime': 'application/pdf', 'archivio': None}])
+        r = salva_copia({'dati': conti}, oggi=g)
+        t('preso dal PC', r['dal_pc'] == 1 and [x['id'] for x in r['mancanti']] == ['conti/' + i2], r)
+        f1 = Path(d) / 'allegati' / ('conti__' + i1)
+        t('file dal PC', f1.exists() and f1.read_bytes() == pdf1 and _indice()['conti/' + i1]['sha256'] == i1)
+        r = salva_copia({'dati': conti}, oggi=g)
+        t('non ripreso', r['dal_pc'] == 0 and len(r['mancanti']) == 1, r)
+        DA_ARCHIVIO = None
     print(f'Copie di sicurezza: {"tutte le prove passano" if not falliti else str(len(falliti)) + " prove non passano"}')
     return not falliti
 

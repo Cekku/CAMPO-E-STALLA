@@ -41,3 +41,24 @@ export function dovuta(ultima, oggi, ogni) {
   const g = Math.round((Date.parse(oggi + 'T12:00:00Z') - Date.parse(String(ultima).slice(0, 10) + 'T12:00:00Z')) / 864e5);
   return !(g < ogni);
 }
+
+/** Registrazioni tranne lo stato della copia stessa (econfig "copia-pc"), che c'è anche in un browser vuoto (1.84.0).
+ *  Uguale a registrazioni_vere di strumenti/archivio/copie.py. */
+export function registrazioniVere(dati) {
+  let n = 0;
+  for (const [c, v] of Object.entries(dati || {})) if (Array.isArray(v) && !c.startsWith('_')) n += v.filter(r => !(c === 'econfig' && r && r.id === 'copia-pc')).length;
+  return n;
+}
+
+/** Una copia di n registrazioni è troppo piccola rispetto a quella prima (meno della metà)? Uguale a troppo_piccola di copie.py. */
+export const SOGLIA_PICCOLA = 0.5;
+export const troppoPiccola = (n, prima) => prima > 0 && n < prima * SOGLIA_PICCOLA;
+
+/** Per la prova di ripristino: perché questa copia non va bene ('' = va bene). prima = { nome, registrazioni } della copia
+ *  precedente nella cartella, o null. Una copia quasi vuota non deve dare "ok" (30/11/2026: "ok" con 1 registrazione su 1). */
+export function difettoCopia(dati, prima) {
+  if (!registrazioniVere(dati)) return "è vuota: c'è solo lo stato della copia, non i dati dell'azienda";
+  const n = Object.entries(dati || {}).reduce((s, [c, v]) => s + (Array.isArray(v) && !c.startsWith('_') ? v.length : 0), 0);
+  if (prima && troppoPiccola(n, prima.registrazioni)) return `ha solo ${n} registrazioni contro ${prima.registrazioni} della copia prima (${prima.nome})`;
+  return '';
+}

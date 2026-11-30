@@ -8,13 +8,19 @@ import { S, COLS } from './state.js';
 import * as store from './store.js';
 import { today, isoOf } from './util.js';
 import { VERSION } from './version.js';
-import { allegatiDi, dovuta } from './copia-conta.js';
+import { allegatiDi, dovuta, registrazioniVere } from './copia-conta.js';
 import { registra, controllaPonte } from './automazioni.js';
 import { contiVisibili } from './views/conti.js';
 
 export const OGNI_COPIA = 7, OGNI_PROVA = 30, ID = 'copia-pc';
 export const stato = () => S.econfig.find(x => x.id === ID) || null;
 const giornoDi = iso => { const d = new Date(iso); return isNaN(d) ? String(iso).slice(0, 10) : isoOf(d); };   // giorno italiano, non quello in UTC
+// Solo dal dispositivo collegato all'azienda (1.84.0): il 30/11/2026 un browser di prova vuoto (modo locale) ha mandato
+// due copie con una sola registrazione che hanno preso il posto di quella buona dello stesso giorno.
+const NON_COLLEGATA = "La copia sul PC si fa solo con l'azienda collegata: su questo dispositivo non ci sono i dati dell'azienda (La mia azienda → Sincronizzazione).";
+const ASPETTA = "Prima aspetta la fine della sincronizzazione.";
+const collegata = () => store.sync.mode === 'cloud' && !!store.sync.farm;
+const sincronizzata = () => store.sync.status === 'ok' && !store.sync.pending;
 const base64 = b => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
 
 async function salvaStato(agg) {
@@ -46,14 +52,19 @@ export async function aggiornaDalPC() {
 /** Fa la copia adesso: registrazioni, poi gli allegati che il PC non ha ancora. → { registrazioni, allegati, inviati, mancati, file } */
 export async function copiaSulPC({ prova = 'se-serve' } = {}) {
   // dati scaricati del tutto: una copia a metà della sincronizzazione prenderebbe il posto di quella buona dello stesso giorno
-  if (store.sync.mode === 'cloud' && (!store.sync.farm || store.sync.status !== 'ok' || store.sync.pending)) throw new Error("Prima collega l'azienda e aspetta la fine della sincronizzazione.");
+  if (!collegata()) throw new Error(NON_COLLEGATA);
+  if (!sincronizzata()) throw new Error(ASPETTA);
+  const dati = Object.fromEntries(COLS.map(c => [c, S[c]]));   // come store.exportAll (Scarica copia)
+  if (!registrazioniVere(dati)) throw new Error("Non c'è niente da copiare: su questo dispositivo non ci sono registrazioni dell'azienda.");
   const ok = await ponteAdatto(); if (ok !== true) throw new Error(ok);
   const AD = await import('./views/archivio-dati.js');
-  const dati = Object.fromEntries(COLS.map(c => [c, S[c]]));   // come store.exportAll (Scarica copia)
-  const r = await AD.chiamaPonte('/copia', { metodo: 'POST', corpo: { dati, versione: VERSION, quando: new Date().toISOString() }, tempo: 180000 });
+  // il ponte (dalla versione 6) rifiuta una copia con meno della metà delle registrazioni dell'ultima: l'errore esce com'è
+  let r;
+  try { r = await AD.chiamaPonte('/copia', { metodo: 'POST', corpo: { dati, versione: VERSION, quando: new Date().toISOString() }, tempo: 180000 }); }
+  catch (e) { if (e.codice === 409 || e.codice === 400) await salvaStato({ rifiutata: { giorno: today(), motivo: e.message } }); throw e; }   // il Centro non la rimanda fino a domani
   const tot = Object.keys(allegatiDi(dati)).length;
   // la copia delle registrazioni c'è già: si segna subito, così un allegato difficile non la fa rifare a ogni giro
-  await salvaStato({ quando: new Date().toISOString(), giorno: today(), file: r.file, registrazioni: r.registrazioni, allegati: tot, inviati: 0, mancati: (r.mancanti || []).length, versione: VERSION });
+  await salvaStato({ quando: new Date().toISOString(), giorno: today(), file: r.file, registrazioni: r.registrazioni, allegati: tot, inviati: 0, mancati: (r.mancanti || []).length, dalPC: r.dal_pc || 0, rifiutata: null, versione: VERSION });
   let inviati = 0; const mancati = [];
   if (r.mancanti && r.mancanti.length) {
     const ALL = await import('./allegati.js');
@@ -75,7 +86,7 @@ export async function copiaSulPC({ prova = 'se-serve' } = {}) {
     try { const p = await AD.chiamaPonte('/copia/prova', { metodo: 'POST', corpo: {}, tempo: 10000 }); if (p.avviata || p.in_corso) await salvaStato({ provaChiesta: new Date().toISOString(), provaErrore: '' }); }
     catch (e) { await salvaStato({ provaErrore: e.message }); }
   }
-  return { registrazioni: r.registrazioni, allegati: tot, inviati, mancati: mancati.length, file: r.file, tolte: r.tolte || [] };
+  return { registrazioni: r.registrazioni, allegati: tot, inviati, mancati: mancati.length, dalPC: r.dal_pc || 0, file: r.file, tolte: r.tolte || [] };
 }
 
 /* ---------- nel Centro automatico: ogni settimana, solo sul PC del titolare con il ponte acceso ---------- */
@@ -88,7 +99,9 @@ registra({
     const st = stato() || {};
     const daFare = dovuta(st.giorno, today(), OGNI_COPIA), aspettaProva = !!st.provaChiesta;
     if (ctx.auto && !daFare && !aspettaProva) return false;
-    if (store.sync.mode === 'cloud' && (!store.sync.farm || store.sync.status !== 'ok' || store.sync.pending)) return ctx.auto ? false : "Prima collega l'azienda e aspetta la fine della sincronizzazione.";
+    if (ctx.auto && daFare && !aspettaProva && st.rifiutata && st.rifiutata.giorno === today()) return false;   // rifiutata oggi dal PC: si riprova domani
+    if (!collegata()) return ctx.auto ? false : NON_COLLEGATA;      // mai da un browser di prova o in modo locale
+    if (!sincronizzata()) return ctx.auto ? false : ASPETTA;
     if ((await controllaPonte(!ctx.auto)) !== 'acceso') return ctx.auto ? false : 'Il ponte del PC è spento: la copia si fa solo dal PC con il ponte acceso.';
     return true;
   },
@@ -96,14 +109,15 @@ registra({
     const st = stato() || {};
     if (!ctx.auto || dovuta(st.giorno, today(), OGNI_COPIA)) {
       const c = await copiaSulPC();
-      return { note: `${c.registrazioni} registrazioni e ${c.allegati} allegati nella copia ${c.file}` + (c.inviati ? ` (${c.inviati} allegati nuovi)` : '') + (c.mancati ? `; ${c.mancati} allegati non trovati` : '') + (stato().provaChiesta ? '; prova di ripristino avviata' : '') };
+      return { note: `${c.registrazioni} registrazioni e ${c.allegati} allegati nella copia ${c.file}` + (c.inviati ? ` (${c.inviati} allegati nuovi)` : '') + (c.dalPC ? `; ${c.dalPC} originali dei Conti presi dall'archivio del PC` : '') + (c.mancati ? `; ${c.mancati} allegati non trovati` : '') + (stato().provaChiesta ? '; prova di ripristino avviata' : '') };
     }
     const e = await aggiornaDalPC(), r = (stato() || {}).ripristino;
     return { note: e.prova_in_corso ? 'prova di ripristino in corso' : r ? `prova di ripristino del ${r.giorno}: ${r.esito === 'ok' ? 'riuscita' : 'non riuscita'}` : 'nessuna prova di ripristino' };
   },
   dubbi: () => {
-    const st = stato(), r = st && st.ripristino;
-    if (!r || r.esito === 'ok') return [];
-    return [{ id: 'copia-pc:' + r.quando, area: 'archivio', testo: 'Prova di ripristino della copia sul PC del ' + r.giorno, proposta: r.errore || ('Registrazioni diverse in: ' + (r.diverse || []).join(', ')) }];
+    const st = stato(), r = st && st.ripristino, out = [];
+    if (st && st.rifiutata) out.push({ id: 'copia-pc:rifiutata:' + st.rifiutata.giorno, area: 'archivio', testo: 'Copia sul PC non salvata il ' + st.rifiutata.giorno, proposta: st.rifiutata.motivo });
+    if (!r || r.esito === 'ok') return out;
+    return [...out, { id: 'copia-pc:' + r.quando, area: 'archivio', testo: 'Prova di ripristino della copia sul PC del ' + r.giorno, proposta: r.errore || ('Registrazioni diverse in: ' + (r.diverse || []).join(', ')) }];
   },
 });
