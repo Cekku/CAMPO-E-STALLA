@@ -44,6 +44,7 @@ import { render as vGuida, schedaDi } from './views/guida.js';
 import { render as vAuto, auAct } from './views/automatico.js';
 import { render as vReport, rpAct } from './views/report.js';
 import { render as vNotizie, nzAct } from './views/notizie.js';
+import { avAct, avviaAvvisi, avvisiEsci } from './avvisi.js';
 import { render as vSicurezza, scAct, ultimoResoconto, gravi } from './views/sicurezza.js';
 import { render as vErrori, erAct, nuovi as erroriNuovi } from './views/errori.js';
 import { initChiedi, apri as apriChiedi, alterna as alternaChiedi } from './chiedi/pannello.js';
@@ -504,8 +505,8 @@ async function clic(e) {
         return d.modo === 'sostituisci' && sync.locali ? arm(b, 'Conferma: togli i dati del dispositivo', go) : go();
       }
       case 'syncTile': if (sync.farm) { store.syncNow(); toast('Sincronizzazione avviata'); return drawer(false); } return setTab('impostazioni');
-      case 'signOut': await store.signOut(); toast('Disconnesso'); return render();
-      case 'leaveFarm': return arm(b, 'Conferma: scollega', async () => { await store.leaveFarm(); toast('Dispositivo scollegato dall\'azienda'); render(); });
+      case 'signOut': await avvisiEsci(); await store.signOut(); toast('Disconnesso'); return render();
+      case 'leaveFarm': return arm(b, 'Conferma: scollega', async () => { await avvisiEsci(); await store.leaveFarm(); toast('Dispositivo scollegato dall\'azienda'); render(); });
       case 'removeMember': return arm(b, 'Conferma', async () => { await store.removeMember(d.id); toast('Persona rimossa'); });
       case 'newCode': return arm(b, 'Conferma: nuovo codice', async () => { try { await store.newJoinCode(); toast('Nuovo codice creato: quello vecchio non funziona più'); } catch (err) { toast(traduci(err), 'err'); } });
       case 'resetPw': { const em = $('#au_email').value.trim(); if (!em) return toast('Scrivi prima la tua email', 'err'); await store.resetPassword(em); return toast('Ti ho inviato una mail per reimpostare la password'); }
@@ -560,6 +561,7 @@ async function clic(e) {
         if (a.startsWith('sc-')) return scAct(a, b, d).catch(nonRiuscita);
         if (a.startsWith('nz-')) return nzAct(a, b, d).catch(nonRiuscita);
         if (a.startsWith('au-')) return auAct(a, b, d).catch(nonRiuscita);
+        if (a.startsWith('av-')) return avAct(a, b, d).catch(nonRiuscita);
         if (a.startsWith('ar-')) return arAct(a, b, d).catch(nonRiuscita);
         if (a.startsWith('p3d') && a !== 'p3dFile') return import('./views/progetto3d.js').then(x => x.p3dAct(a, b, d)).catch(nonRiuscita);
         if (a.startsWith('lib-')) return import('./views/libretto.js').then(x => x.libAct(a, b, d)).catch(nonRiuscita);
@@ -586,6 +588,7 @@ document.addEventListener('change', e => {
   if (t.dataset.sc) return scAct('sc-' + t.dataset.sc, t, t.dataset).catch(err => nonRiuscita(err));
   if (t.dataset.nz) return nzAct(t.dataset.nz, t, t.dataset).catch(err => nonRiuscita(err));
   if (t.dataset.act && t.dataset.act.startsWith('nz-')) return nzAct(t.dataset.act, t, t.dataset).catch(err => nonRiuscita(err));
+  if (t.dataset.act && t.dataset.act.startsWith('av-')) return avAct(t.dataset.act, t, t.dataset).catch(err => nonRiuscita(err));
   if (t.dataset.act === 'authTab') { authUI.tab = t.value; return render(); }
   if (t.dataset.act === 'tema') { setTema(t.value); return; }
   if (t.dataset.act === 'memberRole') { store.setMemberRole(t.dataset.id, t.value).then(() => toast('Permessi aggiornati')).catch(err => toast(traduci(err), 'err')).finally(() => render()); return; }
@@ -694,7 +697,7 @@ function pagineChat() {
   const q = new URLSearchParams(location.search).get('azione');
   render();
   initFito();
-  store.initStore().then(() => { if (q === 'operazione') startWizard(); else if (q === 'latte') openEdit('latte'); else if (q === 'evento') openEdit('eventi'); avviaCentro(); });
+  store.initStore().then(() => { if (q === 'operazione') startWizard(); else if (q === 'latte') openEdit('latte'); else if (q === 'evento') openEdit('eventi'); avviaCentro(); avviaAvvisi(); });
   window.addEventListener('online', () => { syncPill(); schedule(); });
   window.addEventListener('offline', () => { syncPill(); schedule(); });
   alTastoIndietro(puoTornare => {

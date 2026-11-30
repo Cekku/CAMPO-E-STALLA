@@ -26,3 +26,10 @@ entrypoint = "./functions/rassegna/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/sicurezza/index.ts"
+
+# avvisi sul telefono: la chiama pg_cron ogni mattina con il segreto AVVISI_SEGRETO (supabase/aggiornamento-avvisi.sql),
+# oppure l'app per la chiave pubblica e l'avviso di prova (con l'accesso); i controlli li fa la funzione
+[functions.avvisi]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/avvisi/index.ts"

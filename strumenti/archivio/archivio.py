@@ -33,6 +33,7 @@ Comandi:
   python archivio.py nuovi       come aggiorna, ma prima accende LM Studio e carica il modello (ia_locale.py)
   python archivio.py modelli     modelli che LM Studio ha sul PC
   python archivio.py prova-ia N  prova del modello su N documenti già rivisti da Claude: accuratezza e secondi
+  python archivio.py banco [--modello NOME]  banco delle prove dei modelli: confronto, o prova di un modello nuovo
                                  (--modello NOME, --metodo archivio|fisso, --confronta per la tabella delle prove)
   python archivio.py cerca PAROLE   cerca nel testo e nei nomi dei file (es. cerca parmalat 2024)
   python archivio.py stato       numeri del catalogo
@@ -1296,6 +1297,7 @@ if __name__ == '__main__':
                'correzioni-excel': correzioni_excel,
                'modelli': lambda: __import__('ia_locale').mostra_modelli(),
                'prova-ia': lambda: __import__('ia_locale').comando_prova(),
+               'banco': lambda: __import__('banco_prove').comando(),
                'prova-ocr': lambda: __import__('ocr_modelli').comando_prova(),
                'rileggi-ocr': lambda: __import__('lettura_ocr').rileggi(),
                'stato-ocr': lambda: __import__('lettura_ocr').stato(),

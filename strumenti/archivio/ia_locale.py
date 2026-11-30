@@ -447,7 +447,8 @@ class MetodoArchivio:
 PESI = ('area', 'area_princ', 'tipo', 'data', 'contro', 'tutto')
 
 
-def prova():
+def prova(scelti=None):
+    """scelti: rowid fra cui pescare i documenti (banco_prove, documenti difficili); altrimenti tutti i rivisti da Claude."""
     c = impostazioni()
     n = arg('--prova', 30, int)
     seme = arg('--seme', 1, int)
@@ -462,6 +463,8 @@ def prova():
     candidati = sorted(r[0] for r in db.execute(
         "SELECT c.rowid FROM contenuti c WHERE c.classificato_da='claude' AND c.stato != 'riservato' AND c.area IS NOT NULL "
         "AND EXISTS (SELECT 1 FROM file f WHERE f.impronta=c.impronta AND f.presente=1)"))
+    if scelti is not None:
+        candidati = sorted(set(candidati) & set(scelti))
     prove = random.Random(seme).sample(candidati, min(len(candidati), n + 40))
     M = (MetodoFisso if metodo == 'fisso' else MetodoArchivio)(db, c, set(prove))
     prove = [i for i in prove if i not in M.esclusi()][:n]
@@ -481,7 +484,7 @@ def prova():
         print(f'\n{e}'); db.close(); return
     print(f'{sec0:.1f} s')
     tot = {k: 0 for k in PESI}; reg = {k: 0 for k in PESI}
-    righe, secondi, tok_in, tok_out = [], [], 0, 0
+    righe, secondi, tok_in, tok_out, errori = [], [], 0, 0, 0
     for k, i in enumerate(prove, 1):
         r = righe_db[i]
         vero = risposta_di(r, inv)
@@ -491,6 +494,7 @@ def prova():
             dato = M.leggi(grezzo)
         except (RuntimeError, OSError) as e:
             print(f'  #{i}: errore {e}'); dato, sec, uso, grezzo = None, 0, {}, str(e)
+            errori += 1
         g = confronta_risposta(vero, dato)
         gr = confronta_risposta(vero, {'a': inv.get((rr['area'], rr['sotto'])) or inv.get((rr['area'], None)) or '',
                                        't': rr['tipo'], 'd': rr['data_doc'] or '', 'c': rr['controparte']} if rr else None)
@@ -530,6 +534,9 @@ def prova():
     A.registra(db, 'prova ia', chi='llm', modello=nome, metodo=metodo, documenti=len(righe),
                area=round(tot['area'] / m, 3), tutto=round(tot['tutto'] / m, 3), secondi=round(media, 1))
     db.commit(); db.close()
+    # per banco_prove.py (banco delle prove dei modelli)
+    return dict({x: round(tot[x] / m, 3) for x in PESI}, documenti=len(righe), seme=seme, metodo=metodo,
+                secondi=round(media, 1), modello=nome, errori=errori)
 
 
 def confronta():

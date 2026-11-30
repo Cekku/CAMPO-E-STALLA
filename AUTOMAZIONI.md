@@ -34,6 +34,7 @@ Programmate con `pg_cron`; per vederle: `select * from cron.job;` nell'editor SQ
 | Nome | Quando | Cosa fa | Dove si vede |
 |---|---|---|---|
 | `rassegna-mattino` | ogni giorno alle 5:00 UTC (6:00 d'inverno, 7:00 d'estate) | Rassegna del giorno dai portali di settore e prezzi di latte, alimenti, concimi e gasolio (funzione `rassegna`) | app: Notizie e mercati (`supabase/aggiornamento-rassegna.sql`) |
+| `avvisi-mattino` (da attivare: aspetta l'ok di Marco) | ogni giorno alle 6:00 UTC (7:00 d'inverno, 8:00 d'estate) | Avvisi sul telefono anche ad app chiusa: carenze, mezzi, magazzino, fatture (solo al titolare); una notifica per telefono, solo se c'è qualcosa (funzione `avvisi`). Spegnere per tutti: `select cron.unschedule('avvisi-mattino')` | app: La mia azienda → Avvisi sul telefono (`supabase/aggiornamento-avvisi.sql`, `.claude/rules/avvisi.md`) |
 | `sicurezza-lunedi` | lunedì alle 6:30 UTC | Controllo settimanale delle falle: librerie, notizie di sicurezza, consigli di Claude (funzione `sicurezza`) | app: Archivio → Sicurezza (`supabase/aggiornamento-sicurezza.sql`) |
 
 ## 4. GitHub (nel cloud)
@@ -49,6 +50,7 @@ Programmate con `pg_cron`; per vederle: `select * from cron.job;` nell'editor SQ
 |---|---|---|
 | Centro automatico (pagina Automatico) | all'apertura e ogni 30 minuti | Documenti dell'archivio nei Conti, magazzino dalle fatture, fitofarmaci, scarico delle razioni, controlli di paghe e fatture, report del mese; i dati non sicuri vanno in "Da controllare", ogni passo si può annullare dal diario (`.claude/rules/automazioni.md`) |
 | Copia di sicurezza sul PC (Centro automatico, `copia-pc`, dalla 1.80.0) | una volta alla settimana, con l'app aperta sul PC del titolare e il ponte acceso | Manda tutte le registrazioni e gli allegati al ponte, che li salva in `ArchivioAzienda\copie-sicurezza` (8 settimanali + 12 mensili); una volta al mese il ponte lancia la prova di ripristino (`strumenti/copie/prova-ripristino.mjs`: browser vuoto, conta registrazioni e allegati). Esito in La mia azienda → Dati (`.claude/rules/archivio-ponte.md`) |
+| Elenco degli avvisi per il telefono (`js/avvisi.js`) | 15 secondi dopo l'apertura, ogni 2 minuti e dopo la sincronizzazione | Prepara i prossimi avvisi (60 giorni) e li salva in `config/avvisi-coda` e, per il titolare, `econfig/avvisi-coda`, solo se cambiano; li manda la funzione `avvisi` |
 | Aggiornamento dell'app | ogni ora e al ritorno sull'app | Scarica la versione nuova e la mette alla prossima apertura (o con "Aggiorna ora") |
 | Registro degli errori | sempre | Annota gli errori di ogni dispositivo, ripuliti dai dati; si vedono in Archivio → Errori dell'app |
 

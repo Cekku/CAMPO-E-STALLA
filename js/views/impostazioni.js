@@ -15,6 +15,7 @@ import { canInstall, isStandalone } from '../install.js';
 import { VERSION } from '../version.js';
 import { contiVisibili } from './conti.js';
 import { RISERVATE } from '../conti/dati.js';
+import { avvisiSection } from '../avvisi.js';
 
 export const authUI = { tab: 'login' };
 
@@ -111,6 +112,7 @@ export function render() {
   ${fitoSection()}
   ${aiSection()}${llmSection()}
   ${temaSection()}
+  ${avvisiSection()}
   <section class="card set"><div class="set-h">${ic('map')}<div><h2>Mappe</h2><p>In Friuli Venezia Giulia lo sfondo è l'ortofoto ufficiale della Regione, la più nitida, con i colori ritoccati per somigliare a Google Maps. Fuori regione sotto c'è il satellite Esri. In Livelli mappa puoi scegliere anche Stradale e Rilievo.</p></div></div></section>
   ${catastoSection()}
   ${cloudSection()}
