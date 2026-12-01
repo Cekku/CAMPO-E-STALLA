@@ -43,10 +43,12 @@ Parte con Windows, nascosto vicino all'orologio, e resta acceso anche a finestra
 
 Programmate con `pg_cron`; per vederle: `select * from cron.job;` nell'editor SQL di Supabase.
 
+Attivate davvero solo il 1/12/2026: fino ad allora mancavano pg_cron e tutti i segreti delle funzioni (rassegna, sicurezza e avvisi non erano mai partiti da soli; le rassegne del 23-24/11 erano fatte a mano). Segreti messi da Marco in Edge Functions → Secrets; `ANTHROPIC_API_KEY` non ancora messa: senza, Chiedi va solo con l'IA del PC e la rassegna esce senza riassunto (`motore: nessuno`). Prova a mano del 1/12: rassegna (29 articoli, prezzi aggiornati) e avvisi rispondono 202.
+
 | Nome | Quando | Cosa fa | Dove si vede |
 |---|---|---|---|
 | `rassegna-mattino` | ogni giorno alle 5:00 UTC (6:00 d'inverno, 7:00 d'estate) | Rassegna del giorno dai portali di settore e prezzi di latte, alimenti, concimi e gasolio (funzione `rassegna`) | app: Notizie e mercati (`supabase/aggiornamento-rassegna.sql`) |
-| `avvisi-mattino` (da attivare: aspetta l'ok di Marco) | ogni giorno alle 6:00 UTC (7:00 d'inverno, 8:00 d'estate) | Avvisi sul telefono anche ad app chiusa: carenze, mezzi, magazzino, fatture (solo al titolare); una notifica per telefono, solo se c'è qualcosa (funzione `avvisi`). Spegnere per tutti: `select cron.unschedule('avvisi-mattino')` | app: La mia azienda → Avvisi sul telefono (`supabase/aggiornamento-avvisi.sql`, `.claude/rules/avvisi.md`) |
+| `avvisi-mattino` | ogni giorno alle 6:00 UTC (7:00 d'inverno, 8:00 d'estate) | Avvisi sul telefono anche ad app chiusa: carenze, mezzi, magazzino, fatture (solo al titolare); una notifica per telefono, solo se c'è qualcosa (funzione `avvisi`). Spegnere per tutti: `select cron.unschedule('avvisi-mattino')` | app: La mia azienda → Avvisi sul telefono (`supabase/aggiornamento-avvisi.sql`, `.claude/rules/avvisi.md`) |
 | `sicurezza-lunedi` | lunedì alle 6:30 UTC | Controllo settimanale delle falle: librerie, notizie di sicurezza, consigli di Claude (funzione `sicurezza`) | app: Archivio → Sicurezza (`supabase/aggiornamento-sicurezza.sql`) |
 
 ## 4. GitHub (nel cloud)
