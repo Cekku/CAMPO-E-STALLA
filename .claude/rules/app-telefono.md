@@ -59,4 +59,5 @@ Chiesto da Marco il 30/11/2026: "un'app vera sia per Android sia per iPhone". Un
 ## Prove
 - `prove/pushnativa.test.mjs` (52): codici, JWT di Google e Apple verificati con node:crypto, messaggi, errori che tolgono o no, invio con fetch finto (token riusato, sandbox solo con `APNS_SVILUPPO`, collapse-id, codice non valido senza richieste), SQL uguale al codice. Controprova 1/12: 8 rotture tutte viste.
 - Collaudo nel browser con un Capacitor finto (1/12: striscia senza rete, GPS di azienda, note e mappa, "Fotografa" in una manutenzione, sezione avvisi; console pulita, 375 px chiaro e scuro).
-- **Non provati**: APK compilato con i plugin nuovi (sul PC mancano Java e SDK: va fatto con `apk.yml` dal ramo), progetto iPhone compilato (serve macOS: `iphone.yml` con l'account), Firebase e Apple veri, la funzione pubblicata, la stampa su iPhone.
+- APK compilato e firmato dal ramo il 1/12/2026 (`gh workflow run apk.yml --ref <ramo>`, run 46644858232: BUILD SUCCESSFUL in 2m 11s, `telefono.json` = firebase false, Release saltata).
+- **Non provati**: l'APK nuovo su un telefono vero, progetto iPhone compilato (serve macOS: `iphone.yml` con l'account), Firebase e Apple veri, la funzione pubblicata, la stampa su iPhone.
