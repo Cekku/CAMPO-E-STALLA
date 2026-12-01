@@ -118,8 +118,8 @@ async function android(ok: Ok[], pb: Problema[], err: Record<string, string>) {
     // i pacchetti per creare l'APK girano solo su GitHub Actions con il nostro codice: rischio basso
     if (pk[i].sviluppo) p.gravita = 'bassa';
     p.rimedio = pk[i].sviluppo
-      ? `Non entra nell'app sul telefono. Chiedere a Claude Code: "in app-android aggiorna i pacchetti per creare l'APK (npm update, @capacitor/cli) così ${pk[i].nome} passa${rip ? ` alla ${rip}` : ' a una versione riparata'}".`
-      : `Chiedere a Claude Code: "aggiorna ${pk[i].nome} nell'app Android${rip ? ` alla ${rip}` : ''}, cambia versione e rifai l'APK".`;
+      ? `Non entra nell'app sul telefono. Chiedere a Claude Code: "in app-telefono aggiorna i pacchetti per creare l'app (npm update, @capacitor/cli) così ${pk[i].nome} passa${rip ? ` alla ${rip}` : ' a una versione riparata'}".`
+      : `Chiedere a Claude Code: "aggiorna ${pk[i].nome} nell'app per telefono${rip ? ` alla ${rip}` : ''} e cambia versione (GitHub rifà l'APK e l'app per iPhone)".`;
     pb.push(p); n++;
   }
   if (!n) ok.push({ parte: 'App Android', titolo: `${pk.length} pacchetti dell'app Android (Capacitor): nessuna falla nota` });

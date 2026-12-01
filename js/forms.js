@@ -3,6 +3,7 @@ import { S, D, UI, get } from './state.js';
 import { N, nf, fd, today, addDays, byName, okD, yearOf } from './util.js';
 import * as store from './store.js';
 import { openForm, openSheet, closeSheet, setVal, setHint, setUnit, toast, FORM, readForm } from './ui.js';
+import { posizione } from './nativo.js';
 import { ic } from './icons.js';
 import { COLTURE, coltureNote, TIPI_OP, OP_PROD, CATEGORIE, UNITA, TIPI_MEZZO, TIPI_MAN, TIPI_MOV, TIPOLOGIE, TIPI_NOTA, giacAl, prodottiOp, RAZZE, GRUPPI, TIPI_EV, giac, capoI, campoHa, numCapo, nomeCapoLungo, cropOf, colturaOf, kgUnita, colturaAlla, pluriDi, finePluri } from './domain.js';
 import { areaHa } from './geo.js';
@@ -29,8 +30,8 @@ function boxPunto() {
     const b = e.target.closest('[data-pt]'); if (!b) return; const k = b.dataset.pt;
     if (k === 'via') { setVal('lat', ''); setVal('lon', ''); return; }
     if (k === 'gps') {
-      if (!navigator.geolocation) return toast('Questo dispositivo non dà la posizione', 'err');
-      b.disabled = true; navigator.geolocation.getCurrentPosition(p => { b.disabled = false; setVal('lat', +p.coords.latitude.toFixed(6)); setVal('lon', +p.coords.longitude.toFixed(6)); toast('Posizione presa (precisione ' + Math.round(p.coords.accuracy) + ' m)'); }, () => { b.disabled = false; toast('Posizione non disponibile: controlla il permesso della posizione', 'err'); }, { enableHighAccuracy: true, timeout: 15000 });
+      // nell'app dal GPS del telefono (nativo.js), nel browser da navigator.geolocation
+      b.disabled = true; posizione().then(p => { b.disabled = false; setVal('lat', +p.lat.toFixed(6)); setVal('lon', +p.lon.toFixed(6)); toast('Posizione presa (precisione ' + Math.round(p.precisione) + ' m)'); }, e => { b.disabled = false; toast(e.message, 'err'); });
       return;
     }
     const id = FORM.id || null, vals = Object.assign({}, readForm()), all = (FORM.allegati || []).slice();

@@ -26,6 +26,14 @@ Gestionale per l'azienda agricola e zootecnica, installabile sul telefono e sul 
 - **Ricerca catastale**: cerca una o più particelle per comune, foglio e mappale (anche sezione), mostra il confine sulla mappa e lo trasforma in un campo nuovo o lo aggiunge a un campo esistente (confine, superficie e dati catastali); toccando la mappa con il livello particelle acceso si ottiene la particella con il suo confine. I dati vengono dal WFS dell'Agenzia delle Entrate (CC BY 4.0) attraverso un piccolo collegamento dell'utente: vedi sotto.
 - Funziona **senza rete**; le modifiche si sincronizzano al ritorno della connessione.
 
+## Novità della versione 1.88: app per telefono vera, Android e iPhone
+
+- Le pagine stanno **dentro l'app**: si apre anche senza rete. A ogni versione nuova esce un'app nuova: su Android compare "C'è l'app nuova" (tocca *Scarica* e installa), su iPhone arriva in TestFlight.
+- **Passaggio alla 1.88 su Android**: prima aspetta che i dati siano sincronizzati, poi installa e rifai l'accesso.
+- **Fotocamera**: "Fotografa" apre subito la fotocamera del telefono. **GPS**: la posizione sulla mappa e nelle note arriva dal GPS del telefono. **Senza rete**: una striscia in alto lo dice, i dati partono da soli quando torna il segnale.
+- **Avvisi del mattino anche nell'app**, quando sono pronte le notifiche (serve il progetto Firebase per Android e l'account Apple per iPhone).
+- **iPhone**: arriva quando c'è l'account sviluppatore Apple; si installa con TestFlight.
+
 ## Novità della versione 1.70: l'app Android si aggiorna da sola
 
 L'app Android ora prende le pagine dal sito, come Chrome: quando esce una versione nuova basta riaprire l'app con la rete e le novità ci sono già, senza scaricare niente.

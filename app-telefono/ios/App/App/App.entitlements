@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- notifiche (avvisi del mattino): "development" come il profilo della firma automatica; l'esportazione per
+	     App Store Connect (iphone.yml) lo mette da sola a "production", il servizio che usa TestFlight (revisione del 1/12/2026) -->
+	<key>aps-environment</key>
+	<string>development</string>
+</dict>
+</plist>

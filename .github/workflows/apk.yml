@@ -1,13 +1,17 @@
-# Crea l'APK firmato dell'app Android con i file attuali del sito e lo pubblica nelle Release.
-# Parte da solo quando cambia app-android/, oppure a mano (Actions → App Android → Run workflow). La chiave di firma è nei segreti
-# APK_CHIAVE (file .p12 in base64) e APK_PASSWORD; la copia sul PC è in Desktop\chiave-android.
+# Crea l'APK firmato dell'app per telefono (Android) con le pagine della versione e lo pubblica nelle Release.
+# Dalla 1.88.0 le pagine stanno dentro l'app (scelta di Marco del 1/12/2026): parte da solo dopo ogni pubblicazione riuscita del sito
+# (prove passate: un rilascio con una prova fallita non deve finire nell'APK), solo se la Release di quella versione non ha ancora l'APK;
+# oppure a mano (Actions → App Android → Run workflow), anche da un altro ramo per una prova (senza Release).
+# Segreti: APK_CHIAVE (file .p12 in base64) e APK_PASSWORD per la firma (copia sul PC in Desktop\chiave-android);
+# FIREBASE_ANDROID (google-services.json del progetto Firebase, in base64 o così com'è) per le notifiche: senza, l'app si fa lo stesso
+# ma la sezione "Avvisi sul telefono" dice che non sono pronte. Note in .claude/rules/app-telefono.md.
 name: App Android
 
 on:
-  # Le pagine l'app le prende dal sito e si aggiornano da sole: l'APK va rifatto solo quando cambia la parte Android
-  push:
+  workflow_run:
+    workflows: ['Prove e pubblicazione']
+    types: [completed]
     branches: [main]
-    paths: ['app-android/**']
   workflow_dispatch:
     inputs:
       note:
@@ -17,22 +21,43 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
 jobs:
   apk:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Versione e Release
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n "s/.*VERSION = '\([0-9.]*\)'.*/\1/p" js/version.js)
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && gh release view "v$v" --json assets -q '.assets[].name' 2>/dev/null | grep -q '^Campo-e-Stalla.apk$'; then
+            echo "La Release v$v ha già l'APK"; echo "salta=1" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-java@v5
+        if: steps.v.outputs.salta != '1'
         with:
           distribution: temurin
           java-version: '21'
 
       - uses: actions/setup-node@v5
+        if: steps.v.outputs.salta != '1'
         with:
           node-version: '22'
 
       - name: Chiave di firma
+        if: steps.v.outputs.salta != '1'
         env:
           APK_CHIAVE: ${{ secrets.APK_CHIAVE }}
           APK_PASSWORD: ${{ secrets.APK_PASSWORD }}
@@ -42,21 +67,47 @@ jobs:
           echo "$APK_CHIAVE" | base64 -d > "$d/chiave.p12"
           printf 'storeFile=chiave.p12\nstorePassword=%s\nkeyAlias=campoestalla\nkeyPassword=%s\n' "$APK_PASSWORD" "$APK_PASSWORD" > "$d/chiave.properties"
 
-      - name: File del sito nell'app
-        working-directory: app-android
+      - name: Firebase (notifiche)
+        if: steps.v.outputs.salta != '1'
+        env:
+          FIREBASE_ANDROID: ${{ secrets.FIREBASE_ANDROID }}
+        run: |
+          f=app-telefono/android/app/google-services.json
+          if [ -z "$FIREBASE_ANDROID" ]; then echo "::notice::Manca il segreto FIREBASE_ANDROID: APK senza notifiche"; exit 0; fi
+          case "$FIREBASE_ANDROID" in
+            \{*) printf '%s' "$FIREBASE_ANDROID" > "$f" ;;
+            *) echo "$FIREBASE_ANDROID" | base64 -d > "$f" ;;
+          esac
+          node -e "const j=require('./$f'); if(!(j.client||[]).some(c=>c.client_info&&c.client_info.android_client_info&&c.client_info.android_client_info.package_name==='it.cecutti.campoestalla')) { console.error('google-services.json non è per it.cecutti.campoestalla'); process.exit(1) }"
+
+      - name: Pagine dentro l'app
+        if: steps.v.outputs.salta != '1'
+        working-directory: app-telefono
         run: |
           npm ci --no-audit --no-fund
           npm run sync
+          cat www/telefono.json
 
       - name: APK
-        working-directory: app-android/android
+        if: steps.v.outputs.salta != '1'
+        working-directory: app-telefono/android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --console=plain
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Campo-e-Stalla.apk"
           "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --print-certs "$GITHUB_WORKSPACE/Campo-e-Stalla.apk" | head -3
 
+      # prova da un altro ramo (gh workflow run apk.yml --ref <ramo>): niente Release, l'APK resta fra i file del lavoro per 7 giorni
+      - name: APK di prova
+        if: steps.v.outputs.salta != '1' && github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-di-prova
+          path: Campo-e-Stalla.apk
+          retention-days: 7
+
       - name: Release
+        if: steps.v.outputs.salta != '1' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           NOTE: ${{ inputs.note }}
@@ -65,7 +116,10 @@ jobs:
           if gh release view "v$v" >/dev/null 2>&1; then
             gh release upload "v$v" Campo-e-Stalla.apk --clobber
           else
-            gh release create "v$v" Campo-e-Stalla.apk --target "$GITHUB_SHA" --title "Campo e Stalla $v - app Android" --notes "${NOTE:-App Android con i file della versione $v.}" \
+            gh release create "v$v" Campo-e-Stalla.apk --target "$GITHUB_SHA" --title "Cecutti Hub $v" --notes "${NOTE:-App per telefono (Android) e programma per il PC della versione $v.}" \
               || { sleep 5; gh release upload "v$v" Campo-e-Stalla.apk --clobber; }
           fi
-          rm -rf "$GITHUB_WORKSPACE/../chiave-android"
+
+      - name: Pulizia
+        if: always()
+        run: rm -rf "$GITHUB_WORKSPACE/../chiave-android" app-telefono/android/app/google-services.json

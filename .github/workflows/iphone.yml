@@ -1,0 +1,137 @@
+# Crea l'app per iPhone con le pagine della versione e la manda su TestFlight (distribuzione interna, senza revisione di Apple).
+# Stesso progetto Capacitor dell'Android (app-telefono/ios). Parte dopo ogni pubblicazione riuscita del sito (prove passate), solo se
+# la Release della versione non ha ancora il segno "TestFlight-iPhone.txt"; ogni due mesi comunque (una build di TestFlight scade dopo
+# 90 giorni); o a mano (Actions → App iPhone → Run workflow). Su TestFlight va solo da main: da un altro ramo solo l'archivio di prova.
+# Finché l'account Apple non c'è (scelta di Marco del 1/12/2026: "più avanti") il lavoro si ferma subito con un avviso, senza errore.
+# Segreti (li crea Marco dall'account Apple, App Store Connect → Utenti e accesso → Integrazioni → Chiavi API, ruolo Admin):
+#   ASC_CHIAVE (il file .p8, così com'è o in base64), ASC_ID_CHIAVE, ASC_EMITTENTE (Issuer ID), APPLE_TEAM (Team ID, 10 caratteri).
+# La firma la fa Xcode con la chiave API (certificato e profilo gestiti da Apple): nessun certificato da tenere qui.
+# Note in .claude/rules/app-telefono.md.
+name: App iPhone
+
+on:
+  workflow_run:
+    workflows: ['Prove e pubblicazione']
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '30 4 1 */2 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iphone
+  cancel-in-progress: false
+
+jobs:
+  iphone:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      ASC_CHIAVE: ${{ secrets.ASC_CHIAVE }}
+      ASC_ID_CHIAVE: ${{ secrets.ASC_ID_CHIAVE }}
+      ASC_EMITTENTE: ${{ secrets.ASC_EMITTENTE }}
+      APPLE_TEAM: ${{ secrets.APPLE_TEAM }}
+    steps:
+      - name: Account Apple
+        id: account
+        run: |
+          if [ -z "$ASC_CHIAVE" ] || [ -z "$ASC_ID_CHIAVE" ] || [ -z "$ASC_EMITTENTE" ] || [ -z "$APPLE_TEAM" ]; then
+            echo "pronto=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::Manca l'account Apple (segreti ASC_CHIAVE, ASC_ID_CHIAVE, ASC_EMITTENTE, APPLE_TEAM): app per iPhone non creata"
+          else
+            echo "pronto=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v5
+        if: steps.account.outputs.pronto == 'si'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Già su TestFlight?
+        if: steps.account.outputs.pronto == 'si' && github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n "s/.*VERSION = '\([0-9.]*\)'.*/\1/p" js/version.js)
+          if gh release view "v$v" --json assets -q '.assets[].name' 2>/dev/null | grep -q '^TestFlight-iPhone.txt$'; then
+            echo "La versione $v è già su TestFlight"; echo "GIA=1" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-node@v5
+        if: steps.account.outputs.pronto == 'si'
+        with:
+          node-version: '22'
+
+      - name: Xcode più recente
+        if: steps.account.outputs.pronto == 'si' && env.GIA != '1'
+        run: |
+          x=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)
+          sudo xcode-select -s "$x"
+          xcodebuild -version
+
+      - name: Pagine dentro l'app
+        if: steps.account.outputs.pronto == 'si' && env.GIA != '1'
+        working-directory: app-telefono
+        run: |
+          npm ci --no-audit --no-fund
+          npm run sync:ios
+
+      - name: Chiave App Store Connect
+        if: steps.account.outputs.pronto == 'si' && env.GIA != '1'
+        run: |
+          k="$RUNNER_TEMP/asc.p8"
+          case "$ASC_CHIAVE" in
+            -----BEGIN*) printf '%s\n' "$ASC_CHIAVE" > "$k" ;;
+            *) echo "$ASC_CHIAVE" | base64 -d > "$k" ;;
+          esac
+          chmod 600 "$k"
+
+      - name: Archivio firmato
+        if: steps.account.outputs.pronto == 'si' && env.GIA != '1'
+        working-directory: app-telefono/ios/App
+        run: |
+          set -o pipefail
+          v=$(sed -n "s/.*VERSION = '\([0-9.]*\)'.*/\1/p" "$GITHUB_WORKSPACE/js/version.js")
+          # numero della build: deve sempre crescere (anche con la stessa versione rifatta ogni due mesi)
+          n=$(( 1000 + ${{ github.run_number }} ))
+          echo "Versione $v, build $n"
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$ASC_ID_CHIAVE" -authenticationKeyIssuerID "$ASC_EMITTENTE" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM" CODE_SIGN_STYLE=Automatic MARKETING_VERSION="$v" CURRENT_PROJECT_VERSION="$n" \
+            archive | tail -40
+
+      - name: Su TestFlight
+        if: steps.account.outputs.pronto == 'si' && env.GIA != '1' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/esporta.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>testFlightInternalTestingOnly</key><true/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/esporta.plist" \
+            -exportPath "$RUNNER_TEMP/esporta" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$ASC_ID_CHIAVE" -authenticationKeyIssuerID "$ASC_EMITTENTE"
+          echo "::notice::App per iPhone mandata a TestFlight: fra 10-30 minuti la trovi nell'app TestFlight"
+          # segno nella Release della versione: dopo la prossima pubblicazione dello stesso numero non si rimanda
+          v=$(sed -n "s/.*VERSION = '\([0-9.]*\)'.*/\1/p" js/version.js)
+          echo "Versione $v mandata a TestFlight il $(date -u +%Y-%m-%dT%H:%MZ)" > TestFlight-iPhone.txt
+          gh release upload "v$v" TestFlight-iPhone.txt --clobber || { sleep 20; gh release upload "v$v" TestFlight-iPhone.txt --clobber; } || echo "::warning::Release v$v non trovata: segno non messo"
+
+      - name: Pulizia
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"

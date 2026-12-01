@@ -585,6 +585,10 @@ html.sh-drag .sheet-box { transition: none; }
 /* ---------- avvisi temporanei ---------- */
 .toast { position: fixed; left: 50%; bottom: calc(28px + var(--sab)); transform: translate(-50%, 16px); opacity: 0; z-index: 200; display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--bg); padding: 11px 16px; border-radius: 6px; font-weight: 600; box-shadow: var(--shadow-2); width: max-content; max-width: calc(100vw - 32px); transition: transform .2s, opacity .2s; }
 .toast.show { transform: translate(-50%, 0); opacity: 1; }
+/* striscia "Senza rete" (js/nativo.js, avviaRete, 1.88.0): sotto la barra in alto, non copre i pulsanti */
+.senza-rete { position: fixed; left: 0; right: 0; top: calc(var(--sat) + var(--top-h)); z-index: 150; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 5px 12px; background: var(--warn-soft); color: var(--warn); border-bottom: 1px solid var(--warn); font-size: 13px; font-weight: 600; text-align: center; pointer-events: none; }
+.senza-rete[hidden] { display: none; }
+.senza-rete svg { width: 16px; height: 16px; flex: none; }
 .toast.err { background: var(--bad); color: #fff; }
 .toast .ic { flex: none; }
 .toast .btn { margin-left: 6px; }

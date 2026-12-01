@@ -18,7 +18,7 @@ import './auto-stalla.js';   // Si@lleva dall'archivio del PC e gasolio dei mezz
 import './auto-report.js';   // report del mese nel Centro automatico (js/report.js)
 import * as MAP from './map.js';
 import { promptInstall, canInstall } from './install.js';
-import { nativa, alTastoIndietro, controllaAggiornamento } from './nativo.js';
+import { nativa, alTastoIndietro, controllaAggiornamento, posizione, avviaRete } from './nativo.js';
 import { VERSION } from './version.js';
 import { exampleRows } from './esempi.js';
 import { stampaRegistro, registroJSON, registroHTML, righeTrattamenti, scarica } from './registro.js';
@@ -660,8 +660,8 @@ function traduci(err) {
   return m;
 }
 function gpsAzienda() {
-  if (!navigator.geolocation) return toast('Posizione non disponibile su questo dispositivo', 'err');
-  navigator.geolocation.getCurrentPosition(p => { $('#az_lat').value = p.coords.latitude.toFixed(5); $('#az_lon').value = p.coords.longitude.toFixed(5); toast('Posizione rilevata: ricordati di salvare'); }, () => toast('Consenti l\'accesso alla posizione', 'err'), { enableHighAccuracy: true, timeout: 15000 });
+  // nell'app dal GPS del telefono (nativo.js), nel browser da navigator.geolocation
+  posizione().then(p => { $('#az_lat').value = p.lat.toFixed(5); $('#az_lon').value = p.lon.toFixed(5); toast('Posizione rilevata: ricordati di salvare'); }, e => toast(e.message, 'err'));
 }
 
 setRerender(() => render());
@@ -707,8 +707,9 @@ function pagineChat() {
     return false;
   });
   controllaAggiornamento(VERSION);
-  // l'app Android dalla 1.70.0 apre il sito e usa anche lei il service worker (copie per lavorare senza rete, aggiornamento da solo);
-  // solo i file dentro l'APK (https://localhost, APK vecchi) non lo usano. Nelle prove sul PC (http://127.0.0.1) solo con ces.prova.sw = 1.
+  avviaRete();
+  // l'app per telefono 1.70-1.87 apriva il sito e usava anche lei il service worker; dalla 1.88.0 le pagine sono dentro l'app
+  // (https://localhost su Android, capacitor://localhost su iPhone) e il service worker non serve. Nelle prove sul PC (http://127.0.0.1) solo con ces.prova.sw = 1.
   // Dalla 1.76.0 l'app si apre dalla copia (sw.js): la versione nuova si scarica dietro le quinte e si mette
   // alla prossima apertura, tornando all'app dopo 10 minuti senza niente di aperto, o subito con "Aggiorna"
   const provaSW = location.protocol === 'http:' && /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && localStorage.getItem('ces.prova.sw') === '1';

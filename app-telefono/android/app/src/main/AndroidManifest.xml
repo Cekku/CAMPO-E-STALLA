@@ -25,6 +25,10 @@
 
         </activity>
 
+        <!-- notifiche (avvisi del mattino, Firebase): icona piccola e canale "avvisi" creato dall'app (js/avvisi.js) -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_avviso" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="avvisi" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

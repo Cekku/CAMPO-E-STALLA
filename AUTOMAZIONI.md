@@ -56,7 +56,8 @@ Attivate davvero solo il 1/12/2026: fino ad allora mancavano pg_cron e tutti i s
 | Nome | Quando | Cosa fa |
 |---|---|---|
 | Prove e pubblicazione (`.github/workflows/pubblica.yml`) | a ogni invio su `main` | Mette TypeScript (`npm ci`) e fa girare `npm test`, compreso il controllo dei tipi dei Conti e dei lettori (`prove/tipi.test.mjs`, dal 27/11/2026); **il sito si pubblica solo se le prove passano**, altrimenti resta com'era e arriva una email |
-| APK Android (`.github/workflows/apk.yml`) | a ogni invio che tocca `app-android/`, o a mano | Crea e firma l'app Android e la mette nella Release della versione |
+| APK Android (`.github/workflows/apk.yml`) | dopo ogni pubblicazione riuscita del sito su `main` (se la Release non ha già l'APK), o a mano | Crea e firma l'app Android con le pagine dentro (dalla 1.88.0) e la mette nella Release della versione; da un altro ramo solo l'APK di prova fra i file del lavoro |
+| App iPhone (`.github/workflows/iphone.yml`, dal 1/12/2026) | dopo ogni pubblicazione riuscita (se non è già su TestFlight), più ogni due mesi (il 1° alle 4:30 UTC: le build di TestFlight scadono dopo 90 giorni), o a mano | Crea e firma l'app per iPhone su macOS e la manda a TestFlight; finché mancano i segreti dell'account Apple si ferma con un avviso |
 | Programma per il PC (`.github/workflows/app-pc.yml`) | dopo ogni pubblicazione riuscita del sito su `main`, o a mano (Run workflow) | Crea l'installatore Windows e lo mette nella Release `v<versione>` con `latest.yml`, se non c'è già |
 
 ## 5. Dentro l'app (sui dispositivi, mentre l'app è aperta)

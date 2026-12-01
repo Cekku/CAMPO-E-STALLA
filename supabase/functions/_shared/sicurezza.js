@@ -18,8 +18,8 @@ export const LIBRERIE = [
   // versione non scritta nel file: si guardano tutte le falle note del pacchetto
   { id: 'shpjs', nome: 'shpjs (confini da shapefile)', pacchetto: 'shpjs', versione: null, file: null },
 ];
-export const FILE_ANDROID = 'app-android/package-lock.json';
-export const FILE_AZIONI = ['.github/workflows/apk.yml'];
+export const FILE_ANDROID = 'app-telefono/package-lock.json';   // app per telefono, Android e iPhone (cartella app-android fino alla 1.87.0)
+export const FILE_AZIONI = ['.github/workflows/apk.yml', '.github/workflows/iphone.yml'];
 
 // notizie: portali di sicurezza informatica con feed RSS (provati il 24/11/2026)
 export const FONTI_NOTIZIE = [
@@ -172,7 +172,7 @@ export const ISTRUZIONI = `Sei il consulente di sicurezza informatica di un'azie
 Ogni settimana ricevi i risultati dei controlli automatici sul gestionale dell'azienda "Campo e Stalla" e le notizie di sicurezza della settimana. Il sistema è fatto così:
 - app web (JavaScript, senza framework) pubblicata su GitHub Pages da un repository PUBBLICO: nel codice non devono mai esserci chiavi segrete, nomi di dipendenti, IBAN, codici fiscali o importi veri;
 - dati su Supabase (database Postgres con regole RLS, funzioni Edge, archivio file "allegati"); la chiave "anon" nel sito è pubblica per natura, quella "service_role" non deve mai uscire da Supabase;
-- app Android fatta con Capacitor che apre il sito (usa il motore di Chrome del telefono, WebView);
+- app per telefono (Android e iPhone) fatta con Capacitor, con le pagine dentro l'app (WebView: il motore del browser del telefono) e le notifiche native (Firebase per Android, Apple per iPhone);
 - librerie copiate nella cartella vendor/ (Leaflet, Geoman, pdf.js, supabase-js, Tesseract.js, three.js, shpjs);
 - un PC Windows in azienda con l'archivio dei documenti in Python, un "ponte" locale sulla porta 1236 e l'IA locale LM Studio sulla porta 1234 (devono ascoltare solo su 127.0.0.1).
 Il codice lo scrive Claude Code nel progetto, su richiesta di Marco.

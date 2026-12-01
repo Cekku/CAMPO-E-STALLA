@@ -2,6 +2,7 @@
 // 1. Coda: con l'app aperta si calcolano i prossimi avvisi (carenze, mezzi, magazzino, fatture) con le stesse funzioni dell'agenda
 //    e si salvano in config/avvisi-coda e, solo per il titolare, econfig/avvisi-coda (riservata dalle RLS). Si riscrive solo se cambia.
 // 2. Iscrizione: Web Push del browser (service worker, sw.js → 'push'), riga dell'utente in push_iscrizioni (RLS: solo le proprie).
+//    Nell'app per telefono (1.88.0) notifiche native: codice del telefono "fcm:…" (Android) o "apns:…" (iPhone) al posto dell'indirizzo.
 // 3. Invio: funzione Supabase "avvisi" ogni mattina con pg_cron (supabase/aggiornamento-avvisi.sql). Regole comuni in _shared/avvisi.js.
 // La chiave VAPID pubblica la dà la funzione (segreto VAPID_PUBBLICA): nel repository non c'è nessuna chiave.
 import { S, UI, bus } from './state.js';
@@ -14,7 +15,7 @@ import { previsione } from './razauto.js';
 import { isTrattore, compDi, stato } from './trattori.js';
 import { statoPagamento } from './conti/banca.js';
 import { contiVisibili } from './views/conti.js';
-import { nativa, pc } from './nativo.js';
+import { nativa, pc, pushDisponibile, pushPermesso, pushRegistra, pushAscolta, pushTogli } from './nativo.js';
 import { stabile } from './unione.js';
 import { TIPI, tipiDi, sceltePredefinite, vociScadenza, VOCI_MAX } from '../supabase/functions/_shared/avvisi.js';
 
@@ -119,14 +120,39 @@ export function avviaAvvisi() {
     if (q) { history.replaceState(null, '', location.pathname + location.hash); apri(JSON.parse(q)); }
   } catch (e) { }
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.ces === 'avviso') apri(e.data.go); });
+  // app per telefono: notifica toccata (anche ad app chiusa) o arrivata con l'app aperta
+  pushDisponibile().then(si => { if (si) pushAscolta(apri, (titolo, testo) => toast(titolo + ': ' + testo.split('\n')[0])); }).catch(() => { });
+  // app: tornando dalle impostazioni del telefono (notifiche sbloccate o bloccate) la sezione si rilegge
+  if (nativa) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && PUSH.caricato && !PUSH.lavoro) { PUSH.caricato = false; bus.render(); } });
 }
 
 /* ---------------- 2. iscrizione del telefono ---------------- */
 
-export const PUSH = { caricato: false, per: '', iscr: null, riga: null, errore: '', lavoro: false };
+export const PUSH = { caricato: false, per: '', iscr: null, riga: null, errore: '', lavoro: false, nativo: false, permesso: '' };
 // di chi è lo stato letto: cambiando utente o azienda, o quando il cloud diventa pronto, si rilegge (revisione)
 const chiDi = () => [store.sync.user && store.sync.user.id, store.sync.farm && store.sync.farm.id, store.cloudReady()].join('|');
-const supportato = () => typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const supportato = () => nativa ? PUSH.nativo : typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+// app per telefono: il codice del telefono registrato l'ultima volta (con "fcm:" o "apns:" davanti)
+const CODICE = 'ces.avvisi.codice';
+const codiceSalvato = () => { try { return localStorage.getItem(CODICE) || ''; } catch (e) { return ''; } };
+const salvaCodice = c => { try { if (c) localStorage.setItem(CODICE, c); else localStorage.removeItem(CODICE); } catch (e) { } };
+
+/** Iscrizione di questo telefono: quella del browser (PushSubscription) o, nell'app, { endpoint: codice }. */
+async function iscrizioneAttuale() {
+  if (nativa) { const c = codiceSalvato(); return c && PUSH.permesso === 'granted' ? { endpoint: c } : null; }
+  const reg = await navigator.serviceWorker.getRegistration();
+  return reg ? await reg.pushManager.getSubscription() : null;
+}
+let rinnovato = false;
+// app per telefono, una volta per apertura: il codice può cambiare (Firebase lo rinnova); se è cambiato si aggiorna la riga
+async function rinnovaCodice() {
+  if (rinnovato || !nativa || PUSH.permesso !== 'granted' || !codiceSalvato()) return;
+  rinnovato = true;
+  const vecchio = codiceSalvato(), nuovo = await pushRegistra(false);
+  if (nuovo === vecchio) return;
+  const { error } = await store.cloudClient().from('push_iscrizioni').update({ endpoint: nuovo }).eq('endpoint', vecchio).eq('user_id', store.sync.user.id);
+  if (!error) salvaCodice(nuovo);
+}
 const ruolo = () => (store.sync.perm && store.sync.perm.role) || 'membro';
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const daB64 = s => { const t = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(t, c => c.charCodeAt(0)); };
@@ -152,10 +178,11 @@ async function chiavePubblica() {
 /** Legge lo stato di questo telefono (permesso, iscrizione del browser, riga in push_iscrizioni) e ridisegna. */
 export async function caricaStato() {
   PUSH.per = chiDi();
-  if (!supportato() || !store.sync.farm || !store.sync.user || !store.cloudReady()) { PUSH.caricato = true; PUSH.iscr = null; PUSH.riga = null; return; }
+  if (nativa) { PUSH.nativo = await pushDisponibile().catch(() => false); PUSH.permesso = PUSH.nativo ? await pushPermesso() : ''; }
+  if (!supportato() || !store.sync.farm || !store.sync.user || !store.cloudReady()) { PUSH.caricato = true; PUSH.iscr = null; PUSH.riga = null; bus.render(); return; }
   try {
-    const reg = await navigator.serviceWorker.getRegistration();
-    PUSH.iscr = reg ? await reg.pushManager.getSubscription() : null;
+    await rinnovaCodice().catch(e => console.warn('avvisi: codice del telefono', e));
+    PUSH.iscr = await iscrizioneAttuale();
     PUSH.riga = null;
     if (PUSH.iscr) {
       const { data, error } = await store.cloudClient().from('push_iscrizioni').select('id, scelte, pausa_fino, dispositivo, ultimo_invio').eq('endpoint', PUSH.iscr.endpoint).eq('user_id', store.sync.user.id).maybeSingle();
@@ -169,11 +196,23 @@ export async function caricaStato() {
 function nomeDispositivo() {
   const u = navigator.userAgent || '';
   const s = /Android/i.test(u) ? 'Telefono Android' : /iPhone|iPad/i.test(u) ? 'iPhone' : /Windows/i.test(u) ? 'Computer Windows' : /Mac/i.test(u) ? 'Mac' : 'Dispositivo';
+  if (nativa) return s + ' (app)';
   return s + (/Edg\//.test(u) ? ' (Edge)' : /Firefox/i.test(u) ? ' (Firefox)' : /Chrome/i.test(u) ? ' (Chrome)' : /Safari/i.test(u) ? ' (Safari)' : '');
+}
+
+// app per telefono: permesso, codice del telefono e riga in push_iscrizioni (senza le chiavi della Web Push)
+async function attivaNativo() {
+  const endpoint = await pushRegistra(true);
+  const { data: prima } = await store.cloudClient().from('push_iscrizioni').select('scelte').eq('endpoint', endpoint).eq('user_id', store.sync.user.id).maybeSingle();
+  const riga = { user_id: store.sync.user.id, farm_id: store.sync.farm.id, endpoint, p256dh: null, auth: null, dispositivo: nomeDispositivo(), scelte: (prima && prima.scelte) || (PUSH.riga && PUSH.riga.scelte) || sceltePredefinite(ruolo()), errori: 0 };
+  const { error } = await store.cloudClient().from('push_iscrizioni').upsert(riga, { onConflict: 'endpoint' });
+  if (error) throw new Error(/row-level security|violates/i.test(error.message) ? 'Questo telefono riceve già gli avvisi di un altro account: spegnili da quell\'account e riprova.' : /check constraint|null value/i.test(error.message) ? 'Su Supabase manca l\'aggiornamento per gli avvisi dell\'app (supabase/aggiornamento-avvisi-app.sql).' : error.message);
+  salvaCodice(endpoint);
 }
 
 async function attiva() {
   if (!supportato()) throw new Error('Questo browser non può ricevere avvisi.');
+  if (nativa) return attivaNativo();
   const reg = await navigator.serviceWorker.getRegistration();
   if (!reg) throw new Error('L\'app non è ancora pronta per lavorare senza rete: riapri la pagina e riprova.');
   const perm = await Notification.requestPermission();
@@ -199,17 +238,26 @@ async function aggiorna(campi) {
 /** All'uscita dall'account o dall'azienda (app.js, prima di signOut/leaveFarm): questo browser non riceve più gli avvisi di chi esce. */
 export async function avvisiEsci() {
   try {
+    if (nativa) {
+      const c = codiceSalvato(); if (!c) return;
+      salvaCodice('');
+      try { if (store.cloudReady() && store.sync.user) await store.cloudClient().from('push_iscrizioni').delete().eq('endpoint', c).eq('user_id', store.sync.user.id); }
+      finally { if (PUSH.nativo) await pushTogli(); }   // anche senza rete: il codice vecchio non vale più (revisione del 1/12/2026)
+      return;
+    }
     if (!supportato() || !store.cloudReady() || !store.sync.user) return;
     const reg = await navigator.serviceWorker.getRegistration(); const iscr = reg && await reg.pushManager.getSubscription(); if (!iscr) return;
     await store.cloudClient().from('push_iscrizioni').delete().eq('endpoint', iscr.endpoint).eq('user_id', store.sync.user.id);
     await iscr.unsubscribe().catch(() => { });
   } catch (e) { console.warn('avvisi: uscita', e); }
+  finally { PUSH.caricato = false; PUSH.iscr = null; PUSH.riga = null; }
   PUSH.caricato = false; PUSH.iscr = null; PUSH.riga = null;
 }
 
 async function spegni() {
   const iscr = PUSH.iscr;
   if (PUSH.riga) { const { error } = await store.cloudClient().from('push_iscrizioni').delete().eq('id', PUSH.riga.id); if (error) throw error; }
+  if (nativa) { salvaCodice(''); await pushTogli(); return; }
   if (iscr) await iscr.unsubscribe().catch(() => { });
 }
 
@@ -232,13 +280,16 @@ const sez = corpo => `<section class="card set" id="avvisi"><div class="set-h">$
 export function avvisiSection() {
   const s = store.sync;
   if (!s.farm || !s.user) return sez(`<p class="muted small">Per gli avvisi serve l'azienda collegata online (Sincronizzazione, più sotto).</p>`);
-  if (nativa) return sez(`<p class="muted small">Dentro l'app Android gli avvisi non arrivano ancora. Per averli subito apri il sito con Chrome (cekku.github.io/CAMPO-E-STALLA), menu ⋮ → <b>Installa app</b>, accedi e attivali da qui.</p>`);
   if (pc) return sez(`<p class="muted small">Gli avvisi arrivano sul telefono: attivali da qui aprendo l'app sul telefono. Il programma del PC non li riceve.</p>`);
+  // app per telefono: prima si legge cosa sa fare (notifiche pronte, permesso), poi la sezione è quella di sempre
+  if (nativa && (!PUSH.caricato || PUSH.per !== chiDi())) { PUSH.caricato = false; PUSH.per = chiDi(); caricaStato(); return sez(`<p class="muted small">Controllo…</p>`); }
+  if (nativa && !PUSH.nativo) return sez(`<p class="muted small">In questa app le notifiche non sono ancora pronte (manca la configurazione delle notifiche di Android). Arrivano con una prossima versione dell'app.</p>`);
+  if (nativa && PUSH.permesso === 'denied') return sez(`<p class="muted small">Le notifiche di Cecutti Hub sono bloccate. Sbloccale nelle impostazioni del telefono (App → Cecutti Hub → Notifiche), poi torna qui.</p>`);
   if (!supportato()) return sez(`<p class="muted small">Questo browser non può ricevere avvisi. Su iPhone: aggiungi il sito alla schermata Home (Condividi → Aggiungi a Home) e aprilo da lì.</p>`);
   if (!PUSH.caricato || PUSH.per !== chiDi()) { PUSH.caricato = false; PUSH.per = chiDi(); caricaStato(); return sez(`<p class="muted small">Controllo…</p>`); }
   const err = PUSH.errore ? `<p class="small" style="color:var(--bad)">${esc(PUSH.errore)}</p>` : '';
   const dis = PUSH.lavoro ? ' disabled' : '';
-  if (Notification.permission === 'denied') return sez(`${err}<p class="muted small">Le notifiche per questo sito sono bloccate. Sbloccale dalle impostazioni del browser (lucchetto accanto all'indirizzo → Notifiche → Consenti), poi torna qui.</p>`);
+  if (!nativa && Notification.permission === 'denied') return sez(`${err}<p class="muted small">Le notifiche per questo sito sono bloccate. Sbloccale dalle impostazioni del browser (lucchetto accanto all'indirizzo → Notifiche → Consenti), poi torna qui.</p>`);
   if (!PUSH.riga) return sez(`${err}<div class="fld row-btns"><button class="btn primary" data-act="av-attiva"${dis}>${ic('bell')}Attiva su questo telefono</button></div>
     <p class="muted small">Ti chiede il permesso per le notifiche. Arrivano: ${tipiDi(ruolo()).map(t => esc(TIPI[t].nome.toLowerCase())).join(', ')}.${ruolo() === 'titolare' ? ' Le fatture solo a te, senza fornitori né importi sullo schermo bloccato.' : ''}</p>`);
   const sc = Object.assign(sceltePredefinite(ruolo()), PUSH.riga.scelte || {});
@@ -248,5 +299,5 @@ export function avvisiSection() {
   return sez(`${err}<p class="small">Attivi su <b>${esc(PUSH.riga.dispositivo || 'questo telefono')}</b>${pausa ? ` · <b>in pausa fino al ${esc(PUSH.riga.pausa_fino.split('-').reverse().join('/'))}</b>` : ''}${PUSH.riga.ultimo_invio ? ' · ultimo avviso ' + new Date(PUSH.riga.ultimo_invio).toLocaleDateString('it-IT') : ''}</p>
     <div style="display:grid;gap:8px;margin:10px 0">${caselle}</div>
     <div class="fld row-btns"><button class="btn sm" data-act="av-prova"${dis}>${ic('send')}Prova un avviso</button><button class="btn sm ghost" data-act="av-pausa"${dis}>${ic(pausa ? 'play' : 'pause')}${pausa ? 'Togli la pausa' : 'Pausa per una settimana'}</button><button class="btn sm ghost danger" data-act="av-spegni"${dis}>${ic('bell-off')}Spegni su questo telefono</button></div>
-    <p class="muted small">Se non arrivano: togli il risparmio della batteria per Chrome nelle impostazioni di Android.</p>`);
+    <p class="muted small">${nativa ? 'Se non arrivano: controlla che le notifiche di Cecutti Hub siano accese nelle impostazioni del telefono.' : 'Se non arrivano: togli il risparmio della batteria per Chrome nelle impostazioni di Android.'}</p>`);
 }

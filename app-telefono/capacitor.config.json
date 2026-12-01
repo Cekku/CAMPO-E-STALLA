@@ -1,0 +1,18 @@
+{
+  "appId": "it.cecutti.campoestalla",
+  "appName": "Cecutti Hub",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#F3EFE4"
+  },
+  "ios": {
+    "backgroundColor": "#F3EFE4",
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["alert", "sound"]
+    }
+  }
+}

@@ -9,6 +9,7 @@ import { openSheet, closeSheet } from './ui.js';
 import { diff, today } from './util.js';
 import * as store from './store.js';
 import { toast } from './ui.js';
+import { nativa, posizione } from './nativo.js';
 import { openEdit } from './forms.js';
 import { isPCG, pcgImport } from './pcg.js';
 import { NdviLayer, scene as s2scene, ndviLabel, ndviColor, campoNdviCached } from './ndvi.js';
@@ -683,7 +684,11 @@ export function noteHere() { closeSheet(); const c = map.getCenter(); setTimeout
 export function noteForField(id) { openEdit('note', null, { campoId: id }); }
 
 document.addEventListener('ces:fit', () => { if (map) setTimeout(() => fitAll(), 150); });
-export function locate() { map.locate({ setView: true, maxZoom: 17, enableHighAccuracy: true }); }
+// "La mia posizione": nell'app dal GPS del telefono (più affidabile della WebView, soprattutto su iPhone), stesso punto blu del browser
+export function locate() {
+  if (!nativa) return map.locate({ setView: true, maxZoom: 17, enableHighAccuracy: true });
+  posizione().then(p => { const ll = L.latLng(p.lat, p.lon); map.setView(ll, Math.max(map.getZoom(), 17)); map.fire('locationfound', { latlng: ll, accuracy: p.precisione }); }, e => toast(e.message, 'err'));
+}
 export function fitAll(silent) {
   const gs = S.campi.filter(c => c.geom).map(c => c.geom); const b = bbox(gs);
   if (b) map.fitBounds([[b[1], b[0]], [b[3], b[2]]], { padding: [50, 50], maxZoom: 17 });

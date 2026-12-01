@@ -9,8 +9,12 @@
 // Dall'app: { chiave: true } → la chiave VAPID pubblica (è pubblica per natura); { prova: true, farm, endpoint } con l'accesso →
 // un avviso di prova solo a quel telefono dell'utente.
 // Segreti (Edge Functions → Secrets, mai nel repository): VAPID_PUBBLICA, VAPID_PRIVATA, VAPID_SOGGETTO (indirizzo del sito), AVVISI_SEGRETO.
+// App per telefono (1.88.0): i telefoni con l'app hanno endpoint "fcm:<codice>" (Android, Firebase) o "apns:<codice>" (iPhone) e si
+// mandano con _shared/pushnativa.js. Segreti: FCM_SERVIZIO (JSON del service account di Firebase), APNS_CHIAVE (testo del file .p8),
+// APNS_ID_CHIAVE, APNS_TEAM, APNS_BUNDLE (it.cecutti.campoestalla), APNS_SVILUPPO=1 solo per le prove da Xcode.
 import { daMandare, componi, piuGiorni, GIORNI_RIPETI } from '../_shared/avvisi.js';
 import { manda, servizioAmmesso } from '../_shared/webpush.js';
+import { mandaNativa, codiceAmmesso, tipoDi, leggiServizio } from '../_shared/pushnativa.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -18,9 +22,13 @@ const URL_SB = Deno.env.get('SUPABASE_URL') || '';
 const SERVIZIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const ANON = Deno.env.get('SUPABASE_ANON_KEY') || '';
 const CHIAVI = { pubblica: Deno.env.get('VAPID_PUBBLICA') || '', privata: Deno.env.get('VAPID_PRIVATA') || '', soggetto: Deno.env.get('VAPID_SOGGETTO') || 'https://cekku.github.io/CAMPO-E-STALLA/' };
+const NATIVA = {
+  fcm: leggiServizio(Deno.env.get('FCM_SERVIZIO') || ''),
+  apns: { chiave: Deno.env.get('APNS_CHIAVE') || '', idChiave: Deno.env.get('APNS_ID_CHIAVE') || '', team: Deno.env.get('APNS_TEAM') || '', bundle: Deno.env.get('APNS_BUNDLE') || 'it.cecutti.campoestalla', sviluppo: Deno.env.get('APNS_SVILUPPO') === '1' },
+};
 const ERRORI_MAX = 5, VECCHIA = 7;
 
-type Iscr = { id: string; user_id: string; farm_id: string; endpoint: string; p256dh: string; auth: string; scelte: Record<string, boolean> | null; pausa_fino: string | null; errori: number | null };
+type Iscr = { id: string; user_id: string; farm_id: string; endpoint: string; p256dh: string | null; auth: string | null; scelte: Record<string, boolean> | null; pausa_fino: string | null; errori: number | null };
 type Coda = { calcolato?: string; voci?: unknown[] };
 
 const oggi = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Rome' }).format(new Date());
@@ -39,8 +47,10 @@ const togli = (id: string) => db(`push_iscrizioni?id=eq.${q(id)}`, { method: 'DE
 const cambia = (id: string, campi: Record<string, unknown>) => db(`push_iscrizioni?id=eq.${q(id)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(campi) });
 
 async function invia(i: Iscr, msg: Record<string, unknown>) {
-  const r = await manda(i, msg, CHIAVI);
+  // app per telefono: Firebase o Apple; browser: Web Push
+  const r = tipoDi(i.endpoint) === 'web' ? await manda(i, msg, CHIAVI) : await mandaNativa(i.endpoint, msg, NATIVA);
   if (r.ok) await cambia(i.id, { ultimo_invio: new Date().toISOString(), errori: 0 });
+  else if (r.stato === 0 && !r.via) { /* mancano le chiavi di Firebase o Apple su Supabase: l'iscrizione resta com'è (revisione del 1/12/2026) */ }
   else if (r.via || (i.errori || 0) + 1 >= ERRORI_MAX) await togli(i.id);
   else await cambia(i.id, { errori: (i.errori || 0) + 1 });
   return r;
@@ -104,10 +114,13 @@ Deno.serve(async (req: Request) => {
     if (corpo.chiave) return CHIAVI.pubblica ? json({ pubblica: CHIAVI.pubblica }) : json({ errore: 'Gli avvisi non sono ancora pronti: manca la chiave su Supabase.' }, 503);
     // avviso di prova: solo all'utente che chiede, solo al telefono indicato
     if (corpo.prova) {
-      if (!CHIAVI.pubblica || !CHIAVI.privata) return json({ errore: 'Gli avvisi non sono ancora pronti: mancano le chiavi su Supabase.' }, 503);
       const auth = req.headers.get('authorization') || '';
       const farm = String(corpo.farm || ''), endpoint = String(corpo.endpoint || '');
-      if (!/^Bearer .{20,}/.test(auth) || !/^[0-9a-f-]{36}$/i.test(farm) || !servizioAmmesso(endpoint)) return json({ errore: 'Accedi all\'azienda per provare gli avvisi' }, 401);
+      const tipo = tipoDi(endpoint);
+      if (tipo === 'web' && (!CHIAVI.pubblica || !CHIAVI.privata)) return json({ errore: 'Gli avvisi non sono ancora pronti: mancano le chiavi su Supabase.' }, 503);
+      if (tipo === 'fcm' && !NATIVA.fcm) return json({ errore: 'Gli avvisi dell\'app Android non sono ancora pronti: manca FCM_SERVIZIO su Supabase.' }, 503);
+      if (tipo === 'apns' && !NATIVA.apns.chiave) return json({ errore: 'Gli avvisi dell\'app iPhone non sono ancora pronti: mancano le chiavi di Apple su Supabase.' }, 503);
+      if (!/^Bearer .{20,}/.test(auth) || !/^[0-9a-f-]{36}$/i.test(farm) || !(tipo === 'web' ? servizioAmmesso(endpoint) : codiceAmmesso(endpoint))) return json({ errore: 'Accedi all\'azienda per provare gli avvisi' }, 401);
       const u = await fetch(`${URL_SB}/auth/v1/user`, { headers: { apikey: ANON, authorization: auth } });
       const utente = u.ok ? await u.json() : null;
       if (!utente || !utente.id) return json({ errore: 'Accesso scaduto: rientra e riprova' }, 401);
