@@ -18,7 +18,7 @@ import './auto-stalla.js';   // Si@lleva dall'archivio del PC e gasolio dei mezz
 import './auto-report.js';   // report del mese nel Centro automatico (js/report.js)
 import * as MAP from './map.js';
 import { promptInstall, canInstall } from './install.js';
-import { nativa, alTastoIndietro, controllaAggiornamento } from './nativo.js';
+import { nativa, pc, alTastoIndietro, controllaAggiornamento } from './nativo.js';
 import { VERSION } from './version.js';
 import { exampleRows } from './esempi.js';
 import { stampaRegistro, registroJSON, registroHTML, righeTrattamenti, scarica } from './registro.js';
@@ -487,6 +487,7 @@ async function clic(e) {
       case 'lineDel': { const l = b.closest('.line'); const par = l.parentElement; if (par.children.length > 1) l.remove(); else l.querySelectorAll('input,select').forEach(x => (x.value = '')); par.dispatchEvent(new Event('input', { bubbles: true })); return; }
       case 'copy': try { await navigator.clipboard.writeText(d.txt); toast('Copiato'); } catch (err) { toast(d.txt); } return;
       case 'install': drawer(false); return promptInstall();
+      case 'cercaAgg': return cercaAggiornamenti();
       case 'loadExamples': await store.bulkPut(exampleRows()); toast('Dati di esempio caricati'); return setTab('oggi');
       case 'delExamples': return arm(b, 'Conferma: elimina gli esempi', delExamples);
       case 'backup': { const o = await store.exportAll(); download(`campo-e-stalla-${today()}.json`, JSON.stringify(o), 'application/json'); await store.segnaCopia(); toast('Copia scaricata: conservala anche fuori da questo dispositivo'); return; }
@@ -720,6 +721,7 @@ function pagineChat() {
     // si mette senza chiedere solo se non si sta scrivendo niente: nessun foglio aperto né casella con il cursore dentro
     const libera = () => !sheetOpen() && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
     navigator.serviceWorker.register('./sw.js').then(reg => {
+      regSW = reg;
       // scaricata in un'apertura di prima: si mette subito, prima di cominciare a lavorare (la pagina si ricarica dalla copia nuova)
       if (reg.waiting && avevaSW) { reg.waiting.postMessage('skipWaiting'); return; }
       const segui = w => { if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); }); };
@@ -753,6 +755,20 @@ function pagineChat() {
 })();
 // Centro automatico (automazioni.js): da un dubbio "Apri" porta alla sua pagina, nella sua area
 setNaviga(({ area, tab, sub, el }) => { if (sheetOpen()) closeSheet(); if (area) { UI.area = area; saveUI(); } setTab(tab, sub); const e = el && document.getElementById(el); if (e) e.scrollIntoView(); });
+// "Cerca aggiornamenti" in Impostazioni (1.88.1, chiesto da Marco: aggiornare senza uscire dall'app). Se la versione nuova
+// è già scaricata compare subito "Aggiorna ora"; se la trova ora, "Aggiorna ora" compare a scaricamento finito (segui()).
+let regSW = null;
+async function cercaAggiornamenti() {
+  if (pc) return toast("Nel programma per il PC: tasto destro sull'icona di Cecutti Hub vicino all'orologio → Impostazioni → Cerca aggiornamenti.");
+  if (!regSW) return toast('Qui la versione nuova arriva ricaricando la pagina.');
+  if (regSW.waiting) return showUpdate(regSW.waiting);
+  toast('Cerco la versione nuova…');
+  try { await regSW.update(); } catch (e) { return toast('Non riesco a controllare: serve la rete.', 'err'); }
+  const w = regSW.waiting || regSW.installing;
+  if (!w) return toast(`Hai già l'ultima versione (${VERSION}).`);
+  if (w.state === 'installed') return showUpdate(w);
+  toast('Versione nuova trovata: la scarico, fra poco compare "Aggiorna ora".');
+}
 function showUpdate(worker) {
   const t = $('#toast'); t.innerHTML = ic('refresh-cw') + '<span>Versione nuova pronta: si mette da sola alla prossima apertura</span><button class="btn sm" id="updBtn">Aggiorna ora</button>'; t.className = 'toast show sticky'; t.hidden = false;
   $('#updBtn').onclick = () => worker.postMessage('skipWaiting');
