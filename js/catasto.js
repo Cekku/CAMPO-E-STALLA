@@ -49,16 +49,18 @@ export async function provaCollegamento() {
 }
 
 /* ---------------- riferimenti catastali ---------------- */
-// "G949_002400.123": codice del comune (+ sezione), foglio a 4 cifre, allegato, sviluppo, particella
+// "G949_002400.123": codice del comune, sezione ("_" se non c'è: Faedis sezione A è "D455A001200.31"), foglio a 4 cifre,
+// allegato, sviluppo, particella. Fino alla 1.87.0 si cercava "D455A_0012…" e i comuni con la sezione non si trovavano.
 export function leggiRif(ref) {
-  const m = String(ref || '').trim().match(/^([A-Z]\d{3})([A-Z]?)_(\d{4})(\S)(\S)(?:\.(.+))?$/i); if (!m) return null;
+  const m = String(ref || '').trim().match(/^([A-Z]\d{3})([A-Z_])(\d{4})(\S)(\S)(?:\.(.+))?$/i); if (!m) return null;
+  if (m[2] === '_') m[2] = '';
   const all = m[4] === '0' ? '' : m[4].toUpperCase(), svi = m[5] === '0' ? '' : m[5].toUpperCase();
-  return { codice: m[1].toUpperCase(), sezione: (m[2] || '').toUpperCase(), foglio: String(parseInt(m[3], 10)), allegato: all, sviluppo: svi, foglioTxt: `${parseInt(m[3], 10)}${all}${svi ? '_' + svi : ''}`, particella: m[6] != null ? m[6] : null, foglioRef: `${m[1].toUpperCase()}${(m[2] || '').toUpperCase()}_${m[3]}${m[4]}${m[5]}`, ref: String(ref).trim().toUpperCase() };
+  return { codice: m[1].toUpperCase(), sezione: (m[2] || '').toUpperCase(), foglio: String(parseInt(m[3], 10)), allegato: all, sviluppo: svi, foglioTxt: `${parseInt(m[3], 10)}${all}${svi ? '_' + svi : ''}`, particella: m[6] != null ? m[6] : null, foglioRef: `${m[1].toUpperCase()}${(m[2] || '_').toUpperCase()}${m[3]}${m[4]}${m[5]}`, ref: String(ref).trim().toUpperCase() };
 }
 export function rifFoglio(codice, foglio, sezione = '') {
   const m = String(foglio).trim().toUpperCase().match(/^(\d+)([A-Z]?)(?:_?([A-Z]))?$/);
   const n = m ? m[1] : String(foglio).trim(), all = m && m[2] ? m[2] : '0', svi = m && m[3] ? m[3] : '0';
-  return `${codice.toUpperCase()}${(sezione || '').toUpperCase()}_${n.padStart(4, '0')}${all}${svi}`;
+  return `${codice.toUpperCase()}${(sezione || '_').toUpperCase()}${n.padStart(4, '0')}${all}${svi}`;
 }
 const normPart = p => { const s = String(p || '').trim().toUpperCase(); return /^\d+$/.test(s) ? String(parseInt(s, 10)) : s; };
 export const testoCatasto = r => `Fg. ${r.foglioTxt || r.foglio} mapp. ${r.particella}`;
@@ -184,6 +186,33 @@ export async function cercaParticella(comuneTxt, foglio, particella, { sezione =
   if (!hit) throw new ErroreCatasto(`La particella ${particella} non esiste nel foglio ${f.label || foglio} di ${c.nome} (${parts.length} particelle nel foglio).`, 'PARTICELLA');
   return Object.assign(leggiRif(hit.ref), { comune: c.nome, sigla: c.sigla, geom: hit.geom, bbox: hit.bbox, areaCatasto: hit.area });
 }
+/** Tutte le particelle di un foglio, compresi i suoi allegati e sviluppi (in Friuli "22", "22A", "22B" sono lo stesso foglio 22):
+ *  per le superfici PAC (js/pacmappa.js), che cercano molte particelle dello stesso foglio con un solo scaricamento.
+ *  Ritorna [{ ref, particella, geom }]; una particella divisa fra due allegati torna una volta sola, con le geometrie unite. */
+export async function particelleFoglio(comuneTxt, foglio, { sezione = '', avanz = () => { } } = {}) {
+  const c = await trovaComune(comuneTxt); if (!c) throw new ErroreCatasto(`Comune "${comuneTxt}" non trovato.`, 'COMUNE');
+  const fogli = await fogliDi(c, avanz);
+  const f4 = rifFoglio(c.codice, foglio, '').slice(c.codice.length + 1, -2);   // numero del foglio a 4 cifre
+  const di = sez => [...fogli.keys()].filter(k => k.startsWith(`${c.codice}${sez || '_'}${f4}`));
+  let chiavi = di((sezione || '').toUpperCase());
+  if (!chiavi.length) {   // sezione scritta diversa dal catasto: si accetta solo se il foglio esiste in una sola sezione
+    const tutte = [...fogli.keys()].filter(k => new RegExp(`^${c.codice}[A-Z_]${f4}`).test(k));
+    if (new Set(tutte.map(k => k[c.codice.length])).size === 1) chiavi = tutte;
+  }
+  if (!chiavi.length) throw new ErroreCatasto(`Il foglio ${foglio} non esiste a ${c.nome}${sezione ? ' sezione ' + sezione : ''}.`, 'FOGLIO');
+  const out = new Map();
+  for (const fr of chiavi) {
+    const lab = (fogli.get(fr) || {}).label || foglio;
+    let parts = PART.get(fr);
+    if (!parts) { avanz(`Scarico le particelle del foglio ${lab} di ${c.nome}…`); parts = (await wfs('CP:CadastralParcel', fogli.get(fr).bbox, 0, 180000, (i, n) => avanz(`Scarico le particelle del foglio ${lab} di ${c.nome}… (${i}/${n})`))).filter(p => p.ref.toUpperCase().startsWith(fr + '.')); PART.set(fr, parts); }
+    for (const p of parts) {
+      const n = normPart(p.ref.split('.').pop()); const v = out.get(n);
+      out.set(n, v ? Object.assign({}, v, { geom: unisci(v.geom, p.geom) }) : { ref: p.ref, particella: n, geom: p.geom });
+    }
+  }
+  return [...out.values()];
+}
+export { normPart };
 /** Particella in un punto della mappa (lon, lat): riferimento e geometria. */
 export async function particellaNelPunto(lon, lat) {
   const d = 0.00025; const ps = await wfs('CP:CadastralParcel', [lon - d, lat - d, lon + d, lat + d], 60, 60000);

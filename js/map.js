@@ -17,6 +17,8 @@ import { contiVisibili } from './views/conti.js';
 import { CatastoVettoriale, ZOOM_PARTICELLE } from './catastomappa.js';
 import { conParticelle, particelleDa } from './particelle.js';
 import { CONFINE_FVG } from './confine-fvg.js';
+import { pacAggancia, aggiornaPac, pannelloPac } from './pacmappa.js';
+import { soloLettura } from './store.js';
 
 const CAT_URL = 'https://wms.cartografia.agenziaentrate.gov.it/inspire/wms/ows01.php';
 let map = null, fieldsGroup = null, base = {}, overlays = {}, mode = 'view', selected = null, editLayer = null, editId = null, drawFor = null, gpsMarker = null, gpsCircle = null, clickMarker = null;
@@ -218,6 +220,7 @@ function buildMap() {
   });
   map.on('locationerror', () => toast('Posizione non disponibile: consenti l\'accesso alla posizione al browser.', 'err'));
   setupGeoman();
+  pacAggancia(map, prefs, savePrefs);
   drawFields();
   $('#map').classList.toggle('show-labels', map.getZoom() >= 14 && prefs.etichette);
   updateCatHint();
@@ -368,7 +371,7 @@ function renderWeather() {
   el.innerHTML = `<button data-act="nav" data-tab="meteo">${ic(wmo(c.weather_code)[0])}<b>${Math.round(c.temperature_2m)}°</b></button><span>${ic('thermometer')}${Math.round(d.temperature_2m_min[0])}°</span><span>${ic('thermometer')}${Math.round(d.temperature_2m_max[0])}°</span>`;
 }
 const d2 = v => Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export function mapUpdate() { if (map) { drawFields(); if (selected) renderCard(); } }
+export function mapUpdate() { if (map) { drawFields(); aggiornaPac(); if (selected) renderCard(); } }
 
 let legendOpen = false;
 function renderLegend() {
@@ -642,6 +645,7 @@ export function layersPanel() {
     <label class="lp-row slider"><span>Intensità dei colori<small>Più alta = campi più pieni, meno foto visibile</small></span><input type="range" name="intensita" min="10" max="90" step="5" value="${prefs.intensita || 30}"></label>
     <h3>Visualizza</h3>${sw('etichette', 'Nomi dei campi')}${sw('note', 'Note')}${sw('nomi', 'Strade e luoghi', 'Solo sull\'ortofoto')}
     <h3>Mostra livelli su mappa</h3>${sw('ndvi', 'Vigore vegetativo (NDVI)', 'Satellite Sentinel-2, scegli la data in basso')}${sw('particelle', 'Catasto: particelle', 'Agenzia delle Entrate, visibili da vicino')}${sw('fogli', 'Catasto: fogli di mappa')}
+    ${pannelloPac(sw, soloLettura())}
     <button type="button" class="btn ok wide" data-act="mapApply">Applica</button></form>`);
 }
 // Barra delle date delle immagini satellitari, con legenda dei colori
@@ -668,7 +672,10 @@ export function applyPanel() {
   prefs.colorBy = (f.querySelector('input[name=colorBy]:checked') || {}).value || 'coltura';
   prefs.intensita = +(f.querySelector('input[name=intensita]') || {}).value || 30;
   ['etichette', 'note', 'nomi', 'particelle', 'fogli', 'ndvi'].forEach(k => { prefs[k] = !!f.querySelector(`input[name=${k}]`).checked; });
-  savePrefs(); closeSheet(); applyLayers(); drawFields();
+  // superfici PAC: la spunta c'è solo con almeno un brogliaccio caricato
+  const pac = f.querySelector('input[name=pac]'); if (pac) prefs.pac = !!pac.checked;
+  const pa = f.querySelector('select[name=pacAnno]'); if (pa) prefs.pacAnno = +pa.value;
+  savePrefs(); closeSheet(); applyLayers(); drawFields(); aggiornaPac();
 }
 export function plusMenu() {
   openSheet('Aggiungi sulla mappa', `<div class="quick"><button data-act="mapDraw"><span class="q-ic">${ic('pentagon')}</span><b>Nuovo campo</b><span>Disegna il confine</span></button><button data-act="mapNoteHere"><span class="q-ic">${ic('pencil')}</span><b>Nota qui</b><span>Al centro della mappa</span></button><button data-act="new" data-form="operazioni"><span class="q-ic">${ic('notebook-pen')}</span><b>Attività</b><span>Su uno o più campi</span></button><label><span class="q-ic">${ic('file-up')}</span><b>Importa confini</b><span>KML, GeoJSON o shapefile</span><input type="file" accept=".kml,.geojson,.json,.zip,.shp" data-act="mapImport" hidden></label></div>`);

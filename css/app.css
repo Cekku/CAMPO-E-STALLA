@@ -2164,3 +2164,25 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border-ra
 .mf-of { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; cursor: pointer; }
 .mf-of input { flex: 0 0 auto; margin-top: 3px; }
 .mf-of span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Superfici PAC sulla mappa (js/pacmappa.js): legenda sopra al pulsante Legenda, fumetto della particella */
+.leaflet-bottom.leaflet-left .pac-leg { margin: 0 0 calc(64px + var(--sab, 0px)) 14px; }
+.pac-leg { width: 232px; max-width: calc(100vw - 110px); max-height: 46vh; overflow: auto; padding: 4px 10px 8px; border-radius: 6px; background: rgba(15, 25, 20, .88); color: #fff; font-size: 12.5px; }
+.pac-leg.chiusa { padding-bottom: 4px; } .pac-leg.chiusa .pl-corpo { display: none; }
+.pac-leg .pl-tit { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 34px; border: 0; background: none; color: inherit; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+.pac-leg .pl-tit b { flex: 1; } .pac-leg .pl-tit span { font-family: var(--f-mono); font-size: 11.5px; opacity: .8; }
+.pac-leg .pl-tit .ic { width: 15px; height: 15px; flex: none; } .pac-leg .pl-giu { transition: transform .15s; } .pac-leg.chiusa .pl-giu { transform: rotate(-90deg); }
+.pac-leg .pl-r, .pac-carica .pl-r { display: flex; align-items: center; gap: 7px; padding: 2px 0; }
+.pac-leg .pl-r span, .pac-carica .pl-r span { flex: 1; } .pac-leg .pl-r b, .pac-carica .pl-r b { font-family: var(--f-mono); font-size: 11.5px; font-weight: 500; }
+.pac-leg i, .pac-carica i, .pac-pop i { width: 10px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
+.pac-leg .pl-stato { margin-top: 6px; color: #FFE08A; font-size: 12px; }
+.pac-leg .pl-nt { margin-top: 6px; font-size: 12px; } .pac-leg .pl-nt summary { cursor: pointer; color: #FFE08A; } .pac-leg .pl-nt .muted { color: rgba(255,255,255,.7); }
+.pac-leg .pl-vai { display: flex; align-items: center; gap: 6px; margin-top: 8px; width: 100%; min-height: 32px; border: 1px solid rgba(255,255,255,.3); border-radius: 5px; background: none; color: inherit; font: inherit; justify-content: center; cursor: pointer; }
+.pac-leg .pl-vai .ic { width: 14px; height: 14px; }
+.pac-carica .pl-corpo { margin: 8px 0 12px; }
+.pac-pop .pp { font-size: 13px; min-width: 190px; } .pac-pop .pp-tit { font-weight: 700; margin-bottom: 2px; } .pac-pop .pp-rif { margin-bottom: 6px; }
+.pac-pop table { width: 100%; border-collapse: collapse; } .pac-pop td { padding: 2px 0; } .pac-pop td:last-child { text-align: right; font-family: var(--f-mono); font-size: 12px; white-space: nowrap; padding-left: 10px; }
+.pac-pop td i { margin-right: 6px; vertical-align: -1px; } .pac-pop .pp-tot td { border-top: 1px solid rgba(0,0,0,.15); font-weight: 600; }
+.pac-pop .pp-note { margin-top: 6px; font-size: 12px; opacity: .75; }
+.lp .pac-file { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px 0; cursor: pointer; } .lp .pac-file .ic { width: 16px; height: 16px; }
+.lp .pac-anno small { display: block; }

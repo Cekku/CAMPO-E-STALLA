@@ -529,6 +529,8 @@ async function clic(e) {
       case 'mapMultiDati': { const ids = MAP.multiScelti(); if (ids.length) openDatiGruppo(ids); return; }
       case 'mapLayers': return MAP.layersPanel();
       case 'mapApply': return MAP.applyPanel();
+      case 'pacSalva': return import('./pacmappa.js').then(m => m.pacSalva()).catch(err => nonRiuscita(err));
+      case 'pacElimina': return import('./pacmappa.js').then(m => m.pacElimina(b)).catch(err => nonRiuscita(err));
       case 'mapLegend': return MAP.toggleLegend();
       case 'mapPlus': return MAP.plusMenu();
       case 'mapNoteHere': return MAP.noteHere();
@@ -580,6 +582,7 @@ document.addEventListener('change', e => {
   if (t.id === 'yearSel') { UI.anno = Number(t.value); return render(); }
   if (t.dataset.filter && t.tagName === 'SELECT') { UI.f[t.dataset.filter] = t.value; return render(); }
   if (t.dataset.act === 'mapImport' && t.files[0]) { MAP.importFile(t.files[0]); t.value = ''; return; }
+  if (t.dataset.act === 'pacFile' && t.files[0]) { const f = t.files[0]; t.value = ''; import('./pacmappa.js').then(m => m.pacFile(f)).catch(err => fileNonValido(err)); return; }
   if (t.dataset.act === 'restore' && t.files[0]) { restore(t.files[0]); t.value = ''; return; }
   if (t.dataset.act === 'aiaImport' && t.files.length) { const fs = [...t.files]; t.value = ''; import('./views/aia-view.js').then(m => m.aiaImport(fs)).catch(err => fileNonValido(err)); return; }
   if (t.dataset.act === 'p3dFile' && t.files[0]) { const f = t.files[0]; t.value = ''; toast('Carico il modello…'); import('./views/progetto3d.js').then(m => m.caricaModello(f)).catch(err => fileNonValido(err)); return; }
