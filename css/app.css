@@ -2186,3 +2186,14 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border-ra
 .pac-pop .pp-note { margin-top: 6px; font-size: 12px; opacity: .75; }
 .lp .pac-file { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px 0; cursor: pointer; } .lp .pac-file .ic { width: 16px; height: 16px; }
 .lp .pac-anno small { display: block; }
+/* particelle non trovate nel catasto di oggi (1.89.0): elenco con "Indica", fumetto, barra per indicarle */
+.pac-leg .pl-ntr { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.15); }
+.pac-leg .pl-ntr > div { flex: 1; min-width: 0; } .pac-leg .pl-ntr small { display: block; color: rgba(255,255,255,.7); }
+.pac-leg .pl-ntr button { flex: none; min-height: 30px; padding: 0 10px; border: 1px solid #FFE08A; border-radius: 5px; background: none; color: #FFE08A; font: inherit; cursor: pointer; }
+.pac-pop .pp-fuori { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.15); font-size: 12px; }
+.pac-pop .pp-az { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.map-bar.pac-bar { position: absolute; z-index: 1000; border-color: var(--sun); }
+.map-bar.pac-bar .btn[disabled] { opacity: .45; pointer-events: none; }
+.pac-scegli .pac-leg { display: none; }
+.pac-disegno .leaflet-pac-pane .leaflet-interactive, .pac-disegno .leaflet-pacScelta-pane .leaflet-interactive { pointer-events: none !important; }
+@media (max-width: 560px) { .map-bar.pac-bar .mb-actions { width: 100%; } .map-bar.pac-bar .mb-actions .btn { flex: 1; } .map-bar.pac-bar .mb-text { min-width: 0; } }

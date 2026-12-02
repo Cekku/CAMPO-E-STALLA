@@ -95,4 +95,34 @@ t('particella con sezione letta', rs && rs.codice === 'D455' && rs.sezione === '
 const rn = C.leggiRif('G949_002400.428');
 t('particella senza sezione letta', rn && rn.sezione === '' && rn.foglio === '24' && rn.particella === '428' && rn.foglioRef === 'G949_002400', rn);
 
+/* ---------------------------------------------------------------- */
+sezione('5. Particelle che non ci sono più nel catasto di oggi');
+const qua = (x, y) => ({ type: 'Polygon', coordinates: [[[x, y], [x + .001, y], [x + .001, y + .001], [x, y + .001], [x, y]]] });
+const u = P.unisciGeo([qua(13, 46), null, { type: 'MultiPolygon', coordinates: [qua(13.01, 46).coordinates, qua(13.02, 46).coordinates] }]);
+t('unione di tre forme in un MultiPolygon', u.type === 'MultiPolygon' && u.coordinates.length === 3, u);
+t('unione di una forma sola resta Polygon', P.unisciGeo([qua(13, 46)]).type === 'Polygon');
+t('unione di niente = null', P.unisciGeo([null]) === null);
+t('toglie solo le non trovate', JSON.stringify(P.togliNulle({ 1: null, 2: qua(13, 46), 3: null })) === JSON.stringify({ 2: qua(13, 46) }));
+// campi inventati: il primo ha la 105 del foglio 7 (comune scritto in un altro modo), il secondo la 105 di un altro comune,
+// il terzo la ha solo nel vecchio testo del catasto, il quarto non ha confine
+const campi = [
+  { id: 'a', nome: 'Prato grande', comune: 'Povoletto', geom: qua(13, 46), particelle: [{ comune: '', foglio: '07', particella: '105', sub: '' }] },
+  { id: 'b', nome: 'Altrove', comune: 'Faedis', geom: qua(13.1, 46), particelle: [{ comune: 'Faedis', foglio: '7', particella: '105', sub: '' }] },
+  { id: 'c', nome: 'Dal testo', comune: 'Povoletto (UD)', geom: qua(13.2, 46), catasto: 'Fg. 7 mapp. 105, 106' },
+  { id: 'd', nome: 'Senza confine', comune: 'Povoletto', particelle: [{ comune: 'Povoletto', foglio: '7', particella: '105' }] },
+];
+const p105 = ps.find(p => p.particella === '105');
+const cs = P.campiDi(p105, campi);
+t('campi con la particella: stesso comune, anche dal vecchio testo, solo con confine', cs.map(c => c.id).join() === 'a,c', cs.map(c => c.id));
+const geoTrovata = { part: { 105: qua(14, 46) } }, geoNulla = { part: { 105: null } };
+t('forma dal catasto prima di tutto', P.formaPac(p105, geoTrovata, { part: { 105: { geom: qua(15, 46), da: ['300'] } } }, campi).fonte === 'catasto');
+const fm = P.formaPac(p105, geoNulla, { part: { 105: { geom: qua(15, 46), da: ['300', '301'] } } }, campi);
+t('non trovata: vince la forma indicata a mano', fm.fonte === 'mano' && fm.da.join() === '300,301', fm);
+const fc = P.formaPac(p105, geoNulla, null, campi);
+t('non trovata e non indicata: confine dei campi che la contengono', fc.fonte === 'campo' && fc.geom.type === 'MultiPolygon' && fc.campi.join() === 'Prato grande,Dal testo', fc);
+t('non ancora cercata nel catasto: niente forma dai campi', P.formaPac(p105, { part: {} }, null, campi) === null);
+t('non trovata e in nessun campo: niente', P.formaPac(p105, geoNulla, null, [campi[1]]) === null);
+S.pac.push({ id: P.idMano(p105), tipo: 'mano', part: {} });
+t('forma a mano: id per foglio, senza anno', P.idMano(p105) === 'mano-povoletto-_-7' && P.manoDi(p105) === S.pac[S.pac.length - 1]);
+
 fine('Superfici PAC');

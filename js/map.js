@@ -17,7 +17,7 @@ import { contiVisibili } from './views/conti.js';
 import { CatastoVettoriale, ZOOM_PARTICELLE } from './catastomappa.js';
 import { conParticelle, particelleDa } from './particelle.js';
 import { CONFINE_FVG } from './confine-fvg.js';
-import { pacAggancia, aggiornaPac, pannelloPac } from './pacmappa.js';
+import { pacAggancia, aggiornaPac, pannelloPac, pacAnnullaScelta } from './pacmappa.js';
 import { soloLettura } from './store.js';
 
 const CAT_URL = 'https://wms.cartografia.agenziaentrate.gov.it/inspire/wms/ows01.php';
@@ -213,7 +213,8 @@ function buildMap() {
   map.on('moveend', debounce(() => { const c = map.getCenter(); lsSet('ces.mapview', { lat: c.lat, lng: c.lng, z: map.getZoom() }); }, 400));
   let eraLontano = null;
   map.on('zoomend', () => { $('#map').classList.toggle('show-labels', map.getZoom() >= 14 && prefs.etichette); updateCatHint(); if (lontano() !== eraLontano) { eraLontano = lontano(); restyle(); } });
-  map.on('click', e => { if (prendiPunto(e)) return; if (mode !== 'view') return; if (selected) select(null); if (prefs.particelle && map.getZoom() >= 15) queryParcel(e.latlng); });
+  map.on('click', e => { if (prendiPunto(e)) return; if (mode !== 'view' || map.pacOccupata) return;   // pacOccupata: si indica una particella PAC (pacmappa.js)
+  if (selected) select(null); if (prefs.particelle && map.getZoom() >= 15) queryParcel(e.latlng); });
   map.on('locationfound', e => {
     if (!gpsMarker) { gpsMarker = L.circleMarker(e.latlng, { radius: 7, color: '#fff', weight: 3, fillColor: '#2D7FF9', fillOpacity: 1, pane: 'markerPane' }).addTo(map); gpsCircle = L.circle(e.latlng, { radius: e.accuracy, color: '#2D7FF9', weight: 1, fillOpacity: .08, interactive: false }).addTo(map); }
     else { gpsMarker.setLatLng(e.latlng); gpsCircle.setLatLng(e.latlng).setRadius(e.accuracy); }
@@ -334,6 +335,7 @@ function drawFields() {
     const alone = L.geoJSON(c.geom, { style: () => s.alone, pane: 'campiAlone', interactive: false, pmIgnore: true });
     const linea = L.geoJSON(c.geom, { style: () => s.linea, pmIgnore: true });
     linea.on('click', e => {
+      if (map.pacOccupata) return;   // si indica una particella PAC: il tocco resta alla mappa (vertici del disegno)
       L.DomEvent.stopPropagation(e); if (prendiPunto(e)) return;
       const oe = e.originalEvent || {};
       if (mode === 'multi') toggleMulti(c.id);
@@ -462,6 +464,7 @@ function setupGeoman() {
   map.pm.setGlobalOptions({ snappable: true, snapDistance: 18, allowSelfIntersection: false, templineStyle: { color: '#F5D547', weight: 3 }, hintlineStyle: { color: '#F5D547', dashArray: [6, 6], weight: 2 }, pathOptions: { color: '#F5D547', weight: 3, fillOpacity: .25 }, markerStyle: { draggable: true } });
   map.on('pm:drawstart', ({ workingLayer }) => { workingLayer.on('pm:vertexadded', () => liveArea(workingLayer)); });
   map.on('pm:create', async e => {
+    if (map.pacDisegno) return;   // contorno di una particella PAC (pacmappa.js): lo gestisce lei
     const geom = e.layer.toGeoJSON().geometry; map.removeLayer(e.layer);
     const ha = Math.round(areaHa(geom) * 10000) / 10000;
     const target = drawFor; endMode();
@@ -479,13 +482,14 @@ function liveArea(layer) {
 }
 function modeBar(html) { const b = $('#mapBar'); b.innerHTML = html; b.hidden = !html; b.classList.remove('multi-bar'); $('#mapCard').hidden = !!html || !selected; $('#map').classList.toggle('drawing', !!html && mode !== 'multi'); $('#mapView').classList.toggle('has-bar', !!html); }
 export function startDraw(forId = null) {
-  if (!map) return; closeSheet();
+  if (!map) return; closeSheet(); pacAnnullaScelta();
   endMode(); select(null); mode = 'draw'; drawFor = forId;
   map.pm.enableDraw('Polygon', { finishOn: null, continueDrawing: false });
   const c = forId && get('campi', forId);
   modeBar(`<div class="mb-text"><b>${c ? 'Ridisegna ' + esc(c.nome) : 'Disegna il nuovo campo'}</b><span>Tocca gli angoli del campo uno dopo l'altro, poi tocca il primo punto per chiudere. <em id="drawArea"></em></span></div><div class="mb-actions"><button class="btn sm ghost" data-act="mapUndo">${ic('undo-2')}Punto</button><button class="btn sm" data-act="mapCancel">Annulla</button></div>`);
 }
 export function startEdit(id) {
+  pacAnnullaScelta();
   const c = get('campi', id); if (!c || !c.geom) { startDraw(id); return; }
   endMode(); mode = 'edit'; editId = id; drawFields();
   editLayer = L.geoJSON(c.geom, { style: { color: '#FFFFFF', weight: 2.5, fillColor: colorFor(c), fillOpacity: .3, lineJoin: 'round' } }).getLayers()[0];

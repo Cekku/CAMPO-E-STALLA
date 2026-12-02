@@ -4,8 +4,11 @@
 //   anno-<anno>  { tipo: 'brogliaccio', anno, file, caricato, dataRif, dataPub, righe: [...] }   (un brogliaccio per anno)
 //   geo-<anno>-<comune>-<sezione>-<foglio>  { tipo: 'geo', anno, comune, sezione, foglio, cercato, part: { '21': geometria | null } }
 //   (geometrie delle particelle prese dal catasto dell'Agenzia, una riga per foglio così ogni record resta piccolo)
+//   mano-<comune>-<sezione>-<foglio>  { tipo: 'mano', comune, sezione, foglio, cambiato, part: { '125': { geom, da: ['430', '431'], quando } } }
+//   (forme indicate a mano per le particelle che non ci sono più nel catasto di oggi: valgono per tutti gli anni)
 import { S } from './state.js';
 import { cropColorName } from './domain.js';
+import { particelleDi } from './particelle.js';
 
 const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const num = v => { if (typeof v === 'number') return isFinite(v) ? v : null; const s = String(v ?? '').trim().replace(/\s/g, ''); if (!s) return null; const n = Number(/,/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s); return isFinite(n) ? n : null; };
@@ -145,4 +148,36 @@ export function arrotonda(g) {
   if (!g) return null;
   const f = a => typeof a[0] === 'number' ? [Math.round(a[0] * 1e6) / 1e6, Math.round(a[1] * 1e6) / 1e6] : a.map(f);
   return { type: g.type, coordinates: f(g.coordinates) };
+}
+
+/* ---------------- particelle che non ci sono più nel catasto di oggi (1.89.0) ---------------- */
+export const idMano = r => 'mano-' + chiaveFoglio(r);
+export const manoDi = r => S.pac.find(x => x.id === idMano(r)) || null;
+/** Toglie le particelle segnate come non trovate (null): così si cercano di nuovo nel catasto. */
+export const togliNulle = part => Object.fromEntries(Object.entries(part || {}).filter(([, v]) => v));
+/** Mette insieme più geometrie (Polygon o MultiPolygon) in una sola. */
+export function unisciGeo(gs) {
+  const pol = [];
+  for (const g of gs || []) { if (!g) continue; if (g.type === 'Polygon') pol.push(g.coordinates); else if (g.type === 'MultiPolygon') pol.push(...g.coordinates); }
+  return !pol.length ? null : pol.length === 1 ? { type: 'Polygon', coordinates: pol[0] } : { type: 'MultiPolygon', coordinates: pol };
+}
+// "Povoletto (UD)", "FAEDIS - A" → "povoletto", "faedis"
+const nomeC = s => norm(String(s ?? '').replace(/\(.*?\)/g, '').replace(/\s+-\s+[a-z]\s*$/i, ''));
+/** Campi dell'azienda (con confine) che fra le loro particelle hanno questa particella del brogliaccio. */
+export function campiDi(p, campi = S.campi) {
+  return (campi || []).filter(c => c && c.geom && particelleDi(c).some(r => {
+    if (pulisciNum(r.particella) !== p.particella || pulisciNum(r.foglio) !== p.foglio) return false;
+    const com = r.comune || c.comune; return !com || nomeC(com) === nomeC(p.comune);
+  }));
+}
+/** Forma da disegnare per una particella del brogliaccio: dal catasto di oggi, se no quella indicata a mano,
+ *  se no il confine dei campi che la contengono (solo dopo che il catasto non l'ha trovata). null = niente da disegnare. */
+export function formaPac(p, geo, mano, campi = S.campi) {
+  const g = geo && geo.part ? geo.part[p.particella] : null;
+  if (g) return { geom: g, fonte: 'catasto' };
+  const m = mano && mano.part ? mano.part[p.particella] : null;
+  if (m && m.geom) return { geom: m.geom, fonte: 'mano', da: m.da || [] };
+  if (!(geo && geo.part && p.particella in geo.part)) return null;   // non ancora cercata
+  const cs = campiDi(p, campi);
+  return cs.length ? { geom: unisciGeo(cs.map(c => c.geom)), fonte: 'campo', campi: cs.map(c => c.nome || 'senza nome') } : null;
 }
