@@ -14,7 +14,7 @@ import { isPCG, pcgImport } from './pcg.js';
 import { NdviLayer, scene as s2scene, ndviLabel, ndviColor, campoNdviCached } from './ndvi.js';
 import { collegamento } from './catasto.js';
 import { contiVisibili } from './views/conti.js';
-import { CatastoVettoriale, ZOOM_PARTICELLE } from './catastomappa.js';
+import { CatastoVettoriale, ZOOM_PARTICELLE, seguiStato } from './catastomappa.js';
 import { conParticelle, particelleDa } from './particelle.js';
 import { CONFINE_FVG } from './confine-fvg.js';
 import { pacAggancia, aggiornaPac, pannelloPac, pacAnnullaScelta } from './pacmappa.js';
@@ -179,6 +179,8 @@ function buildMap() {
   map.attributionControl.setPrefix('');
   // dal basso: sfondo (200), catasto (350), nomi (360), particella evidenziata (390), campi (400): i campi restano sempre sopra
   map.createPane('catasto').style.zIndex = 350;
+  // immagini WMS del catasto (senza collegamento, o di riserva quando il WFS è lento) sotto al catasto disegnato, fuse con la foto
+  map.createPane('catastoImg').style.zIndex = 349; map.getPane('catastoImg').style.pointerEvents = 'none';
   map.createPane('labels').style.zIndex = 360; map.getPane('labels').style.pointerEvents = 'none';
   map.createPane('catSel').style.zIndex = 390; map.getPane('catSel').style.pointerEvents = 'none';
   // campi: tinta (395) e alone scuro dei bordi (398) sotto ai bordi (overlayPane, 400)
@@ -200,10 +202,11 @@ function buildMap() {
   esriFuori = new SatLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 19, maxZoom: 21, zIndex: 1, className: 'sat-tiles', attribution: 'Esri' });
   base.fvg = L.layerGroup([fvg]);
   overlays.nomi = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { pane: 'labels', maxNativeZoom: 19, maxZoom: 21 });
-  overlays.particelle = new CatastoLayer('CP.CadastralParcel', { pane: 'catasto', minZoom: 15, maxZoom: 21, maxNativeZoom: 20, attribution: 'Catasto © Agenzia delle Entrate (CC BY 4.0)', className: 'catasto-tiles' });
-  overlays.fogli = new CatastoLayer('CP.CadastralZoning', { pane: 'catasto', minZoom: 12, maxZoom: 21, maxNativeZoom: 20, className: 'catasto-tiles fogli' });
+  overlays.particelle = new CatastoLayer('CP.CadastralParcel', { pane: 'catastoImg', minZoom: 15, maxZoom: 21, maxNativeZoom: 20, attribution: 'Catasto © Agenzia delle Entrate (CC BY 4.0)', className: 'catasto-tiles' });
+  overlays.fogli = new CatastoLayer('CP.CadastralZoning', { pane: 'catastoImg', minZoom: 12, maxZoom: 21, maxNativeZoom: 20, className: 'catasto-tiles fogli' });
   // con il collegamento al catasto la mappa catastale la disegna l'app (leggibile e fluida); le immagini WMS restano solo senza collegamento
   overlays.catasto = new CatastoVettoriale({ onErrore: avvisoCatasto });
+  seguiStato(statoCatasto);
   fieldsGroup = L.featureGroup().addTo(map);
   notesGroup = L.layerGroup().addTo(map);
   applyLayers();
@@ -234,20 +237,30 @@ function applyLayers() {
   if (prefs.ndvi) { if (!ndviLayer) ndviLayer = new NdviLayer(); ndviLayer._scene = prefs.ndviScene || null; if (!map.hasLayer(ndviLayer)) ndviLayer.addTo(map); else ndviLayer.redraw(); ndviBar(); }
   else { if (ndviLayer && map.hasLayer(ndviLayer)) map.removeLayer(ndviLayer); const nb = $('#ndviBar'); if (nb) nb.hidden = true; }
   const vett = !!collegamento();
-  ['nomi', 'particelle', 'fogli'].forEach(k => { const on = prefs[k] && (k !== 'nomi' || prefs.base === 'fvg') && (k === 'nomi' || !vett); if (on) overlays[k].addTo(map); else map.removeLayer(overlays[k]); });
+  ['nomi', 'particelle', 'fogli'].forEach(k => { const on = prefs[k] && (k !== 'nomi' || prefs.base === 'fvg') && (k === 'nomi' || !vett || riservaCat); if (on) overlays[k].addTo(map); else map.removeLayer(overlays[k]); });
   const cv = overlays.catasto;
   if (vett && (prefs.particelle || prefs.fogli)) {
     const cambia = cv.options.particelle !== !!prefs.particelle || cv.options.fogli !== !!prefs.fogli;
     cv.options.particelle = !!prefs.particelle; cv.options.fogli = !!prefs.fogli;
     if (!map.hasLayer(cv)) cv.addTo(map); else if (cambia) cv.redraw();
   } else map.removeLayer(cv);
-  map.getPane('catasto').classList.toggle('wms', !vett && !!(prefs.particelle || prefs.fogli));
   $('#map') && $('#map').classList.toggle('show-labels', map.getZoom && map.getZoom() >= 14 && prefs.etichette);
   updateCatHint();
 }
-function updateCatHint() { const h = $('#catHint'); if (!h || !map) return; h.hidden = !(prefs.particelle && map.getZoom() < (map.hasLayer(overlays.catasto) ? ZOOM_PARTICELLE : 15)); }
+function updateCatHint() { const h = $('#catHint'); if (!h || !map) return; h.hidden = !(prefs.particelle && map.getZoom() < (map.hasLayer(overlays.catasto) && !riservaCat ? ZOOM_PARTICELLE : 15)); }
 let ultimoAvviso = 0;
-function avvisoCatasto(e) { if (Date.now() - ultimoAvviso < 60000) return; ultimoAvviso = Date.now(); toast('Catasto: ' + (e && e.message ? e.message : 'il servizio non risponde') + ' Riprovo quando sposti la mappa.', 'err'); }
+function avvisoCatasto(e) { if (riservaCat || Date.now() - ultimoAvviso < 60000) return; ultimoAvviso = Date.now(); toast('Catasto: ' + (e && e.message ? e.message : 'il servizio non risponde') + ' Riprovo quando sposti la mappa.', 'err'); }
+// Riserva del catasto: quando il servizio dei confini (WFS) è lento o fermo, sotto al catasto disegnato compaiono le immagini (WMS,
+// un altro server dell'Agenzia); le zone già scaricate restano disegnate sopra. Si torna al solo disegno quando una zona nuova
+// arriva in meno di 5 s. Le immagini si chiedono solo in riserva: il WMS blocca per qualche minuto chi ne chiede troppe.
+let riservaCat = false;
+function statoCatasto(t, ms) {
+  if (!map) return;
+  if ((t === 'lento' || t === 'errore') && !riservaCat) {
+    riservaCat = true; applyLayers();
+    if (prefs.particelle || prefs.fogli) toast('Il catasto dell\'Agenzia oggi è lento: intanto mostro le immagini del catasto.');
+  } else if (t === 'ok' && riservaCat && ms < 5000) { riservaCat = false; applyLayers(); }
+}
 
 // Campi senza coltura dell'annata: xFarm usa il nero puro, qui un grigio scuro più leggero (richiesta di Marco)
 const SENZA_COLTURA = '#454A50';

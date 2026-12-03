@@ -599,7 +599,7 @@ html.sh-drag .sheet-box { transition: none; }
 .catasto-tiles { filter: contrast(1.6) brightness(.95); }
 /* solo senza collegamento al catasto (immagini WMS, sfondo color crema): il livello intero si "moltiplica" con la foto sotto.
    Con il collegamento il catasto lo disegna l'app (js/catastomappa.js) e la fusione non serve: la mappa resta fluida. */
-.leaflet-catasto-pane.wms { mix-blend-mode: multiply; }
+.leaflet-catastoImg-pane { mix-blend-mode: multiply; }
 /* browser senza filtri sul canvas: stesso ritocco dell'ortofoto FVG (FILTRO_FVG in js/map.js) sullo strato intero */
 #map .fvg-css { filter: brightness(0.88) contrast(1.08) saturate(1.18); }
 #map .field-label { display: none; }

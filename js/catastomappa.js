@@ -36,12 +36,25 @@ function compatta(e) {
   const ps = (e.geom.type === 'Polygon' ? [e.geom.coordinates] : e.geom.coordinates).map(rs => rs.map(r => r.map(([x, y]) => [arrot(x), arrot(y)])));
   return { r: e.ref, l: e.label || String(e.ref).split('.').pop(), b: e.bbox, p: ps, c: puntoEtichetta(ps) };
 }
+// Stato del servizio dell'Agenzia per chi usa il livello (map.js): 'lento' se una cella da scaricare non arriva entro LENTO_MS,
+// 'ok' con i millisecondi quando una cella arriva dalla rete, 'errore' se fallisce. Con il servizio lento o fermo (3/12/2026:
+// 60 s e poi errore del loro server) la mappa mostra intanto le immagini WMS, che vengono da un altro server.
+const LENTO_MS = 8000;
+let alStato = null;
+export function seguiStato(fn) { alStato = fn; }
+const segnala = (t, ms) => { try { if (alStato) alStato(t, ms); } catch (e) { } };
 function cella(k, i, j) {
   const id = `${k}/${i}/${j}`; if (mem.has(id)) return mem.get(id);
   const C = CELLA[k], bb = [i * C.dx, j * C.dy, (i + 1) * C.dx, (j + 1) * C.dy], url = `https://campo-e-stalla.local/catasto/${id}`;
   const pr = (async () => {
     try { const c = await caches.open(CACHE); const r = await c.match(url); if (r) { const d = await r.json(); if (Date.now() - d.t < DURATA) return d.e; } } catch (e) { }
-    const es = (await inCoda(() => elementiRiquadro(C.tipo, bb))).map(compatta);
+    const t0 = Date.now(), lento = setTimeout(() => segnala('lento'), LENTO_MS);
+    let grezzi;
+    try { grezzi = await inCoda(() => elementiRiquadro(C.tipo, bb)); }
+    catch (e) { if (!e || e.code !== 'ANNULLATA') segnala('errore'); throw e; }
+    finally { clearTimeout(lento); }
+    segnala('ok', Date.now() - t0);
+    const es = grezzi.map(compatta);
     try { const c = await caches.open(CACHE); await c.put(url, new Response(JSON.stringify({ t: Date.now(), e: es }), { headers: { 'Content-Type': 'application/json' } })); } catch (e) { }
     return es;
   })();
