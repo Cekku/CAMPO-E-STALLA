@@ -691,6 +691,7 @@ export function applyPanel() {
   ['etichette', 'note', 'nomi', 'particelle', 'fogli', 'ndvi'].forEach(k => { prefs[k] = !!f.querySelector(`input[name=${k}]`).checked; });
   // superfici PAC: la spunta c'è solo con almeno un brogliaccio caricato
   const pac = f.querySelector('input[name=pac]'); if (pac) prefs.pac = !!pac.checked;
+  const sra = f.querySelector('input[name=pacSra]'); if (sra) prefs.pacSra = !!sra.checked;   // cover crop SRA06 (1.90.0)
   const pa = f.querySelector('select[name=pacAnno]'); if (pa) prefs.pacAnno = +pa.value;
   savePrefs(); closeSheet(); applyLayers(); drawFields(); aggiornaPac();
 }

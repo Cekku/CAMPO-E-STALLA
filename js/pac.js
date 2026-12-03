@@ -150,6 +150,103 @@ export function arrotonda(g) {
   return { type: g.type, coordinates: f(g.coordinates) };
 }
 
+/* ---------------- cover crop SRA06 dalla domanda PAC (1.90.0) ---------------- */
+// La domanda PAC (o di modifica) in PDF ha una sezione "SRA06 - ACA06 Cover crops - Azione 6.1 Colture di copertura" con
+// una riga per pezzo impegnato: comune (codice nazionale, "G949-0-"), parcella grafica ("IT24FVG025CD456E/12…"),
+// coltura, due SI/NO e la superficie impegnata. Nel testo del PDF le colonne di una riga escono in ordine misto, ma
+// ognuna ha uno e un solo comune, una parcella e una coppia di superfici: si prendono in ordine e si mettono insieme.
+// Foglio e particella non ci sono: si trovano nel brogliaccio dello stesso anno (abbinaSra06).
+export const idSra = anno => 'sra06-' + anno;
+export const sraDi = anno => S.pac.find(r => r.id === idSra(anno)) || null;
+export const anniSra = () => S.pac.filter(r => r.tipo === 'sra06' && r.anno).map(r => +r.anno).sort((a, b) => b - a);
+const FINE_SRA = /^(?:Totale\s+\d|Non conformit|Adempimento|Condizionalit|SR[A-Z]\d)/m;
+/**
+ * Testo della domanda (righe di pdf.js unite con "\n") → { anno, idDomanda, data, totale, righe: [{ comune, parcella, ha }] }
+ * oppure lancia un errore spiegato. totale = quello scritto nella domanda (null se manca), le righe sommate sono in `somma`.
+ */
+export function leggiDomandaSra06(t) {
+  t = String(t || '');
+  if (!/Domanda|OPR|PAC/i.test(t)) throw new Error('Non sembra una domanda PAC.');
+  // la sezione con le righe: il titolo senza "… ha" dopo (quello con gli ettari è il riepilogo della prima pagina)
+  const re = /SRA0?6\s*-\s*ACA0?6\s+Cover crops\s*-\s*Azione 6\.1 Colture di copertura[ \t]*(?:\n|$)/gi;
+  const righe = []; let m;
+  while ((m = re.exec(t))) {
+    const corpo = t.slice(m.index + m[0].length); const f = FINE_SRA.exec(corpo);
+    const pezzo = f ? corpo.slice(0, f.index) : corpo;
+    const comuni = [...pezzo.matchAll(/\b([A-Z]\d{3})-\d+-/g)].map(x => x[1]);
+    const parcelle = [...pezzo.matchAll(/\b(IT\d{2}[A-Z]{3}\d{3}[A-Z]{2}\d{3}[A-Z])/g)].map(x => x[1]);
+    const sup = [...pezzo.matchAll(/\b(?:SI|NO)\s+(?:SI|NO)\s+(\d+,\d+)\s+\d+,\d+/g)].map(x => num(x[1]));
+    if (comuni.length !== sup.length || parcelle.length !== sup.length) throw new Error(`Nella sezione delle cover crop non riesco a leggere bene le righe (${sup.length} superfici, ${comuni.length} comuni, ${parcelle.length} parcelle).`);
+    sup.forEach((ha, i) => righe.push({ comune: comuni[i], parcella: parcelle[i], ha: r4(ha) }));
+  }
+  if (!righe.length) throw new Error(/SRA0?6/.test(t) ? 'Trovo la SRA06 ma non le righe con le superfici impegnate.' : 'In questa domanda non c\'è la SRA06 (cover crop).');
+  const tot = /SRA0?6\s*-\s*ACA0?6\s+Cover crops\s*-\s*Azione 6\.1 Colture di copertura\s+(\d+,\d+)\s*ha/i.exec(t) || /\nTotale\s+(\d+,\d+)/.exec(t.slice(t.search(re)));
+  const id = /ID domanda:?\s*(\d+)\s+Data:\s*(\d{2}\/\d{2}\/\d{4})/i.exec(t);
+  const an = /^Anno\s+(20\d{2})\s*$/m.exec(t);
+  return { anno: an ? +an[1] : id ? +id[2].slice(6) : null, idDomanda: id ? id[1] : '', data: id ? dataIso(id[2]) : '', totale: tot ? num(tot[1]) : null,
+    righe, somma: r4(righe.reduce((s, r) => s + r.ha, 0)) };
+}
+/** "IT24FVG025CD456E" → "CD456E" (la parte che cambia da parcella a parcella). */
+export const parcellaBreve = p => String(p || '').replace(/^IT\d{2}[A-Z]{3}\d{3}/, '');
+/**
+ * Abbina le righe della SRA06 alle righe del brogliaccio dello stesso anno: stesso comune (codice nazionale), stesso foglio,
+ * una o più particelle (fino a 4) la cui superficie utilizzata somma la superficie impegnata (scarto 0,0001 ha per particella,
+ * gli arrotondamenti della domanda). Prima tutte le righe che si chiudono con una particella sola, poi con due, e così via;
+ * una riga del brogliaccio vale per una sola riga della SRA06. Solo aree seminabili: le cover crop si fanno lì, e così
+ * boschetti o prati permanenti non danno per caso la stessa somma.
+ * Fra più combinazioni possibili vince quella più esatta, poi quella nei fogli dove la stessa parcella è già stata trovata.
+ * `incerto` = la somma non torna esatta (scarto degli arrotondamenti) o c'era un'altra combinazione buona quanto quella scelta.
+ * Ritorna { abbinate: [{ riga, usate: [righe del brogliaccio], incerto }], mancanti: [righe SRA06], fogli: Map(comune|parcella → Set "sez foglio") }.
+ */
+const seminabile = r => !r.uso || /SEMINABIL/i.test(r.uso);
+// foglio con la sezione: lo stesso codice di comune può avere più sezioni (Faedis A, B…), con fogli dallo stesso numero
+export const fsez = r => (r.sezione ? r.sezione + ' ' : '') + r.foglio;
+const MAX_SOLUZIONI = 40;
+export function abbinaSra06(sra, righeB) {
+  const libere = (righeB || []).map((r, i) => ({ r, i })).filter(x => x.r.codNaz && x.r.supUtil > 0 && seminabile(x.r));
+  const presa = new Set(); const fatto = new Map(); const fogli = new Map();
+  const chiave = riga => riga.comune + '|' + riga.parcella;
+  const cerca = (riga, k) => {
+    const tol = 1e-4 * k + 1e-9; const gia = fogli.get(chiave(riga));
+    const cand = libere.filter(x => !presa.has(x.i) && x.r.codNaz === riga.comune && x.r.supUtil <= riga.ha + tol);
+    const perFoglio = new Map(); cand.forEach(x => { const f = fsez(x.r); const l = perFoglio.get(f) || []; l.push(x); perFoglio.set(f, l); });
+    const sol = [];
+    for (const [foglio, l] of perFoglio) {
+      if (l.length < k) continue;
+      l.sort((a, b) => b.r.supUtil - a.r.supUtil);   // dalle più grandi: la ricerca si ferma appena la somma supera l'impegnato
+      const scelta = [];
+      const giro = (da, resto) => {
+        if (sol.length >= MAX_SOLUZIONI) return;
+        if (scelta.length === k) { if (Math.abs(resto) <= tol) sol.push({ usate: [...scelta], scarto: Math.round(Math.abs(resto) * 1e6), vicino: gia && gia.has(foglio) ? 0 : 1 }); return; }
+        if (resto < -tol) return;
+        for (let j = da; j < l.length; j++) {
+          if (l.length - j < k - scelta.length) break;
+          let max = 0; for (let q = j; q < j + k - scelta.length; q++) max += l[q].r.supUtil;   // le più grandi da qui in poi
+          if (max < resto - tol) break;   // neanche con le più grandi si arriva
+          scelta.push(l[j]); giro(j + 1, resto - l[j].r.supUtil); scelta.pop();
+        }
+      };
+      giro(0, riga.ha);
+    }
+    if (!sol.length) return null;
+    sol.sort((a, b) => a.scarto - b.scarto || a.vicino - b.vicino);
+    const [s, altra] = sol;
+    // un'altra riga dello stesso comune con la stessa superficie (un'altra parcella): non si sa quale delle due sia
+    const gemella = sra.some(o => o !== riga && o.comune === riga.comune && o.parcella !== riga.parcella && Math.abs(o.ha - riga.ha) <= tol);
+    return { usate: s.usate, incerto: s.scarto > 0 || gemella || !!(altra && altra.scarto === s.scarto && altra.vicino === s.vicino) };
+  };
+  for (let k = 1; k <= 4; k++) {
+    sra.forEach((riga, n) => {
+      if (fatto.has(n)) return;
+      const s = cerca(riga, k); if (!s) return;
+      s.usate.forEach(x => presa.add(x.i)); fatto.set(n, s);
+      const f = fogli.get(chiave(riga)) || new Set(); s.usate.forEach(x => f.add(fsez(x.r))); fogli.set(chiave(riga), f);
+    });
+  }
+  return { abbinate: [...fatto.entries()].sort((a, b) => a[0] - b[0]).map(([n, s]) => ({ riga: sra[n], usate: s.usate.map(x => x.r), incerto: s.incerto })),
+    mancanti: sra.filter((_, n) => !fatto.has(n)), fogli };
+}
+
 /* ---------------- particelle che non ci sono più nel catasto di oggi (1.89.0) ---------------- */
 export const idMano = r => 'mano-' + chiaveFoglio(r);
 export const manoDi = r => S.pac.find(x => x.id === idMano(r)) || null;

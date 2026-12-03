@@ -2192,6 +2192,14 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border-ra
 .pac-leg .pl-ntr button { flex: none; min-height: 30px; padding: 0 10px; border: 1px solid #FFE08A; border-radius: 5px; background: none; color: #FFE08A; font: inherit; cursor: pointer; }
 .pac-pop .pp-fuori { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.15); font-size: 12px; }
 .pac-pop .pp-az { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+/* cover crop SRA06 (1.90.0) */
+.pac-pop .pp-cc { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.15); font-size: 12.5px; } .pac-pop .pp-cc i { margin-right: 6px; vertical-align: -1px; } .pac-pop .pp-cc small { display: block; margin-top: 2px; opacity: .75; }
+.pac-leg i.vuota { background: none; border: 1.5px dashed #FFE08A; }
+.pac-leg .pl-cc { margin-top: 6px; font-size: 12px; } .pac-leg .pl-cc summary { cursor: pointer; } .pac-leg .pl-cc .muted { color: rgba(255,255,255,.7); margin-top: 4px; }
+.pac-leg .pl-ccr { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.15); }
+.pac-leg .pl-ccr > div { flex: 1; min-width: 0; } .pac-leg .pl-ccr small { display: block; color: rgba(255,255,255,.7); } .pac-leg .pl-ccr > span { font-family: var(--f-mono); font-size: 11.5px; white-space: nowrap; }
+.pac-leg .pl-ccr.manca b { color: #FFE08A; }
+.pac-carica .pl-avviso { color: var(--danger, #B3261E); font-weight: 600; }
 .map-bar.pac-bar { position: absolute; z-index: 1000; border-color: var(--sun); }
 .map-bar.pac-bar .btn[disabled] { opacity: .45; pointer-events: none; }
 .pac-scegli .pac-leg { display: none; }

@@ -7,7 +7,8 @@ import { esc, nf } from './util.js';
 import { ic } from './icons.js';
 import * as store from './store.js';
 import { openSheet, closeSheet, toast, arm } from './ui.js';
-import { leggiBrogliaccio, idAnno, anniPac, brogliaccio, fogliPac, particellePac, riepilogo, arrotonda, colorePac, formaPac, manoDi, idMano, togliNulle, unisciGeo } from './pac.js';
+import { leggiBrogliaccio, idAnno, anniPac, brogliaccio, fogliPac, particellePac, riepilogo, arrotonda, colorePac, formaPac, manoDi, idMano, togliNulle, unisciGeo,
+  idGeo, idSra, sraDi, anniSra, leggiDomandaSra06, abbinaSra06, parcellaBreve } from './pac.js';
 import { areaHa } from './geo.js';
 
 let mappa = null, prefs = null, salvaPrefs = () => { }, gruppo = null, legenda = null, firma = '', annoMostrato = null;
@@ -34,7 +35,7 @@ export function aggiornaPac() {
   const anno = prefs.pac ? annoPac() : null;
   if (!anno) { togli(); return; }
   // anche le forme indicate a mano e i confini dei campi (forma di riserva delle particelle non trovate)
-  const f = anno + '|' + S.pac.filter(r => r.id === idAnno(anno) || r.tipo === 'mano' || (r.tipo === 'geo' && +r.anno === anno)).map(r => r.id + ':' + (r.caricato || r.cercato || r.cambiato || '')).join(',') + '|' + MEM.size
+  const f = anno + '|' + (prefs.pacSra ? 'sra' : '') + '|' + S.pac.filter(r => r.id === idAnno(anno) || r.id === idSra(anno) || r.tipo === 'mano' || (r.tipo === 'geo' && +r.anno === anno)).map(r => r.id + ':' + (r.caricato || r.cercato || r.cambiato || '')).join(',') + '|' + MEM.size
     + '|' + S.campi.map(c => c.id + ':' + (c.catasto || '') + ':' + JSON.stringify(c.particelle || '') + ':' + (c.geom ? JSON.stringify(c.geom).length + JSON.stringify(c.geom.coordinates).slice(0, 40) : '')).join(',');
   if (annoMostrato !== anno || f !== firma || !gruppo || !mappa.hasLayer(gruppo)) { firma = f; annoMostrato = anno; disegna(anno); }
   cercaMancanti(anno);
@@ -48,15 +49,22 @@ function togli() {
 
 function disegna(anno) {
   if (!gruppo) gruppo = L.featureGroup();
-  gruppo.clearLayers();
+  gruppo.clearLayers(); gruppoSra = [];
+  const sm = coverMappa(anno);
   for (const p of particellePac(anno)) {
     const fo = forma(p); if (!fo || !fo.geom) continue;
     const col = colorePac(p.coltura); const piu = new Set(p.righe.map(r => r.coltura)).size > 1;
     // forma non dal catasto di oggi (indicata a mano o presa dai campi): bordo a puntini, riempimento più chiaro
     const fuori = fo.fonte !== 'catasto';
-    const l = L.geoJSON(fo.geom, { pane: 'pac', pmIgnore: true, bubblingMouseEvents: false, style: () => ({ color: col, weight: fuori ? 2.5 : 2, opacity: .95, fillColor: col, fillOpacity: fuori ? .22 : .38, dashArray: fuori ? '2 5' : piu ? '6 4' : null }) });
+    const cc = sm ? sm.per.get(p.geoId + '|' + p.particella) : null;
+    // con "Solo cover crop SRA06": le particelle impegnate piene e con il bordo chiaro, le altre appena accennate
+    const stile = !sm ? { color: col, weight: fuori ? 2.5 : 2, opacity: .95, fillColor: col, fillOpacity: fuori ? .22 : .38, dashArray: fuori ? '2 5' : piu ? '6 4' : null }
+      : cc ? { color: '#FFFFFF', weight: 2.5, opacity: 1, fillColor: COL_CC, fillOpacity: .6, dashArray: cc.incerto || fuori ? '6 4' : null }
+      : { color: '#E6E2D6', weight: 1, opacity: .55, fillColor: '#E6E2D6', fillOpacity: .06, dashArray: null };
+    const l = L.geoJSON(fo.geom, { pane: 'pac', pmIgnore: true, bubblingMouseEvents: false, style: () => stile });
+    if (cc) gruppoSra.push(l);
     // margini: il fumetto non finisce sotto la colonna dei pulsanti a destra (sul telefono copriva gli ettari)
-    l.bindPopup(() => fumetto(anno, p, fo), { maxWidth: Math.min(300, (typeof innerWidth === 'number' ? innerWidth : 400) - 110), className: 'pac-pop', autoPanPaddingTopLeft: L.point(16, 70), autoPanPaddingBottomRight: L.point(72, 60) });
+    l.bindPopup(() => fumetto(anno, p, fo, cc), { maxWidth: Math.min(300, (typeof innerWidth === 'number' ? innerWidth : 400) - 110), className: 'pac-pop', autoPanPaddingTopLeft: L.point(16, 70), autoPanPaddingBottomRight: L.point(72, 60) });
     l.addTo(gruppo);
   }
   if (!mappa.hasLayer(gruppo)) gruppo.addTo(mappa);
@@ -65,7 +73,7 @@ function disegna(anno) {
 const forma = p => formaPac(p, geoDi(p.geoId), manoDi(p));
 const daTesto = fo => fo.fonte === 'mano' ? `Forma indicata a mano${fo.da && fo.da.length ? ' con le particelle di oggi ' + fo.da.join(', ') : ' (contorno disegnato)'}`
   : fo.fonte === 'campo' ? `Forma presa dal campo ${fo.campi.join(', ')}` : '';
-function fumetto(anno, p, fo) {
+function fumetto(anno, p, fo, cc) {
   const r0 = p.righe[0];
   const d = document.createElement('div');
   d.innerHTML = `<div class="pp"><div class="pp-tit">PAC ${anno} · ${esc(nomeComune(p))}</div>
@@ -73,6 +81,7 @@ function fumetto(anno, p, fo) {
     <table>${p.righe.map(r => `<tr title="${esc(r.colturaDesc || r.uso)}"><td><i style="background:${colorePac(r.coltura)}"></i>${esc(r.coltura)}</td><td>${ha4(r.supUtil)} ha</td></tr>`).join('')}
     ${p.righe.length > 1 ? `<tr class="pp-tot"><td>Totale usato</td><td>${ha4(p.ha)} ha</td></tr>` : ''}</table>
     <div class="pp-note">${r0.supGra != null ? `Superficie grafica ${ha4(r0.supGra)} ha` : ''}${r0.conduzione ? ` · ${esc(r0.conduzione.toLowerCase())}` : ''}</div>
+    ${cc ? `<div class="pp-cc"><i style="background:${COL_CC}"></i><b>Cover crop SRA06: ${ha4(cc.ha)} ha</b><small>Parcell${cc.parcelle.length === 1 ? 'a' : 'e'} ${cc.parcelle.map(esc).join(', ')} della domanda PAC ${anno}${cc.incerto ? '. Abbinamento probabile: le superfici tornano a meno degli arrotondamenti o c\'era un\'altra combinazione possibile' : ''}.</small></div>` : ''}
     ${fo && fo.fonte !== 'catasto' ? `<div class="pp-fuori">Non c'è più nel catasto di oggi. ${esc(daTesto(fo))}.</div>
       ${store.soloLettura() ? '' : `<div class="pp-az"><button type="button" class="btn sm" data-pp="indica">Indica di nuovo</button>${fo.fonte === 'mano' ? '<button type="button" class="btn sm ghost" data-pp="togli">Togli la forma</button>' : ''}</div>`}` : ''}</div>`;
   d.addEventListener('click', e => {
@@ -82,6 +91,49 @@ function fumetto(anno, p, fo) {
   });
   return d;
 }
+
+/* ---------------- cover crop SRA06 (1.90.0) ---------------- */
+const COL_CC = '#16C6A9';
+let gruppoSra = [], memCover = null;   // strati delle particelle in cover crop (per "Vai alle cover crop")
+/** Con "Solo cover crop SRA06" acceso e la domanda dell'anno caricata: particelle del brogliaccio abbinate alle righe della SRA06.
+ *  { per: Map(geoId|particella → { ha, parcelle, incerto }), righe: [{ riga, usate, incerto }], mancanti, dichiarati, sullaMappa } */
+function coverMappa(anno) {
+  if (!prefs || !prefs.pacSra) return null;
+  const d = sraDi(anno); const b = brogliaccio(anno); if (!d || !b) return null;
+  // la ricerca delle combinazioni costa: si rifà solo se cambiano la domanda o il brogliaccio (la legenda si ridisegna spesso)
+  const k = anno + '|' + d.caricato + '|' + b.caricato;
+  if (memCover && memCover.k === k) return memCover.v;
+  const ab = abbinaSra06(d.righe || [], b.righe || []); const per = new Map();
+  for (const a of ab.abbinate) for (const r of a.usate) {
+    const k = idGeo(anno, r) + '|' + r.particella; const v = per.get(k) || { ha: 0, parcelle: [], incerto: false };
+    v.ha += r.supUtil; const pb = parcellaBreve(a.riga.parcella); if (!v.parcelle.includes(pb)) v.parcelle.push(pb); v.incerto = v.incerto || a.incerto;
+    per.set(k, v);
+  }
+  const somma = l => l.reduce((s, x) => s + x.ha, 0);
+  const v = { per, righe: ab.abbinate, mancanti: ab.mancanti, fogli: ab.fogli, dichiarati: d.totale != null ? d.totale : somma(d.righe || []), sullaMappa: somma(ab.abbinate.map(a => a.riga)), b };
+  memCover = { k, v };
+  return v;
+}
+function nomeDaCodice(sm, cod) {
+  const r = (sm.b.righe || []).find(x => x.codNaz === cod);
+  return r ? nomeComune(r) : 'comune ' + cod;
+}
+function legendaCover(sm) {
+  const righe = sm.righe.map(a => {
+    const per = new Map(); a.usate.forEach(u => { const l = per.get(u.foglio) || []; if (!l.includes(u.particella)) l.push(u.particella); per.set(u.foglio, l); });
+    return `<div class="pl-ccr"><div><b>${[...per].map(([f, ps]) => `Fg. ${esc(f)} part. ${ps.map(esc).join(', ')}`).join(' · ')}</b><small>${esc(nomeComune(a.usate[0]))} · parcella ${esc(parcellaBreve(a.riga.parcella))}${a.incerto ? ' · probabile' : ''}</small></div><span>${ha4(a.riga.ha)}</span></div>`;
+  }).join('');
+  const manc = sm.mancanti.map(m => {
+    const f = sm.fogli.get(m.comune + '|' + m.parcella);
+    return `<div class="pl-ccr manca"><div><b>Parcella ${esc(parcellaBreve(m.parcella))}</b><small>${esc(nomeDaCodice(sm, m.comune))}${f ? ` · forse nel foglio ${[...f].map(x => { const i = x.indexOf(' '); return esc(i < 0 ? x : x.slice(i + 1) + ' sez. ' + x.slice(0, i)); }).join(', ')}` : ''}: non trovo particelle del brogliaccio con questa superficie</small></div><span>${ha4(m.ha)}</span></div>`;
+  }).join('');
+  return `<div class="pl-r"><i style="background:${COL_CC}"></i><span>Sulla mappa</span><b>${nf(sm.sullaMappa, 2)}</b></div>
+    ${sm.mancanti.length ? `<div class="pl-r"><i class="vuota"></i><span>Non trovati</span><b>${nf(sm.mancanti.reduce((s, m) => s + m.ha, 0), 2)}</b></div>` : ''}
+    <details class="pl-cc"${apertaCc ? ' open' : ''}><summary>${sm.righe.length + sm.mancanti.length} righe della domanda PAC</summary>${righe}${manc}
+    ${sm.mancanti.length ? '<div class="muted small">Le righe non trovate sono pezzi di una particella più grande: la domanda dice solo la parcella grafica, non quali particelle. Si vedono sulla grafica del fascicolo (CAA).</div>' : ''}</details>`;
+}
+let apertaCc = false;
+if (typeof document !== 'undefined') document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('pl-cc')) apertaCc = e.target.open; }, true);
 
 /* ---------------- legenda sulla mappa ---------------- */
 let listaNt = [];   // particelle non trovate mostrate nella legenda (per i pulsanti "Indica")
@@ -99,21 +151,24 @@ function disegnaLegenda(anno) {
   }
   const el = legenda.getContainer(); const b = brogliaccio(anno); if (!b) return;
   const voci = riepilogo(b.righe || []); const tot = voci.reduce((s, v) => s + v.ha, 0); const nt = listaNt = nonTrovate(anno);
-  const viste = nt.filter(p => p.fo).length; const ro = store.soloLettura();
+  const viste = nt.filter(p => p.fo).length; const ro = store.soloLettura(); const sm = coverMappa(anno);
   el.classList.toggle('chiusa', !aperta);
-  el.innerHTML = `<button type="button" class="pl-tit" data-pl="apri" aria-expanded="${aperta}">${ic('layers')}<b>Superfici PAC ${anno}</b><span>${nf(tot, 2)} ha</span>${ic('chevron-down', 'pl-giu')}</button>
-    <div class="pl-corpo">${voci.map(v => `<div class="pl-r"><i style="background:${colorePac(v.nome)}"></i><span>${esc(v.nome)}</span><b>${nf(v.ha, 2)}</b></div>`).join('')}
+  el.innerHTML = `<button type="button" class="pl-tit" data-pl="apri" aria-expanded="${aperta}">${ic('layers')}<b>${sm ? 'Cover crop SRA06' : 'Superfici PAC'} ${anno}</b><span>${nf(sm ? sm.dichiarati : tot, 2)} ha</span>${ic('chevron-down', 'pl-giu')}</button>
+    <div class="pl-corpo">${sm ? legendaCover(sm) : voci.map(v => `<div class="pl-r"><i style="background:${colorePac(v.nome)}"></i><span>${esc(v.nome)}</span><b>${nf(v.ha, 2)}</b></div>`).join('')}
     ${stato ? `<div class="pl-stato">${esc(stato)}</div>` : ''}
     ${nt.length ? `<details class="pl-nt"${apertaNt ? ' open' : ''}><summary>${nt.length} particell${nt.length === 1 ? 'a' : 'e'} non trovat${nt.length === 1 ? 'a' : 'e'} nel catasto di oggi${viste ? ` (${viste} si vede${viste === 1 ? '' : 'no'} lo stesso)` : ''}</summary>
       <div class="muted small">Forse divise, unite o rinumerate dopo il ${anno}: contano negli ettari. Si vedono con il bordo a puntini se sono in un tuo campo o se le indichi tu.</div>
       ${nt.map((p, i) => `<div class="pl-ntr"><div><b>Fg. ${esc(p.foglio)} part. ${esc(p.particella)}</b> · ${esc(p.coltura)} ${ha4(p.ha)} ha<small>${esc(nomeComune(p))}${p.fo ? ' · ' + esc(p.fo.fonte === 'mano' ? 'indicata a mano' : 'dal campo ' + p.fo.campi.join(', ')) : ' · non si vede'}</small></div>${ro ? '' : `<button type="button" data-pl="indica" data-i="${i}">${p.fo && p.fo.fonte === 'mano' ? 'Cambia' : 'Indica'}</button>`}</div>`).join('')}
       ${ro ? '' : `<button type="button" class="pl-vai" data-pl="riprova">${ic('refresh-cw')}Cerca di nuovo nel catasto</button>`}</details>` : ''}
-    <button type="button" class="pl-vai" data-pl="vai">${ic('scan-search')}Vai alle superfici</button></div>`;
+    <button type="button" class="pl-vai" data-pl="vai">${ic('scan-search')}${sm ? 'Vai alle cover crop' : 'Vai alle superfici'}</button></div>`;
 }
 function clicLegenda(e) {
   const b = e.target.closest('[data-pl]'); if (!b) return;
   if (b.dataset.pl === 'apri') { aperta = !aperta; if (annoMostrato) disegnaLegenda(annoMostrato); }
-  if (b.dataset.pl === 'vai' && gruppo && gruppo.getLayers().length) mappa.fitBounds(gruppo.getBounds(), { padding: [30, 30] });
+  if (b.dataset.pl === 'vai' && gruppo && gruppo.getLayers().length) {
+    const ls = prefs.pacSra && gruppoSra.length ? gruppoSra : gruppo.getLayers();
+    mappa.fitBounds(L.featureGroup(ls).getBounds(), { padding: [30, 30] });
+  }
   if (b.dataset.pl === 'indica') { const p = listaNt[+b.dataset.i]; if (p) indica(p, annoMostrato); }
   if (b.dataset.pl === 'riprova') riprova(annoMostrato);
 }
@@ -309,12 +364,59 @@ export function pacElimina(btn) {
     toast(`Brogliaccio ${anno} eliminato.`); closeSheet(); firma = ''; aggiornaPac();
   });
 }
+/* ---------------- caricamento della domanda PAC (cover crop SRA06) ---------------- */
+let domanda = null;
+export async function pacDomanda(file) {
+  toast('Leggo la domanda PAC…');
+  const T = await import('./conti/pdftext.js');
+  const pagine = await T.leggiPdf(new Uint8Array(await file.arrayBuffer()));
+  domanda = leggiDomandaSra06(pagine.map(T.testoPagina).join('\n'));
+  domanda.file = file.name;
+  const anno = domanda.anno || new Date().getFullYear();
+  const diff = domanda.totale != null && Math.abs(domanda.totale - domanda.somma) > 1e-4;
+  openSheet('Cover crop SRA06', `<div class="pac-carica">
+    <p>Nella domanda${domanda.idDomanda ? ` n. ${esc(domanda.idDomanda)}` : ''}${domanda.data ? ` del ${new Date(domanda.data).toLocaleDateString('it-IT')}` : ''} ci sono <b>${domanda.righe.length} righe</b> di cover crop per <b>${ha4(domanda.somma)} ha</b>.</p>
+    ${diff ? `<p class="pl-avviso">Attenzione: la domanda dice ${ha4(domanda.totale)} ha in tutto, le righe lette fanno ${ha4(domanda.somma)} ha.</p>` : ''}
+    <label class="fld"><span class="flabel">Anno della PAC</span><div class="inwrap"><input id="sraAnno" type="number" min="2000" max="2100" value="${anno}" inputmode="numeric"></div></label>
+    <p class="muted small" id="sraNota">${notaSra(anno)}</p>
+    <p class="muted small">La domanda dice la parcella grafica e gli ettari, non le particelle: l'app le trova nel brogliaccio dello stesso anno, cercando quelle che danno la stessa superficie.</p>
+    <button type="button" class="btn ok wide" data-act="pacSraSalva">Salva e mostra sulla mappa</button></div>`);
+  const inp = document.getElementById('sraAnno'); if (inp) inp.oninput = () => { const s = document.getElementById('sraNota'); if (s) s.textContent = notaSra(+inp.value); };
+}
+function notaSra(anno) {
+  const d = sraDi(anno);
+  return [d ? `Sostituisce la domanda ${anno} caricata il ${new Date(d.caricato).toLocaleDateString('it-IT')}${d.file ? ' (' + esc(d.file) + ')' : ''}.` : '',
+    brogliaccio(anno) ? '' : `Manca il brogliaccio ${anno}: caricalo anche lui, altrimenti le cover crop non si vedono sulla mappa.`].filter(Boolean).join(' ');
+}
+export async function pacSraSalva() {
+  if (!domanda) return;
+  const anno = +(document.getElementById('sraAnno') || {}).value;
+  if (!(anno >= 2000 && anno <= 2100)) { toast('Scrivi l\'anno della PAC (per esempio 2026).', 'err'); return; }
+  const { righe, totale, idDomanda, data, file } = domanda;
+  await store.put('pac', idSra(anno), { tipo: 'sra06', anno, file: file || '', caricato: new Date().toISOString(), idDomanda, data, totale, righe });
+  domanda = null; closeSheet();
+  if (prefs) { prefs.pac = true; prefs.pacSra = true; if (brogliaccio(anno)) prefs.pacAnno = anno; salvaPrefs(); }
+  firma = '';
+  toast(brogliaccio(anno) ? `Cover crop ${anno} salvate: le vedi sulla mappa.` : `Cover crop ${anno} salvate. Carica il brogliaccio ${anno} per vederle sulla mappa.`);
+  aggiornaPac();
+}
+export function pacSraElimina(btn) {
+  const anno = +btn.dataset.anno; if (!anno) return;
+  arm(btn, 'Tocca ancora per eliminare', async () => {
+    await store.remove('pac', idSra(anno));
+    toast(`Domanda ${anno} (cover crop) eliminata.`); closeSheet(); firma = ''; aggiornaPac();
+  });
+}
+
 /** Parte del pannello "Livelli mappa": spunta, anno, carica ed elimina. */
 export function pannelloPac(sw, solaLettura) {
-  const anni = anniPac(); const a = annoPac();
+  const anni = anniPac(); const a = annoPac(); const sraAnni = anniSra();
   return `<h3>Superfici PAC</h3>
     ${anni.length ? `${sw('pac', 'Superfici PAC', 'Particelle dichiarate nel brogliaccio, colorate per coltura')}
-    <label class="lp-row"><span>Anno</span><select name="pacAnno">${anni.map(x => `<option value="${x}"${x === a ? ' selected' : ''}>${x}</option>`).join('')}</select></label>` : '<p class="muted small">Nessun brogliaccio caricato. Carica l\'Excel del piano colturale grafico (foglio "Brogliaccio") di un anno.</p>'}
+    <label class="lp-row"><span>Anno</span><select name="pacAnno">${anni.map(x => `<option value="${x}"${x === a ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+    ${sraAnni.length ? sw('pacSra', 'Solo cover crop SRA06', `Particelle impegnate nella domanda PAC dell'anno (domande caricate: ${sraAnni.join(', ')})`) : ''}` : '<p class="muted small">Nessun brogliaccio caricato. Carica l\'Excel del piano colturale grafico (foglio "Brogliaccio") di un anno.</p>'}
     ${solaLettura ? '' : `<label class="btn wide pac-file">${ic('upload')}Carica il brogliaccio di un anno (Excel)<input type="file" accept=".xlsx" data-act="pacFile" hidden></label>
-    ${anni.map(x => { const b = brogliaccio(x); return `<div class="lp-row pac-anno"><span>${x}<small>${nf((b.righe || []).reduce((s, r) => s + r.supUtil, 0), 2)} ha · caricato il ${new Date(b.caricato).toLocaleDateString('it-IT')}</small></span><button type="button" class="btn sm" data-act="pacElimina" data-anno="${x}">Elimina</button></div>`; }).join('')}`}`;
+    ${anni.map(x => { const b = brogliaccio(x); return `<div class="lp-row pac-anno"><span>${x}<small>${nf((b.righe || []).reduce((s, r) => s + r.supUtil, 0), 2)} ha · caricato il ${new Date(b.caricato).toLocaleDateString('it-IT')}</small></span><button type="button" class="btn sm" data-act="pacElimina" data-anno="${x}">Elimina</button></div>`; }).join('')}
+    <label class="btn wide pac-file">${ic('upload')}Carica la domanda PAC (PDF) per le cover crop<input type="file" accept=".pdf" data-act="pacDomanda" hidden></label>
+    ${sraAnni.map(x => { const d = sraDi(x); return `<div class="lp-row pac-anno"><span>Cover crop ${x}<small>${nf(d.totale != null ? d.totale : (d.righe || []).reduce((s, r) => s + r.ha, 0), 2)} ha · ${(d.righe || []).length} righe${brogliaccio(x) ? '' : ' · manca il brogliaccio ' + x}</small></span><button type="button" class="btn sm" data-act="pacSraElimina" data-anno="${x}">Elimina</button></div>`; }).join('')}`}`;
 }

@@ -125,4 +125,73 @@ t('non trovata e in nessun campo: niente', P.formaPac(p105, geoNulla, null, [cam
 S.pac.push({ id: P.idMano(p105), tipo: 'mano', part: {} });
 t('forma a mano: id per foglio, senza anno', P.idMano(p105) === 'mano-povoletto-_-7' && P.manoDi(p105) === S.pac[S.pac.length - 1]);
 
+/* ---------------------------------------------------------------- */
+sezione('6. Cover crop SRA06 dalla domanda PAC');
+// Testo INVENTATO fatto come lo dà pdf.js (testoPagina): codici, parcelle ed ettari di fantasia. Le colonne di una riga escono
+// in ordine misto (prima il codice della coltura, poi il comune, poi la parcella, o tutto sulla stessa riga), come nelle domande vere.
+const DOM = [
+  'Dati domanda', 'ID Domanda 111111', 'Anno 2025', 'ID domanda: 111111 Data: 10/06/2025 10:20 Pag. 1 di 9',
+  'SRA06 - ACA06 Cover crops - Azione 6.1 Colture di copertura 6,5000 ha',
+  'Sostegno di base al reddito', 'Parcella Coltura', 'Bio BCAA8 impegnata richiesta (ha)',
+  '870-011-000-000-000 -', 'G949-0- CEREALI - ORZO - ORZO NO NO 9,9999 0,0000', 'IT24FVG025ZZ001A',
+  'ID domanda: 111111 Data: 10/06/2025 10:20 Pag. 5 di 9',
+  'SRA06 - ACA06 Cover crops - Azione 6.1 Colture di copertura',
+  'PAGAMENTO 111111 222222 2024 2 6,5000 6,5000',
+  'Regime Sup. Sup. non', 'Parcella Coltura SQNPI', 'Bio impegnata richiesta (ha)',
+  '800-002-050-044-000 -', 'N562-0-', 'FORAGGIO - ERBAIO MISTO - NO NO 2,2500 0,0000', 'IT24FVG025AB123C', 'ERBAIO MISTO',
+  'ID domanda: 111111 Data: 10/06/2025 10:20 Pag. 6 di 9',
+  'G949-0- 800-002-050-044-000 -', 'IT24FVG025CD456E/12 FORAGGIO - ERBAIO MISTO - NO NO 0,9500 0,0000', '34567 ERBAIO MISTO',
+  'G949-0- 800-002-050-044-000 -', 'IT24FVG025CD456E/12 FORAGGIO - ERBAIO MISTO - NO NO 0,4500 0,0000', '34567 ERBAIO MISTO',
+  'G949-0- 800-002-050-044-000 -', 'IT24FVG025EF789G/9 FORAGGIO - ERBAIO MISTO - NO NO 2,8500 0,0000', '01234 ERBAIO MISTO',
+  'Totale 6,5000 0,0000', 'Adempimento BCAA7', 'G949-0- qualcosa NO NO 1,0000 0,0000 IT24FVG025ZZ999Z',
+].join('\n');
+const dom = P.leggiDomandaSra06(DOM);
+t('anno, numero e data della domanda', dom.anno === 2025 && dom.idDomanda === '111111' && dom.data === '2025-06-10', dom);
+t('totale scritto nel riepilogo e somma delle righe', dom.totale === 6.5 && dom.somma === 6.5, dom);
+t('solo le righe della sezione delle cover crop (non il sostegno di base, non dopo il Totale)', dom.righe.length === 4, dom.righe);
+uguale('righe lette: comune, parcella senza la coda, ettari', dom.righe, [
+  { comune: 'N562', parcella: 'IT24FVG025AB123C', ha: 2.25 }, { comune: 'G949', parcella: 'IT24FVG025CD456E', ha: 0.95 },
+  { comune: 'G949', parcella: 'IT24FVG025CD456E', ha: 0.45 }, { comune: 'G949', parcella: 'IT24FVG025EF789G', ha: 2.85 }]);
+t('parcella breve', P.parcellaBreve('IT24FVG025CD456E') === 'CD456E');
+let errore = '';
+try { P.leggiDomandaSra06('ID domanda: 1 Data: 01/01/2025\nAnno 2025\nSRA01 - ACA1 Produzione integrata NO'); } catch (e) { errore = e.message; }
+t('domanda senza SRA06: errore spiegato', /non c'è la SRA06/.test(errore), errore);
+errore = '';
+try { P.leggiDomandaSra06('Domanda\nSRA06 - ACA06 Cover crops - Azione 6.1 Colture di copertura\nN562-0- FORAGGIO NO NO 1,0000 0,0000\nTotale 1,0000'); } catch (e) { errore = e.message; }
+t('riga senza parcella: errore, niente righe sbagliate', /non riesco a leggere bene/.test(errore), errore);
+
+// abbinamento con un brogliaccio inventato (righe come quelle di leggiBrogliaccio)
+const rb = (codNaz, foglio, particella, supUtil, uso = '666-AREE SEMINABILI') => ({ comune: codNaz === 'N562' ? 'FAEDIS' : 'POVOLETTO', sezione: codNaz === 'N562' ? 'A' : '', codNaz, foglio, particella, supUtil, uso, coltura: 'Mais' });
+const B = [
+  rb('N562', '50', '10', 2.25),                          // la 2,25 di Faedis, esatta
+  rb('G949', '7', '1', 0.95), rb('G949', '9', '3', 0.95),  // 0,95: due particelle uguali in due fogli → incerto
+  rb('G949', '7', '2', 0.2), rb('G949', '7', '4', 0.25), // 0,45 = 0,20 + 0,25 nello stesso foglio
+  rb('G949', '8', '5', 0.45, '650-BOSCHI'),              // 0,45 anche lui, ma è bosco: non vale
+  rb('G949', '12', '6', 1.4), rb('G949', '12', '7', 1.4501), // 2,85 a meno di un arrotondamento → incerto
+];
+const ab = P.abbinaSra06(dom.righe, B);
+const desc = a => a.usate.map(u => u.foglio + '/' + u.particella).join('+') + (a.incerto ? '?' : '');
+uguale('abbinamenti: una particella prima, poi due, esatti prima che vicini', ab.abbinate.map(desc), ['50/10', '7/1?', '7/2+7/4', '12/6+12/7?']);
+t('nessuna riga mancante', ab.mancanti.length === 0, ab.mancanti);
+t('il bosco con la stessa superficie non è stato preso', !ab.abbinate.some(a => a.usate.some(u => u.particella === '5')));
+// una riga del brogliaccio vale una volta sola: due righe da 2,25 e una sola particella → una manca
+const ab2 = P.abbinaSra06([{ comune: 'N562', parcella: 'X', ha: 2.25 }, { comune: 'N562', parcella: 'X', ha: 2.25 }], B);
+t('una particella non si usa due volte', ab2.abbinate.length === 1 && ab2.mancanti.length === 1, ab2);
+// a parità di esattezza vince il foglio dove la stessa parcella è già stata trovata
+const ab3 = P.abbinaSra06([{ comune: 'G949', parcella: 'Q', ha: 0.2 }, { comune: 'G949', parcella: 'Q', ha: 0.95 }], B);
+t('a parità vince il foglio della stessa parcella, ed è sicuro', desc(ab3.abbinate[1]) === '7/1', ab3.abbinate.map(desc));
+t('comune diverso: non si abbina', P.abbinaSra06([{ comune: 'Z999', parcella: 'Q', ha: 2.25 }], B).mancanti.length === 1);
+t('record della domanda: id per anno', P.idSra(2025) === 'sra06-2025');
+// dopo la revisione: sezioni diverse dello stesso comune non si sommano; due righe con la stessa superficie = probabili
+const sez = (s, f, pa, ha) => Object.assign(rb('N562', f, pa, ha), { sezione: s });
+const ab4 = P.abbinaSra06([{ comune: 'N562', parcella: 'S', ha: 2.25 }], [sez('A', '50', '10', 1.2), sez('B', '50', '3', 1.05)]);
+t('due sezioni con lo stesso foglio: non si sommano', ab4.abbinate.length === 0 && ab4.mancanti.length === 1, ab4.abbinate.map(desc));
+t('foglio con la sezione', P.fsez({ sezione: 'A', foglio: '50' }) === 'A 50' && P.fsez({ sezione: '', foglio: '7' }) === '7');
+const ab5 = P.abbinaSra06([{ comune: 'G949', parcella: 'P1', ha: 0.45 }, { comune: 'G949', parcella: 'P2', ha: 0.45 }], [rb('G949', '7', '20', 0.45), rb('G949', '7', '21', 0.2), rb('G949', '7', '22', 0.25)]);
+t('due parcelle con la stessa superficie: tutte e due probabili', ab5.abbinate.length === 2 && ab5.abbinate.every(a => a.incerto), ab5.abbinate.map(desc));
+// molte particelle piccole e una riga che non torna: la ricerca finisce subito (prima provava milioni di combinazioni)
+const tante = Array.from({ length: 120 }, (_, i) => rb('G949', '30', String(100 + i), 0.0137 + i * 0.0003));
+const t0 = Date.now(); const ab6 = P.abbinaSra06([{ comune: 'G949', parcella: 'G', ha: 10.5639 }], tante);
+t('riga grande che non torna fra 120 particelle piccole: nessun abbinamento e in poco tempo', ab6.mancanti.length === 1 && Date.now() - t0 < 2000, Date.now() - t0);
+
 fine('Superfici PAC');
