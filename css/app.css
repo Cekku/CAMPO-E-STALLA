@@ -914,7 +914,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--hover, rgba(0,0,
 .rowsgrid .rg-h, .rowsgrid .line.rg { display: grid; grid-template-columns: var(--cols); gap: 6px; align-items: center; min-width: 560px; }
 .rowsgrid .rg-h { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; padding: 0 2px 4px; }
 .rowsgrid .rg-h em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 600; opacity: .8; }
-.rowsgrid.stack { overflow: visible; }
+.rowsgrid.stack { display: block; height: auto; margin: 0; border-radius: 0; overflow: visible; } /* .stack da sola è la barra dei grafici: alta 12 px, le righe si accavallavano (corretto nella 1.91.0) */
 .rowsgrid.stack .rg-h { display: none; }
 .rowsgrid.stack .lines { display: grid; gap: 8px; }
 .rowsgrid.stack .line.rg { min-width: 0; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; padding: 10px 44px 10px 10px; border: 1px solid var(--line); border-radius: 10px; position: relative; align-items: end; }
@@ -2205,3 +2205,14 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border-ra
 .pac-scegli .pac-leg { display: none; }
 .pac-disegno .leaflet-pac-pane .leaflet-interactive, .pac-disegno .leaflet-pacScelta-pane .leaflet-interactive { pointer-events: none !important; }
 @media (max-width: 560px) { .map-bar.pac-bar .mb-actions { width: 100%; } .map-bar.pac-bar .mb-actions .btn { flex: 1; } .map-bar.pac-bar .mb-text { min-width: 0; } }
+
+/* copia e modifica di più colture (1.91.0) */
+.cp-top { display: flex; flex-wrap: wrap; gap: 10px 12px; } .cp-top .fl-sel { flex: 1 1 150px; } .cp-top select { width: 100%; min-width: 0; }
+.cp-anni { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.cp-opz { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0; font-size: 14px; } .cp-opz label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.cp-opz input, .cp-ck { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
+.cp-nome { display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 40px; } .cp-nome > span { min-width: 0; } .cp-nome b { font-weight: 650; } .cp-nome small { display: block; color: var(--muted); }
+.cp-tab td { vertical-align: middle; } .cp-tab td small { display: block; color: var(--muted); font-size: 12px; } .cp-tab .inp { width: 100%; min-width: 150px; }
+.cp-tab .cp-da, .cp-tab .cp-gia { white-space: nowrap; } .cp-tab td small.cp-rist { color: var(--warn); font-weight: 650; } .cp-tab td small.cp-rist[hidden] { display: none; }
+.cp-off td > :not(.cp-nome) { opacity: .4; } .cp-avv { color: var(--warn); font-weight: 600; }
+.cp-lista { margin-top: 12px; border-top: 1px solid var(--line); } .cp-lista .cp-nome { padding: 6px 0; border-bottom: 1px solid var(--line); }

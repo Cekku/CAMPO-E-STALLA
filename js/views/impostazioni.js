@@ -20,7 +20,7 @@ import { avvisiSection } from '../avvisi.js';
 export const authUI = { tab: 'login' };
 
 // Stesso dato cambiato da due dispositivi senza rete (store.js → unione.js, dalla 1.82.0): cosa è stato unito e cosa no
-const RACCOLTA = { campi: 'campo', operazioni: 'attività', prodotti: 'prodotto', movimenti: 'movimento di magazzino', mezzi: 'mezzo', manutenzioni: 'manutenzione', capi: 'capo', eventi: 'evento della stalla', latte: 'latte', razioni: 'razione', note: 'nota', operatori: 'persona', strutture: 'struttura', silos: 'silo', misure: 'misura', tracciabilita: 'registro del caseificio', carichi: 'carico', config: 'impostazione', fatture: 'fattura', bilanci: 'bilancio', econfig: 'impostazione dei conti', paghe: 'cedolino', pagamenti: 'pagamento' };
+const RACCOLTA = { campi: 'campo', operazioni: 'attività', prodotti: 'prodotto', movimenti: 'movimento di magazzino', mezzi: 'mezzo', manutenzioni: 'manutenzione', capi: 'capo', eventi: 'evento della stalla', latte: 'latte', razioni: 'razione', note: 'nota', operatori: 'persona', strutture: 'struttura', silos: 'silo', misure: 'misura', tracciabilita: 'registro del caseificio', carichi: 'carico', suolo: 'analisi del suolo', config: 'impostazione', fatture: 'fattura', bilanci: 'bilancio', econfig: 'impostazione dei conti', paghe: 'cedolino', pagamenti: 'pagamento' };
 const valTxt = v => { if (v === undefined || v === null || v === '') return '(vuoto)'; const t = typeof v === 'object' ? JSON.stringify(v) : String(v); return t.length > 60 ? t.slice(0, 57) + '…' : t; };
 function avvisiUnione() {
   const cs = conflitti().filter(c => contiVisibili() || !RISERVATE.includes(c.col)); if (!cs.length) return '';

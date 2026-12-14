@@ -16,15 +16,16 @@ Legenda "In Campo e Stalla": **Sì** / **In parte** / **No**.
 | Import dei campi | confini da file | Sì | `js/geo.js`, `js/pcg.js` | — |
 | Colori delle colture sulla mappa | legenda per coltura | Sì | `js/map.js` | — |
 | Gruppi di campi | es. proprietà / affitto, filtro per gruppo | Sì | `js/views/campi.js` | — |
-| Clona colture | copia le colture di un anno sull'anno dopo, per più campi insieme | No | — | Media |
-| Configurazione multipla | cambia coltura o dati a più campi insieme | In parte (selezione di più campi sulla mappa) | `js/map.js` | Media |
+| Clona colture | copia le colture di un anno sull'anno dopo, per più campi insieme | Sì (1.91.0: più anni di arrivo, coltura cambiabile casella per casella, ristoppio segnalato) | `js/colture.js`, `js/views/colture-piano.js` | — |
+| Configurazione multipla | cambia coltura o dati a più campi insieme | Sì (dalla mappa; dalla 1.91.0 anche solo alcune voci della coltura) | `js/map.js`, `js/views/colture-piano.js` | — |
 | Più colture nello stesso anno | coltura principale o di copertura, periodo di inizio (primavera/autunno), "sotto unità" su una parte del campo | Sì (1.58.0: seconda coltura dell'annata, secondo raccolto o copertura) | `js/domain.js`, `js/forms.js` | Alta |
 | Dati della coltura | varietà, resa prevista, destinazione d'uso, filiera, OGM, tipo di lotta (integrata/biologica) | In parte (varietà, resa) | `js/forms.js` | Media |
 | Particelle catastali del campo | elenco particelle collegate | Sì | `js/catasto.js`, `js/catastomappa.js` | — |
-| Analisi del suolo | analisi per campo (tessitura, sostanza organica, elementi) | No | — | Media |
+| Analisi del suolo | analisi per campo (tessitura, sostanza organica, elementi) | Sì (1.91.0) | `js/suolo.js`, `SPEC.suolo` | — |
 | Impianto | sesto, portinnesto, piante/ha (per frutteti e vigneti) | No | — | Bassa |
 | Uso del suolo negli ultimi 20 anni | dato per il calcolo della sostenibilità | No | — | Bassa |
-| Indicazioni stradali al campo | apre la navigazione verso il campo | da verificare | — | Bassa |
+| Indicazioni stradali al campo | apre la navigazione verso il campo | Sì (scheda del campo in mappa) | `js/map.js` | — |
+| Parcelle e sotto unità | divisione di un campo in parti, ognuna con le sue colture | No | — | da decidere con Marco |
 
 ## Attività (quaderno di campagna)
 
@@ -120,11 +121,11 @@ Fatte il 18-19/11/2026, scelte da Marco: le 5 di priorità Alta (1.53.0 azoto e 
 5. Più colture nello stesso anno (secondo raccolto, coltura di copertura) e la domanda "questa raccolta chiude la coltura?".
 
 **Media**
-6. Copia delle colture all'anno dopo.
+6. Copia delle colture all'anno dopo. **Fatto, 1.91.0.**
 7. Note per tipo con il punto sulla mappa.
 8. Mappa accanto al modulo dell'attività per scegliere i campi.
 9. Filtri e totali dell'elenco attività (trattore, attrezzo, operatore, ettari).
-10. Analisi del suolo per campo (serve anche al bilancio dei nutrienti).
+10. Analisi del suolo per campo (serve anche al bilancio dei nutrienti). **Fatto, 1.91.0** (non ancora collegata al bilancio).
 11. Import dello storico delle attività dall'esportazione di xFarm.
 12. Scheda dei mezzi più completa (potenza, telaio, revisione, controllo tecnico).
 13. Più magazzini (contenitori) e % seminata/raccolta in dashboard.
@@ -198,3 +199,17 @@ Identificativo, nazione, comune, foglio, particella, sotto particella, area cata
 - Magazzino: tipo "inventario", categoria acquisto/autoprodotto/vendita, fornitore, codice di trasporto, bolla allegata; più magazzini con dati catastali.
 - Prodotti: tipologie e composizione N-P-K-Mg-S dei concimi fatti a mano, classe FAO e ciclo delle sementi, sottotipi degli alimenti della razione.
 - Note: tipologia, punto sulla mappa, allegati.
+
+## Campi e colture provati uno per uno (terzo giro, 14/12/2026)
+
+Versione 10.19, con un account di prova e campi inventati: qui i pulsanti sono stati premuti e salvati davvero.
+
+- **Nuovo campo**: Disegna, Importa da file, Importa piano grafico. Mentre si disegna chiede il nome e, in "Informazioni aggiuntive", pluriennale, coltura, varietà, gruppo, data di impianto, note. Da noi dalla 1.91.0 la coltura si scrive nel modulo del campo nuovo.
+- **Scheda del campo**: una casella per anno con le colture, gli ettari e "+ coltura" (anche più di una nello stesso anno); attività divise per coltura con ore ed ettari.
+- **Aggiungi coltura**: ogni coltura ha la sua superficie. La seconda propone di nuovo tutto il campo e nessun avviso dice che la somma supera gli ettari del campo.
+- **Sotto unità** della coltura: pezzo disegnato con nome, superficie, prova sperimentale, tipo, note; la superficie della coltura si riduce a quella del pezzo.
+- **Parcelle** del campo: sezioni fisse disegnate dentro al confine; poi "+ coltura" chiede se vale per tutto il campo o per una parcella. La coltura di tutto il campo non si riduce.
+- **Clona colture**: filtri e scelta dei campi, poi tabella campo × stagione con più anni di arrivo e cestino su riga e colonna. La coltura non si può cambiare e non dice se c'è già qualcosa.
+- **Configurazione multipla**: dati del campo, coltura nuova, o voci della coltura (si sceglie la coltura, i campi, poi solo le voci da cambiare).
+- **Analisi del suolo**: data e nome obbligatori, granulometria obbligatoria, punti di campionamento con la media, pH, nutrienti, posizione, profondità, PDF.
+- Non provati: import da file, eliminazione di campi e colture, aggiunta di una particella, salvataggio di un'analisi del suolo.

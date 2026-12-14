@@ -459,6 +459,8 @@ async function clic(e) {
       case 'new': { if (d.form === 'operazioni') return startWizard({ campoId: d.campo, tipo: d.tipo, stato: d.stato }); const pre = {}; if (d.campo) pre.campoId = d.campo; if (d.capo) pre.capoId = d.capo; if (d.tipo) pre.tipo = d.tipo; if (d.prodotto) pre.prodottoId = d.prodotto; if (d.mezzo) pre.mezzoId = d.mezzo; return openEdit(d.form, null, pre); }
       case 'edit': return openEdit(d.form, d.id);
       case 'coltura': return openColtura(d.id, d.anno ? +d.anno : null);
+      case 'colCopia': { const m = await import('./views/colture-piano.js'); return m.copiaColture(d.anno ? +d.anno : null); }
+      case 'colModifica': { const m = await import('./views/colture-piano.js'); return m.modificaColture(d.anno ? +d.anno : null); }
       case 'done': b.disabled = true; return markDone(d.id);
       case 'quick': return quickSheet();
       case 'quickgo': return quickGo(d.k);
