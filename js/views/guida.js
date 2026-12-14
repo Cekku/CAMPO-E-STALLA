@@ -9,7 +9,7 @@ import { contiVisibili } from './conti.js';
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 // La scheda che spiega la pagina aperta (pulsante ? in alto): prima quella della stessa sottopagina, poi quella della pagina nell'area giusta
 export function schedaDi(tab, sub, area) {
-  const c = GUIDA.filter(g => g.vai && g.vai[0] === tab && (contiVisibili() || (g.area !== 'conti' && g.area !== 'archivio')));
+  const c = GUIDA.filter(g => g.vai && g.vai[0] === tab && (contiVisibili() || (g.area !== 'conti' && g.area !== 'archivio' && !g.titolare)));
   const qui = g => g.area === area || g.area === 'generale';
   return c.find(g => g.vai[1] && g.vai[1] === sub && qui(g)) || c.find(g => g.vai[1] === sub) || c.find(g => !g.vai[1] && qui(g)) || c.find(qui) || c[0] || null;
 }
@@ -28,7 +28,7 @@ export function render() {
   const ar = ok.has(UI.sub.guida) ? UI.sub.guida : 'tutte';
   if (UI.f.guq || (UI.sub.guida && UI.sub.guida !== 'tutte')) UI.guApri = null;   // cercando o filtrando non resta aperta la scheda di prima
   const parole = norm(UI.f.guq).split(/\s+/).filter(Boolean);
-  const lista = GUIDA.filter(g => ok.has(g.area) && (ar === 'tutte' || g.area === ar) && (!parole.length || parole.every(p => testo(g).includes(p))));
+  const lista = GUIDA.filter(g => ok.has(g.area) && (!g.titolare || contiVisibili()) && (ar === 'tutte' || g.area === ar) && (!parole.length || parole.every(p => testo(g).includes(p))));
   const gruppi = aree.map(([k, nome, i]) => [nome, i, lista.filter(g => g.area === k)]).filter(x => x[2].length);
   const chip = (k, l) => `<button data-act="sub" data-tab="guida" data-sec="guida" data-sub="${k}" aria-pressed="${ar === k}">${esc(l)}</button>`;
   return {

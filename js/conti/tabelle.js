@@ -50,6 +50,8 @@ export function tabella(id, def) {
 }
 export function ordina(id, k) {
   const cur = UI.f['ts_' + id] || ''; const [ck, dir] = cur.split('|');
+  const def = REG.get(id), c = def && def.cols.find(x => x.k === k);
+  if (def && def.sempre) { UI.f['ts_' + id] = k + '|' + (ck === k ? (dir === 'asc' ? 'desc' : 'asc') : c && c.asc ? 'asc' : 'desc'); return; }   // sempre ordinata: si alternano i due versi (primo tocco: `asc` della colonna)
   UI.f['ts_' + id] = ck === k ? (dir === 'asc' ? k + '|desc' : '') : k + '|' + (/^(controparte|descrizione|categoria|nome|l|label|codice|um|numero)$/.test(k) ? 'asc' : 'desc');
 }
 

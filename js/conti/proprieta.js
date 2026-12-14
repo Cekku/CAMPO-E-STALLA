@@ -1,12 +1,12 @@
 // Proprietari dei terreni attorno ai campi: lettura di proprieta.json (visure catastali lette dallo script del PC), archivio e
-// calcoli (pagina js/views/conti-proprieta.js).
+// calcoli (pagina Campagna → Proprietari, js/views/proprieta.js; livello della mappa, js/proprietamappa.js).
 // DATI PERSONALI DI TERZI (nomi, codici fiscali): solo nella raccolta riservata `econfig`, che le regole RLS danno al solo
 // titolare. Mai in altre raccolte, nei registri degli errori o nel repository.
 //   pr-<codice><sezione o _>-<foglio>  { tipo: 'proprieta', codice, sezione, foglio, comune, file, aggiornato, part: { <particella>: { mq, qualita, titolari, fonte } } }
 //   prg-<stesso>                       { tipo: 'proprieta-geo', codice, sezione, foglio, cercato, part: { <particella>: geometria o null se non trovata } }
 // Un record per foglio di mappa (non per particella): qualche migliaio di terreni sta in poche decine di record.
 import { S } from '../state.js';
-import { areaHa } from '../geo.js';
+import { areaHa, bbox, insidePoint, pointInGeom } from '../geo.js';
 
 export const PRE = 'pr-', PRE_GEO = 'prg-';
 const testo = (v, max = 200) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -125,6 +125,7 @@ export function indice() {
       if (!v) continue;
       const geom = g[particella] || null, s = superficie(v.mq, areaDi(geom));
       const t = { k: chiave({ codice: r.codice, sezione: r.sezione, foglio: r.foglio, particella }), idF: r.id, codice: r.codice, sezione: r.sezione || '', comune: r.comune, foglio: r.foglio, particella, mq: v.mq, qualita: v.qualita || [], fonte: v.fonte || '', titolari: v.titolari || [], ha: s.ha, haDa: s.da, geom, cercata: particella in g };
+      t.colture = [...new Set(t.qualita.map(nomeQualita))];
       legami(t, persone); terreni.push(t);
       const gk = t.quote.map(q => q.p).sort().join('+') || '-';
       let gr = gruppi.get(gk); if (!gr) gruppi.set(gk, gr = { k: gk, persone: t.quote.map(q => q.p), ha: 0, n: 0 });
@@ -161,20 +162,75 @@ function legami(t, persone) {
   t.stato = !l.length ? '' : t.intera ? 'intera' : !prop.length || (prop.length === 1 && prop[0].q === null) ? 'ignota' : 'comune';
 }
 
+/** Qualità del catasto senza la classe e con il nome intero: "SEMIN IRRIG U" → "Seminativo irriguo" */
+export function nomeQualita(q) {
+  const s = testo(q, 60).toUpperCase().replace(/\s+(\d+|U)$/, '');
+  return { SEMIN: 'Seminativo', 'SEMIN IRRIG': 'Seminativo irriguo', 'SEMIN ARBOR': 'Seminativo arborato', 'SEM IRR ARB': 'Seminativo irriguo arborato', 'INCOLT PROD': 'Incolto produttivo', INCOLT: 'Incolto', 'INCOLT STER': 'Incolto sterile', 'CAST FRUTTO': 'Castagneto da frutto', 'PRATO IRRIG': 'Prato irriguo', 'PRATO ARBOR': 'Prato arborato' }[s] || (s ? s.charAt(0) + s.slice(1).toLowerCase() : '');
+}
+/** Persona fisica o ditta/ente, dal codice fiscale (16 caratteri o 11 cifre). '' se non si sa. */
+export const tipoPersona = cf => /^\d{11}$/.test(cf || '') ? 'ditta' : (cf || '').length === 16 ? 'persona' : '';
+
+/* ---------------- quanto sono vicini ai campi dell'azienda ---------------- */
+export const VICINI = { mio: 'Nei tuoi campi', confina: 'Confinanti', vicino: 'Entro 300 metri', oltre: 'Più lontani' };
+export const ORD_VIC = { mio: 0, confina: 1, vicino: 2, oltre: 3, '': 4 };
+const M_LAT = 110574, M_LON = 111320 * Math.cos(46.1 * Math.PI / 180);   // metri per grado in Friuli: basta per qualche centinaio di metri
+const anelli = g => (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []).flat().map(a => a.map(([x, y]) => [x * M_LON, y * M_LAT]));
+const distSeg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; const u = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; return Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy); };
+function distAnelli(A, B, meglio) {   // fra i bordi: dai vertici di uno ai lati dell'altro e viceversa
+  for (const [X, Y] of [[A, B], [B, A]]) for (const ax of X) for (const p of ax) for (const ay of Y) for (let i = 1; i < ay.length; i++) { const d = distSeg(p, ay[i - 1], ay[i]); if (d < meglio) meglio = d; }
+  return meglio;
+}
+/** Parte del terreno dentro al campo (0-1), contata su una griglia di punti. */
+function parteDentro(t, b, campo) {
+  let n = 0, m = 0; const N = 10;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const p = [b[0] + (b[2] - b[0]) * (i + .5) / N, b[1] + (b[3] - b[1]) * (j + .5) / N]; if (!pointInGeom(p, t)) continue; n++; if (pointInGeom(p, campo)) m++; }
+  if (n < 8) return pointInGeom(insidePoint(t), campo) ? 1 : 0;   // terreno stretto e lungo: pochi punti, vale quello interno
+  return m / n;
+}
+let memVic = null;
+/** Scrive su ogni terreno t.vic ('mio' | 'confina' | 'vicino' | 'oltre' | '' senza confini), t.dist (metri), t.campi (campi in cui sta) e t.parte (0-1, quanto ne sta nei campi).
+ *  Nei campi = almeno il 15% del terreno è dentro, o il campo sta tutto nel terreno; confinante = a meno di 15 metri (c'è di mezzo un fosso o una strada di campagna). */
+export function segnaVicini(ix, campi = S.campi) {
+  const cs = campi.filter(c => c.geom), f = cs.flatMap(c => [c.geom, c.nome]);
+  if (memVic && memVic.ix === ix && memVic.f.length === f.length && memVic.f.every((g, i) => g === f[i])) return ix;
+  const C = cs.map(c => ({ c, b: bbox([c.geom]), a: null })), gx = 300 / M_LON, gy = 300 / M_LAT;
+  for (const t of ix.terreni) {
+    t.vic = ''; t.dist = null; t.campi = []; t.parte = 0; if (!t.geom || !C.length) continue;
+    const b = bbox([t.geom]); let a = null, d = 301;
+    for (const x of C) {
+      if (x.b[0] > b[2] + gx || x.b[2] < b[0] - gx || x.b[1] > b[3] + gy || x.b[3] < b[1] - gy) continue;
+      let q = parteDentro(t.geom, b, x.c.geom);
+      // campo piccolo dentro a una particella grande: la griglia del terreno lo prende male, si guarda dal campo
+      if (q < .15 && pointInGeom(insidePoint(x.c.geom), t.geom)) { const c = parteDentro(x.c.geom, x.b, t.geom); if (c >= .5) { q = Math.max(q, c * areaDi(x.c.geom) / (areaDi(t.geom) || 1)); t.campi.push(x.c); t.parte += q; d = 0; continue; } }
+      if (q >= .15) { t.campi.push(x.c); t.parte += q; d = 0; continue; }
+      if (d > 0) { x.a = x.a || anelli(x.c.geom); a = a || anelli(t.geom); d = distAnelli(a, x.a, d); }
+    }
+    t.parte = Math.min(1, t.parte);
+    t.vic = t.campi.length ? 'mio' : d <= 15 ? 'confina' : d <= 300 ? 'vicino' : 'oltre'; t.dist = d <= 300 ? Math.round(d) : null;
+  }
+  memVic = { ix, f }; return ix;
+}
+
 /** Filtro: `q` parole da trovare tutte (nome, codice fiscale, comune, oppure numero esatto di foglio o particella), comune, foglio,
- *  `tipo` 'intera' | 'comune' | 'ignota' (t.stato). → { righe: [per proprietario], terreni: [...], tot } */
-export function elenco(ix, { q = '', comune = '', foglio = '', tipo = '', ordine = 'ha' } = {}) {
+ *  `tipo` 'intera' | 'comune' | 'ignota' (t.stato), `coltura` (nomeQualita), `min` e `max` ettari del terreno, `chi` 'persona' | 'ditta',
+ *  `vic` (VICINI, dopo segnaVicini; 'attorno' = confinanti ed entro 300 metri). → { righe: [per proprietario], terreni: [...], tot } */
+export function elenco(ix, { q = '', comune = '', foglio = '', tipo = '', coltura = '', min = 0, max = 0, chi = '', vic = '', ordine = 'ha' } = {}) {
   const parole = normNome(q).split(' ').filter(Boolean); const righe = new Map(), dentro = [];
   for (const t of ix.terreni) {
     if (comune && t.comune + (t.sezione ? '|' + t.sezione : '') !== comune) continue;
     if (foglio && t.foglio !== foglio) continue;
     if (tipo && t.stato !== tipo) continue;
-    const cerca = p => { if (!parole.length) return true; const di = (p ? normNome(p.nome) + ' ' + p.cf + ' ' : '') + normNome(t.comune); return parole.every(w => /^\d{1,5}[A-Z]?$/.test(w) ? w === t.foglio || w === t.particella : di.includes(w)); };
+    if (coltura && !t.colture.includes(coltura)) continue;
+    if ((min && t.ha < min) || (max && t.ha >= max)) continue;
+    if (vic && !(vic === 'attorno' ? t.vic === 'confina' || t.vic === 'vicino' : t.vic === vic)) continue;
+    const cerca = p => { if (chi && (!p || tipoPersona(p.cf) !== chi)) return false; if (!parole.length) return true; const di = (p ? normNome(p.nome) + ' ' + p.cf + ' ' : '') + normNome(t.comune); return parole.every(w => /^\d{1,5}[A-Z]?$/.test(w) ? w === t.foglio || w === t.particella : di.includes(w)); };
     let preso = false;
     for (const o of t.quote) {
       const p = ix.persone.get(o.p); if (!cerca(p)) continue;
-      preso = true; let r = righe.get(o.p); if (!r) righe.set(o.p, r = { k: o.p, nome: p.nome, cf: p.cf, n: 0, nInt: 0, haInt: 0, nCom: 0, haCom: 0, haQuota: 0, haTot: 0, nUso: 0, nIgn: 0, haIgn: 0, ignote: 0, comuni: new Map(), colori: new Map(), terreni: [] });
+      preso = true; let r = righe.get(o.p); if (!r) righe.set(o.p, r = { k: o.p, nome: p.nome, cf: p.cf, n: 0, nInt: 0, haInt: 0, nCom: 0, haCom: 0, haQuota: 0, haTot: 0, nUso: 0, nIgn: 0, haIgn: 0, ignote: 0, nMio: 0, haMio: 0, vic: '', comuni: new Map(), colori: new Map(), terreni: [] });
       r.n++; r.terreni.push(t); r.comuni.set(t.comune, (r.comuni.get(t.comune) || 0) + 1); r.colori.set(t.gruppo.colore, (r.colori.get(t.gruppo.colore) || 0) + t.ha);
+      if (t.vic === 'mio') { r.nMio++; r.haMio += t.ha * t.parte; }
+      if (t.vic && ORD_VIC[t.vic] < ORD_VIC[r.vic]) r.vic = t.vic;
       if (!o.prop) r.nUso++;
       else if (o.intera) { r.nInt++; r.haInt += t.ha; }
       else if (t.stato === 'ignota') { r.nIgn++; r.haIgn += t.ha; r.ignote++; }
@@ -184,13 +240,13 @@ export function elenco(ix, { q = '', comune = '', foglio = '', tipo = '', ordine
     if (preso) dentro.push(t);
   }
   const out = [...righe.values()];
-  for (const r of out) { for (const k of ['haInt', 'haCom', 'haQuota', 'haIgn']) r[k] = r4(r[k]); r.haTot = r4(r.haInt + r.haQuota); r.colori = [...r.colori].sort((a, b) => b[1] - a[1]).map(x => x[0]); r.comuni = [...r.comuni].sort((a, b) => b[1] - a[1]).map(x => x[0]); }
+  for (const r of out) { for (const k of ['haInt', 'haCom', 'haQuota', 'haIgn', 'haMio']) r[k] = r4(r[k]); r.haTot = r4(r.haInt + r.haQuota); r.colori = [...r.colori].sort((a, b) => b[1] - a[1]).map(x => x[0]); r.comuni = [...r.comuni].sort((a, b) => b[1] - a[1]).map(x => x[0]); }
   const nome = (a, b) => a.nome.localeCompare(b.nome, 'it');
   out.sort(ordine === 'nome' ? nome : ordine === 'n' ? (a, b) => b.n - a.n || nome(a, b) : (a, b) => b.haTot - a.haTot || b.haCom - a.haCom || nome(a, b));
   // totali generali sui terreni, non sulle persone: un terreno di sei fratelli conta una volta sola
-  const tot = { n: dentro.length, ha: 0, nInt: 0, haInt: 0, nCom: 0, haCom: 0, nIgn: 0, haIgn: 0, nSenza: 0, persone: out.length };
-  for (const t of dentro) { tot.ha += t.ha; if (t.stato === 'intera') { tot.nInt++; tot.haInt += t.ha; } else if (t.stato === 'comune') { tot.nCom++; tot.haCom += t.ha; } else if (t.stato) { tot.nIgn++; tot.haIgn += t.ha; } else tot.nSenza++; }
-  for (const k of ['ha', 'haInt', 'haCom', 'haIgn']) tot[k] = r4(tot[k]);
+  const tot = { n: dentro.length, ha: 0, nInt: 0, haInt: 0, nCom: 0, haCom: 0, nIgn: 0, haIgn: 0, nSenza: 0, nMio: 0, haMio: 0, nConf: 0, haConf: 0, persone: out.length };
+  for (const t of dentro) { tot.ha += t.ha; if (t.vic === 'mio') { tot.nMio++; tot.haMio += t.ha * t.parte; } else if (t.vic === 'confina') { tot.nConf++; tot.haConf += t.ha; } if (t.stato === 'intera') { tot.nInt++; tot.haInt += t.ha; } else if (t.stato === 'comune') { tot.nCom++; tot.haCom += t.ha; } else if (t.stato) { tot.nIgn++; tot.haIgn += t.ha; } else tot.nSenza++; }
+  for (const k of ['ha', 'haInt', 'haCom', 'haIgn', 'haMio', 'haConf']) tot[k] = r4(tot[k]);
   return { righe: out, terreni: dentro, tot };
 }
 
@@ -200,8 +256,15 @@ export function posti(ix, comune = '') {
   for (const t of ix.terreni) { const k = t.comune + (t.sezione ? '|' + t.sezione : ''); c.set(k, (c.get(k) || 0) + 1); if (k === comune) f.add(t.foglio); }
   return { comuni: [...c].sort((a, b) => num.compare(a[0], b[0])), fogli: [...f].sort(num.compare) };
 }
+/** Qualità presenti con il numero di terreni, per la tendina. */
+export const colture = ix => [...ix.terreni.reduce((m, t) => { t.colture.forEach(c => m.set(c, (m.get(c) || 0) + 1)); return m; }, new Map())].sort((a, b) => a[0].localeCompare(b[0], 'it'));
 export const testoTitolari = t => t.titolari.map(x => `${x.nome}${x.cf ? ' (' + x.cf + ')' : ''}: ${x.diritto || 'titolare'} ${testoQuota(x.quota)}`).join('; ');
 
+/** Nome breve dei proprietari di un terreno o di un gruppo: "Rossi Mario +2" */
+export function nomeGruppo(ix, persone) {
+  const n = persone.map(k => (ix.persone.get(k) || {}).nome || '').filter(Boolean);
+  return n.length ? n[0] + (n.length > 1 ? ` +${n.length - 1}` : '') : 'Titolari non indicati';
+}
 /** Fogli con particelle ancora da cercare nel catasto. */
 export function daCercare() {
   const geo = new Map(geoSalvate().map(r => [r.id, r]));

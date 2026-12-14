@@ -351,7 +351,7 @@ export async function pacSalva() {
     const { id, ...dati } = r; await store.put('pac', id, Object.assign(dati, { part: togliNulle(r.part) }));
   }
   letto = null; closeSheet();
-  if (prefs) { prefs.pac = true; prefs.pacAnno = anno; salvaPrefs(); }
+  if (prefs) { prefs.pac = true; prefs.prop = false; prefs.pacAnno = anno; salvaPrefs(); document.dispatchEvent(new CustomEvent('ces:livelli')); }   // i proprietari dei terreni si spengono: un livello alla volta
   falliti.clear(); firma = '';
   toast(`Brogliaccio ${anno} salvato: cerco le particelle nel catasto.`);
   aggiornaPac();
@@ -395,7 +395,7 @@ export async function pacSraSalva() {
   const { righe, totale, idDomanda, data, file } = domanda;
   await store.put('pac', idSra(anno), { tipo: 'sra06', anno, file: file || '', caricato: new Date().toISOString(), idDomanda, data, totale, righe });
   domanda = null; closeSheet();
-  if (prefs) { prefs.pac = true; prefs.pacSra = true; if (brogliaccio(anno)) prefs.pacAnno = anno; salvaPrefs(); }
+  if (prefs) { prefs.pac = true; prefs.pacSra = true; prefs.prop = false; if (brogliaccio(anno)) prefs.pacAnno = anno; salvaPrefs(); document.dispatchEvent(new CustomEvent('ces:livelli')); }
   firma = '';
   toast(brogliaccio(anno) ? `Cover crop ${anno} salvate: le vedi sulla mappa.` : `Cover crop ${anno} salvate. Carica il brogliaccio ${anno} per vederle sulla mappa.`);
   aggiornaPac();

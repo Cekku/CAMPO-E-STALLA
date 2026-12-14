@@ -130,10 +130,11 @@ body.drawer-open { overflow: hidden; }
 .tn-mi:hover { background: var(--sunk); color: var(--ink); }
 .tn-mi .ic { color: var(--muted); }
 .tn-mi[aria-current="page"] { background: var(--brand-soft); color: var(--ink); font-weight: 700; }
-/* il menu in alto sta su una riga: sugli schermi più stretti si stringe (Esporta e Installa solo con l'icona, poi margini e caratteri più piccoli) */
-@media (max-width: 1240px) { .tn-x span { display: none; } .tn-x { padding: 0 12px; } .tn-i { padding: 0 9px; } .tn-areas button { padding: 0 8px; } }
-@media (max-width: 1060px) { .tn-areas { margin-right: 8px; padding-right: 8px; } .tn-areas button { font-size: 17px; padding: 0 6px; } .tn-i { font-size: 14px; padding: 0 7px; } }
-@media (max-width: 960px) { .tn-areas { margin-right: 6px; padding-right: 6px; } .tn-areas button { font-size: 16px; padding: 0 5px; } .tn-i { font-size: 13.5px; padding: 0 5px; } .tn-x { padding: 0 8px; } }
+/* il menu in alto sta su una riga: Esporta e Installa solo con l'icona (la pagina non supera i 1300 px nemmeno sugli schermi larghi), poi margini e caratteri più piccoli */
+.tn-x span { display: none; } .tn-x { padding: 0 12px; }
+@media (max-width: 1400px) { .tn-i { padding: 0 9px; } .tn-areas button { padding: 0 8px; } }
+@media (max-width: 1290px) { .tn-areas { margin-right: 8px; padding-right: 8px; } .tn-areas button { font-size: 17px; padding: 0 6px; } .tn-i { font-size: 14px; padding: 0 7px; } }
+@media (max-width: 1180px) { .tn-areas { margin-right: 6px; padding-right: 6px; } .tn-areas button { font-size: 16px; padding: 0 5px; } .tn-i { font-size: 13.5px; padding: 0 5px; } .tn-x { padding: 0 8px; } }
 @media (max-width: 899px) {
   :root { --top-h: 56px; --pad-x: max(14px, var(--sal)); }
   #menuBtn:not([hidden]) { display: grid; }
@@ -2217,27 +2218,34 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border-ra
 .cp-off td > :not(.cp-nome) { opacity: .4; } .cp-avv { color: var(--warn); font-weight: 600; }
 .cp-lista { margin-top: 12px; border-top: 1px solid var(--line); } .cp-lista .cp-nome { padding: 6px 0; border-bottom: 1px solid var(--line); }
 
-/* ---------- Conti: proprietari dei terreni (js/views/conti-proprieta.js) ---------- */
-.pr-posto, .pr-box { height: min(68vh, 640px); min-height: 400px; }
-.pr-box { position: relative; isolation: isolate; overflow: hidden; border-block: 1px solid var(--line); }
-.pr-map.leaflet-container { position: absolute; inset: 0; width: 100%; height: 100%; background: #2B3541; }
-.pr-map .leaflet-control-layers, .pr-map .leaflet-control-layers label { color: #1C2530; background: #fff; }
-.pr-stato { position: absolute; z-index: 900; top: 10px; left: 10px; max-width: calc(100% - 74px); padding: 7px 11px; border-radius: 6px; background: rgba(15, 25, 20, .88); color: #FFE08A; font-size: 13px; }
-.pr-scheda { position: absolute; z-index: 950; top: 10px; left: auto; right: 56px; width: 320px; max-height: calc(100% - 20px); overflow: auto; overscroll-behavior: contain; padding: 14px; border-radius: 6px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-2); }
-.pr-scheda h3 { font-size: 17px; margin: 0 40px 2px 0; overflow-wrap: anywhere; } .pr-scheda h4 { font-size: 13.5px; margin: 14px 0 2px; }
-.pr-scheda .row { padding: 8px 4px; min-height: 44px; } .pr-scheda .r-main b { white-space: normal; } .pr-scheda .small { margin: 4px 0; } .pr-scheda .btns { margin-top: 10px; }
-.pr-sub { margin: 0; color: var(--muted); font-size: 13.5px; } .pr-box .r-end, .pr-lista .r-end { flex: none; margin-left: auto; text-align: right; white-space: nowrap; font-size: 13.5px; } .pr-cf { font-family: var(--f-mono); font-size: 12px; }
-.pr-chiudi { position: sticky; top: 0; float: right; margin: -8px -8px 0 0; background: var(--surface) !important; z-index: 1; }
-.pr-dati { display: flex; gap: 18px; margin: 10px 0 0; } .pr-dati dt { font-size: 12px; color: var(--muted); } .pr-dati dd { margin: 0; font-weight: 600; font-size: 14px; }
-.pr-punti { display: flex; flex-direction: column; gap: 3px; flex: none; width: 14px; } .pr-punti i, .pr-leg i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; flex: none; }
-.pr-leg { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 16px; margin: 0; } .pr-leg span { display: inline-flex; align-items: center; gap: 6px; }
-.pr-leg .pr-campo { height: 0; width: 20px; border-top: 3px dashed #E6C21F; border-radius: 0; }
-.pr-filtri { margin: 14px 0; } .pr-riga .r-main > span { white-space: normal; } .pr-riga.on { background: var(--brand-soft); }
+/* ---------- Campagna: proprietari dei terreni (js/views/proprieta.js, livello della mappa js/proprietamappa.js) ---------- */
+.pr-filtri { margin: 12px 0; } .pr-filtri .btns { margin-left: auto; } .pr-tend .fl-sel { flex: 1 1 150px; max-width: 240px; } .pr-tend .fl-sel select { width: 100%; min-width: 0; }
+.pr-avviso { margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; background: var(--sunk); }
+.pr-sub { color: var(--muted); font-size: 13px; } .pr-cf { font-family: var(--f-mono); font-size: 12px; }
+.pr-dati { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 12px 0 0; } .pr-dati dt { font-size: 12px; color: var(--muted); } .pr-dati dd { margin: 0; font-weight: 600; font-size: 14px; }
+.pr-foglio h3 { font-size: 15px; margin: 18px 0 2px; } .pr-foglio .small { margin: 4px 0; }
+.pr-punti { display: inline-flex; flex-direction: column; gap: 3px; flex: none; width: 14px; } .pr-punti i { width: 14px; height: 14px; border-radius: 3px; flex: none; }
+.pr-cella { display: flex; align-items: center; gap: 9px; min-width: 190px; } .pr-cella .pr-punti { flex-direction: row; gap: 2px; width: auto; min-width: 12px; } .pr-cella .pr-punti i { width: 10px; height: 10px; }
+.etab .pr-solox { display: none; } .pr-riga .r-main > span { white-space: normal; } .pr-riga .r-end, .pr-foglio .r-end { flex: none; margin-left: auto; text-align: right; white-space: nowrap; font-size: 13.5px; }
 .pr-altri { padding: 12px; } .pr-fondo .btn { margin-left: 6px; }
-.pr-nome.leaflet-tooltip { display: none; background: none; border: 0; box-shadow: none; padding: 0; color: #FFE34D; font-weight: 700; font-size: 12px; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; } .con-nomi .pr-nome.leaflet-tooltip { display: block; }
-.pr-confronto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; } .pr-conf { padding: 10px; background: var(--sunk); border-radius: 6px; display: flex; flex-direction: column; } .pr-conf b { font-size: 20px; } .pr-conf span { font-size: 13px; color: var(--muted); }
-.pr-togli { display: flex; gap: 10px; align-items: center; min-height: 44px; } .pr-togli input { width: 20px; height: 20px; flex: none; }
-@media (max-width: 700px) { .pr-scheda { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 52%; border-radius: 10px 10px 0 0; } }
+.mtool[aria-pressed="true"], .mtool[aria-pressed="true"]:hover { background: var(--ink); color: var(--bg); }
+.pr-nome.leaflet-tooltip { background: none; border: 0; box-shadow: none; padding: 0; max-width: 150px; white-space: normal; text-align: center; color: #fff; font-weight: 700; font-size: 11.5px; line-height: 1.15; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; } .pr-nome.leaflet-tooltip::before { display: none; }
+.pr-pop .leaflet-popup-content { font-size: 13px; } .pr-pop .btn { margin-top: 8px; }
+.pr-pop .pr-sub { color: inherit; opacity: .78; margin: 2px 0 4px; }
+.pr-pop .pr-pt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 5px 0; border: 0; border-top: 1px solid rgba(0, 0, 0, .12); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pr-pop .pr-pt > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .pr-pop .pr-pt small { display: block; opacity: .75; } .pr-pop .pr-pt i { width: 12px; height: 12px; border-radius: 3px; flex: none; } .pr-pop .pr-pt .ic { width: 15px; height: 15px; flex: none; opacity: .6; }
+.pac-leg.prop-leg { width: 264px; max-height: calc(100vh - 360px); overflow: hidden; display: flex; flex-direction: column; } .prop-leg .pl-tit { flex: none; } .prop-leg .pl-corpo { display: flex; flex-direction: column; min-height: 0; }
+.prop-leg .pp-testa, .prop-leg input, .prop-leg .pp-vista, .prop-leg .pl-vai { flex: none; }
+.prop-leg input { width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 5px; background: rgba(255, 255, 255, .1); color: #fff; font: inherit; font-size: 13px; } .prop-leg input::placeholder { color: rgba(255, 255, 255, .65); }
+.prop-leg .pp-vista { display: flex; gap: 6px; margin: 6px 0; } .prop-leg .pp-vista button { flex: 1; min-height: 30px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 5px; background: none; color: inherit; font: inherit; cursor: pointer; } .prop-leg .pp-vista button[aria-pressed="true"] { background: rgba(255, 255, 255, .9); color: #14201A; font-weight: 600; }
+.prop-leg .pp-righe { overflow: auto; overscroll-behavior: contain; min-height: 70px; }
+.prop-leg .pp-r { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 3px 4px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .prop-leg .pp-r:hover { background: rgba(255, 255, 255, .12); } .prop-leg .pp-r[aria-pressed="true"] { background: rgba(255, 255, 255, .24); font-weight: 600; }
+.prop-leg .pp-r i { width: 14px; height: 14px; } .prop-leg .pp-r span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .prop-leg .pp-r b { font-family: var(--f-mono); font-size: 11.5px; font-weight: 500; }
+.prop-leg .pp-f { margin-bottom: 6px; color: #FFE08A; } .prop-leg .pp-f button { margin-left: 6px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; min-height: 28px; }
+/* mentre si disegna, si divide, si scelgono più campi o un punto, i tocchi vanno alla mappa e ai campi, non ai proprietari */
+.mapview.has-bar .leaflet-prop-pane .leaflet-interactive, .map-pick .leaflet-prop-pane .leaflet-interactive, .pac-scegli .leaflet-prop-pane .leaflet-interactive { pointer-events: none !important; }
+.mapview.has-bar .prop-leg, .pac-scegli .prop-leg { display: none; }
+@media (max-width: 700px) { .mapview.has-card .prop-leg { display: none; } .pac-leg.prop-leg { max-height: 52vh; } .pr-filtri .btns { margin-left: 0; } .pr-tend .fl-sel { flex: 1 1 45%; max-width: none; } }
 
 /* "Dividi il campo" (1.92.0, js/views/dividi.js): tocchi solo alla mappa e alle maniglie mentre si taglia */
 .leaflet-container.dividi { cursor: crosshair; }

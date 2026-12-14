@@ -90,6 +90,29 @@ t('confine trovato, confine non trovato, fogli che restano', !!ix.per.get('Z999_
   S.econfig = []; carica(o); const t0 = performance.now(); const x = P.elenco(P.indice()); const ms = performance.now() - t0;
   t('5.000 terreni: 500 ha e meno di un secondo', uguale(x.tot.ha, 500, 1e-3) && ms < 1000, Math.round(ms) + ' ms'); }
 
+sezione('6b. Vicinanza ai campi, filtri nuovi e ordine (1.94.0)');
+{ const v = S.econfig, cv = S.campi;
+  // 0,001° = circa 77 m in longitudine e 111 m in latitudine
+  const ret = (x, y, l = .001, h = .001) => ({ type: 'Polygon', coordinates: [[[13.3 + x, 46.1 + y], [13.3 + x + l, 46.1 + y], [13.3 + x + l, 46.1 + y + h], [13.3 + x, 46.1 + y + h], [13.3 + x, 46.1 + y]]] });
+  const DITTA = { nome: 'SOCIETA DI PROVA', cf: '01234567890' };
+  S.campi = [{ id: 'c1', nome: 'Prova', geom: ret(0, 0) }]; S.econfig = [];
+  carica({ a: ter('5', '1', 8500, [tit(PA, '1/1')], { qualita: ['SEMIN IRRIG U'] }), b: ter('5', '2', 8500, [tit(PB, '1/1')], { qualita: ['PRATO 2', 'SEMINATIVO 02'] }), c: ter('5', '3', 8500, [tit(DITTA, '1/1')]), d: ter('5', '4', 8500, [tit(PC, '1/1')]), e: ter('5', '5', 1500, [tit(PA, '1/2'), tit(DITTA, '1/2')]), f: ter('5', '6', 100, [tit(PA, '1/1')]) });
+  // 1 dentro per metà; 2 confina (1 m circa); 3 a ~77 m; 4 a più di 300 m; 5 sovrapposto del 10%: confina; 6 senza confini
+  S.econfig = [...S.econfig, { id: 'prg-Z999_-5', tipo: 'proprieta-geo', part: { 1: ret(.0005, 0), 2: ret(.00101, 0), 3: ret(.002, 0), 4: ret(.02, 0), 5: ret(-.0009, 0, .001, .00018), 6: null } }];
+  const X = P.segnaVicini(P.indice()), w = n => X.per.get('Z999_|5|' + n), n = o => P.elenco(X, o).terreni.map(x => x.particella).join();
+  t('nel campo, confinante, vicino, lontano, quasi solo fuori, senza confini', [1, 2, 3, 4, 5, 6].map(i => w(i).vic).join() === 'mio,confina,vicino,oltre,confina,', [1, 2, 3, 4, 5, 6].map(i => [w(i).vic, w(i).dist]));
+  t('distanza in metri e campo in cui sta', Math.abs(w(3).dist - 77) <= 1 && w(1).campi[0].nome === 'Prova' && w(4).dist === null, w(3).dist);
+  t('filtro per posizione', n({ vic: 'mio' }) === '1' && n({ vic: 'confina' }) === '2,5' && n({ vic: 'attorno' }) === '2,3,5' && n({ vic: 'oltre' }) === '4');
+  t('totali nei campi e confinanti', uguale(P.elenco(X).tot.haMio, .425, 1e-6) && uguale(P.elenco(X).tot.haConf, 1, 1e-6) && P.elenco(X).righe.find(r => r.nome === 'PROVA ALFA').nMio === 1);
+  t('qualità senza classe, terreno con due qualità', P.nomeQualita('SEMINATIVO 02') === 'Seminativo' && P.nomeQualita('SEMIN IRRIG U') === 'Seminativo irriguo' && P.nomeQualita('BOSCO CEDUO 1') === 'Bosco ceduo' && n({ coltura: 'Prato' }) === '2' && P.colture(X).some(c => c[0] === 'Seminativo'));
+  t('grandezza del terreno', n({ max: .2 }) === '5,6' && n({ min: .5, max: 1 }) === '1,2,3,4');
+  t('solo ditte: anche il terreno in società, ma senza la persona', n({ chi: 'ditta' }) === '3,5' && P.elenco(X, { chi: 'ditta' }).righe.length === 1 && P.tipoPersona('') === '');
+  S.campi = [{ id: 'c2', nome: 'Piccolo', geom: ret(.0204, .0004, .0002, .0002) }]; P.segnaVicini(X); t('campo piccolo dentro a un terreno grande: nei campi, solo la sua parte (4%)', w(4).vic === 'mio' && uguale(w(4).parte, .04, .005), [w(4).vic, w(4).parte]);
+  S.campi = []; P.segnaVicini(X); t('senza campi nessuna distanza (si rifà il conto)', w(1).vic === '');
+  S.econfig = v; S.campi = cv; }
+{ const { ordinate } = await import(ROOT + '/views/proprieta.js'); const l = [{ n: 'b', v: 2 }, { n: 'a', v: 2 }, { n: 'c', v: 10 }, { n: 'd', v: null }], o = x => ordinate(l, x, 'n').map(r => r.n).join('');
+  t('ordine per numero nei due versi, a parità per nome, senza dato in fondo', o('v|desc') === 'cabd' && o('v|asc') === 'abcd' && o('n|desc') === 'dcba', [o('v|desc'), o('v|asc')]); }
+
 sezione('7. Riservatezza');
 t('i record vanno solo nella raccolta riservata econfig', c.scrivi.every(x => x.col === 'econfig') && RISERVATE.includes('econfig'));
 for (const f of ['schema.sql', 'aggiornamento-conti.sql']) {
