@@ -5,7 +5,7 @@ paths:
   - "prove/proprieta.test.mjs"
 ---
 
-# Proprietari dei terreni (14/12/2026)
+# Proprietari dei terreni (1.93.0, 14/12/2026)
 
 Chiesto da Marco: vedere di chi sono i terreni attorno ai suoi campi. Pagina Conti → `proprieta` (gruppo Bilancio dopo `terreni`, voce in `MENU`), azioni `c-pr…` in `onAct`/`onChange` di `views/conti.js`. Le visure le legge uno script fuori dall'app (`appunti-locali/visure`, escluso dal repository), che scrive `proprieta.json`.
 
@@ -14,6 +14,8 @@ Chiesto da Marco: vedere di chi sono i terreni attorno ai suoi campi. Pagina Con
 - Ricarico (`confronta`): per chiave, si scrivono solo i fogli cambiati; i terreni non più nel file restano, salvo la spunta "Togli anche".
 - Persona = codice fiscale, senza codice il nome. Colore = gruppo con le stesse persone (le quote non contano), i più grandi con la tavolozza `TAV`.
 - Ettari: `haInt` (quota ≥ 99,9%), `haCom` (terreno intero in comproprietà), `haQuota`; `haTot` = intero + quota. Quota `?` contata a parte (`ignote`); usufrutto, uso e superficiaria senza ettari; quote che superano l'intero ridotte in proporzione (`quoteStrane`). Totali generali sui terreni, mai sulla somma delle persone.
+- `t.stato`: `intera`, `comune`, `ignota` (un solo proprietario con quota `?`, o solo usufrutto); `quoteMancanti` se le quote note non arrivano all'intero. Righe identiche dello stesso titolare: doppione solo se con quella si supera l'intero.
+- Salvataggio con l'azienda collegata: prima `syncNow()` riuscita, perché il foglio si scrive intero con `bulkPut` (senza base, niente unione). I record `pr-`/`prg-` restano fuori dal diario del Centro (`cattura` in `automazioni.js`). `proprieta*.json` in `.gitignore`.
 - Superficie: visura, oppure disegno del catasto se manca o differisce oltre il 25% e 200 m².
 - Mappa: Leaflet suo (non `map.js`), in un elemento (`box`) tenuto in memoria e rimesso in `#prPosto` a ogni ridisegno; particelle su un solo canvas, campi tratteggiati in giallo sopra (`prCampi`, senza clic). I confini si cercano solo con la pagina aperta, un foglio alla volta, con `particelleFoglio`.
 - Esportazione: tabelle `pr_elenco` e `pr_terreni` messe nel registro di `tabelle.js` senza disegnarle (in pagina c'è l'elenco), con i filtri della pagina.

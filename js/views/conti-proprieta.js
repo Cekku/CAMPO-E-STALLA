@@ -20,6 +20,7 @@ const kpi = (l, v, s, icn) => `<div class="kpi static"><span class="k-l">${ic(ic
 const nomePosto = k => { const [c, s] = k.split('|'); return c + (s ? ' sez. ' + s : ''); };
 const posto = t => `${t.comune}${t.sezione ? ' sez. ' + t.sezione : ''} · Fg. ${t.foglio} part. ${t.particella}`;
 const filtri = () => ({ q: UI.f.pr_q || '', comune: UI.f.pr_com || '', foglio: UI.f.pr_fg || '', tipo: UI.f.pr_tipo || '', ordine: UI.f.pr_ord || 'ha' });
+const TIPI = { intera: 'Intera', comune: 'Comproprietà', ignota: 'Quota non indicata' };
 const PASSO = 40;
 let quanti = PASSO, firmaFiltri = '';
 
@@ -45,10 +46,10 @@ export function vProprieta() {
   <div class="fl-tools pr-filtri"><div class="search">${ic('search')}<input class="inp" id="prq" data-filter="pr_q" placeholder="Cerca nome, comune, foglio o particella" value="${esc(f.q)}" autocomplete="off"></div>
     ${sel('pr_com', 'Comune', op('', 'Tutti', f.comune) + po.comuni.map(([k, n]) => op(k, `${nomePosto(k)} (${n})`, f.comune)).join(''))}
     ${sel('pr_fg', 'Foglio', op('', f.comune ? 'Tutti' : 'Scegli il comune', f.foglio) + po.fogli.map(x => op(x, x, f.foglio)).join(''), !f.comune)}
-    ${sel('pr_tipo', 'Proprietà', op('', 'Tutte', f.tipo) + op('intera', 'Intera', f.tipo) + op('comune', 'Comproprietà', f.tipo))}
+    ${sel('pr_tipo', 'Proprietà', op('', 'Tutte', f.tipo) + op('intera', 'Intera', f.tipo) + op('comune', 'Comproprietà', f.tipo) + op('ignota', 'Quota non indicata', f.tipo))}
     ${sel('pr_ord', 'Ordina per', op('ha', 'Più terra', f.ordine) + op('n', 'Più terreni', f.ordine) + op('nome', 'Nome', f.ordine))}
     ${filtro ? `<button class="btn sm ghost" data-act="c-prReset">${ic('x')}Togli i filtri</button>` : ''}</div>
-  <div class="kpis">${kpi(filtro ? 'Terreni trovati' : 'Terreni', nf(T.n, 0), ha(T.ha) + (T.nSenza ? ` · ${nf(T.nSenza, 0)} senza titolari` : ''), 'grid-2x2')}${kpi('Proprietari', nf(T.persone, 0), 'persone e ditte', 'users')}${kpi('Proprietà intera', ha(T.haInt), plural(T.nInt, 'terreno', 'terreni'), 'user')}${kpi('In comproprietà', ha(T.haCom), plural(T.nCom, 'terreno', 'terreni') + ', contati una volta', 'users')}</div>
+  <div class="kpis">${kpi(filtro ? 'Terreni trovati' : 'Terreni', nf(T.n, 0), ha(T.ha) + (T.nIgn ? ` · ${nf(T.nIgn, 0)} con quota non indicata` : '') + (T.nSenza ? ` · ${nf(T.nSenza, 0)} senza titolari` : ''), 'grid-2x2')}${kpi('Proprietari', nf(T.persone, 0), 'persone e ditte', 'users')}${kpi('Proprietà intera', ha(T.haInt), plural(T.nInt, 'terreno', 'terreni'), 'user')}${kpi('In comproprietà', ha(T.haCom), plural(T.nCom, 'terreno', 'terreni') + ', contati una volta', 'users')}</div>
   <section class="card"><div class="card-h"><h2>${ic('users')}Proprietari</h2><span class="count">${nf(E.righe.length, 0)}</span>${bottoniExport(['pr_elenco', 'pr_terreni'], 'Proprietari dei terreni')}</div>
     <div class="list flat pr-lista">${E.righe.slice(0, quanti).map(riga).join('') || `<p class="muted pad-x">Nessun proprietario con questi filtri.</p>`}</div>
     ${E.righe.length > quanti ? `<div class="btns center pr-altri"><button class="btn sm" data-act="c-prAltri">Mostra altri (${nf(E.righe.length - quanti, 0)})</button></div>` : ''}
@@ -59,19 +60,19 @@ export function vProprieta() {
   <p class="muted small pad-x pr-fondo">Dati aggiornati il ${fd(String(ult || '').slice(0, 10))}. Li vede solo il titolare. <button class="btn sm ghost danger" data-act="c-prVia">${ic('trash-2')}Elimina tutti i proprietari</button></p>`;
 }
 function riga(r) {
-  const det = [r.nInt ? `${nf(r.nInt, 0)} per intero: ${ha(r.haInt)}` : '', r.nCom ? `${nf(r.nCom, 0)} in comproprietà: ${ha(r.haCom)}, quota ${ha(r.haQuota)}${r.ignote ? ` (${r.ignote} senza quota)` : ''}` : '', r.nUso ? `${nf(r.nUso, 0)} solo in uso o usufrutto` : ''].filter(Boolean).join(' · ');
+  const det = [r.nInt ? `${nf(r.nInt, 0)} per intero: ${ha(r.haInt)}` : '', r.nCom ? `${nf(r.nCom, 0)} in comproprietà: ${ha(r.haCom)}, quota ${ha(r.haQuota)}${r.ignote > r.nIgn ? ` (${r.ignote - r.nIgn} senza quota)` : ''}` : '', r.nIgn ? `${nf(r.nIgn, 0)} con quota non indicata: ${ha(r.haIgn)}` : '', r.nUso ? `${nf(r.nUso, 0)} solo in uso o usufrutto` : ''].filter(Boolean).join(' · ');
   return `<button class="row pr-riga${SEL.p === r.k ? ' on' : ''}" data-act="c-prPers" data-k="${esc(r.k)}"><span class="pr-punti">${r.colori.slice(0, 3).map(c => `<i style="background:${c}"></i>`).join('')}</span><span class="r-main"><b>${esc(r.nome)}</b><span>${plural(r.n, 'terreno', 'terreni')} · ${esc(r.comuni.slice(0, 3).join(', '))}${r.comuni.length > 3 ? '…' : ''}</span><span>${det}</span></span><span class="r-end"><b>${ha(r.haTot)}</b></span></button>`;
 }
 /** Tabelle per l'esportazione (in pagina c'è l'elenco, più comodo sul telefono): seguono i filtri. */
 function tabelle(E, f) {
-  const sub = [f.q && `Ricerca: ${f.q}`, f.comune && nomePosto(f.comune), f.foglio && 'Foglio ' + f.foglio, f.tipo && (f.tipo === 'intera' ? 'Solo proprietà intera' : 'Solo comproprietà')].filter(Boolean).join(' · ');
+  const sub = [f.q && `Ricerca: ${f.q}`, f.comune && nomePosto(f.comune), f.foglio && 'Foglio ' + f.foglio, f.tipo && { intera: 'Solo proprietà intera', comune: 'Solo comproprietà', ignota: 'Solo quota non indicata' }[f.tipo]].filter(Boolean).join(' · ');
   const T = E.tot;
   registro.set('pr_elenco', { title: 'Proprietari dei terreni', sheet: 'Proprietari', sub, piede: RIS, freeze: 1, rows: E.righe,
     cols: [{ k: 'nome', h: 'Proprietario', xw: 38 }, { k: 'cf', h: 'Codice fiscale', xw: 19 }, { k: 'posti', h: 'Comuni', x: r => (Array.isArray(r.comuni) ? r.comuni.join(', ') : ''), xw: 26 }, { k: 'n', h: 'Terreni', fmt: 'num' }, { k: 'nInt', h: 'Per intero', fmt: 'num' }, { k: 'haInt', h: 'Ettari per intero', fmt: 'num2' }, { k: 'nCom', h: 'In comproprietà', fmt: 'num' }, { k: 'haCom', h: 'Ettari in comproprietà (terreno intero)', fmt: 'num2' }, { k: 'haQuota', h: 'Ettari della sua quota', fmt: 'num2' }, { k: 'haTot', h: 'Ettari che gli spettano', fmt: 'num2' }, { k: 'ignote', h: 'Quote non indicate', fmt: 'num' }],
     tot: { nome: 'Totale (ogni terreno contato una volta)', n: T.n, nInt: T.nInt, haInt: T.haInt, nCom: T.nCom, haCom: T.haCom, haQuota: '', haTot: '', ignote: '' },
     note: ['Un terreno in comproprietà compare nella riga di ogni comproprietario: nel totale conta una volta sola.', 'Chi ha solo usufrutto o uso compare nell\'elenco ma senza ettari.'] });
   registro.set('pr_terreni', { title: 'Appezzamenti', sheet: 'Appezzamenti', sub, piede: RIS, freeze: 0, rows: E.terreni,
-    cols: [{ k: 'comune', h: 'Comune', x: t => t.comune || '', xw: 20 }, { k: 'sezione', h: 'Sezione' }, { k: 'foglio', h: 'Foglio' }, { k: 'particella', h: 'Particella' }, { k: 'm2', h: 'Superficie m²', fmt: 'num', x: t => Math.round(t.ha * 1e4) }, { k: 'qual', h: 'Qualità', x: t => (t.qualita || []).join(', '), xw: 24 }, { k: 'tipo', h: 'Proprietà', x: t => (t.totale ? '' : t.intera ? 'Intera' : t.quote && t.quote.length ? 'Comproprietà' : 'Non indicata'), xw: 15 }, { k: 'tit', h: 'Titolari con diritto e quota', x: t => (t.titolari ? P.testoTitolari(t) : ''), xw: 80 }],
+    cols: [{ k: 'comune', h: 'Comune', x: t => t.comune || '', xw: 20 }, { k: 'sezione', h: 'Sezione' }, { k: 'foglio', h: 'Foglio' }, { k: 'particella', h: 'Particella' }, { k: 'm2', h: 'Superficie m²', fmt: 'num', x: t => Math.round(t.ha * 1e4) }, { k: 'qual', h: 'Qualità', x: t => (t.qualita || []).join(', '), xw: 24 }, { k: 'tipo', h: 'Proprietà', x: t => (t.totale ? '' : TIPI[t.stato] || 'Non indicata'), xw: 15 }, { k: 'tit', h: 'Titolari con diritto e quota', x: t => (t.titolari ? P.testoTitolari(t) : ''), xw: 80 }],
     tot: { comune: 'Totale', ha: T.ha, totale: true },
     note: E.terreni.some(t => t.haDa === 'disegno') ? ['Dove la superficie della visura manca o è molto diversa dal disegno del catasto, vale quella del disegno.'] : [] });
 }
@@ -186,21 +187,22 @@ function schedaTerreno(ix, t) {
   return `<h3>Foglio ${esc(t.foglio)} · Particella ${esc(t.particella)}</h3><p class="pr-sub">${esc(t.comune)}${t.sezione ? ' sez. ' + esc(t.sezione) : ''}${c ? ` · <b>nel tuo campo ${esc(c.nome || '')}</b>` : ''}</p>
   <dl class="pr-dati"><div><dt>Superficie</dt><dd>${t.ha ? ha4(t.ha) : 'non indicata'}</dd></div><div><dt>Qualità</dt><dd>${esc(t.qualita.join(', ') || 'non indicata')}</dd></div></dl>
   ${t.haDa === 'disegno' ? `<p class="muted small">Superficie presa dal disegno del catasto${t.mq ? `: la visura dice ${ha4(t.mq / 1e4)}` : ', la visura non la riporta'}.</p>` : ''}
-  <h4>${t.intera ? 'Proprietà intera' : t.quote.length ? 'Comproprietà' : 'Titolari'}</h4>
+  <h4>${{ intera: 'Proprietà intera', comune: 'Comproprietà', ignota: 'Quota non indicata' }[t.stato] || 'Titolari'}</h4>
   ${t.titolari.length ? `<div class="list flat">${t.titolari.map(x => `<button class="row" data-act="c-prPers" data-k="${esc(P.chiavePersona(x))}"><span class="r-main"><b>${esc(x.nome)}</b><span>${esc(x.diritto || 'Titolare')} · ${esc(P.testoQuota(x.quota))}</span>${x.cf ? `<span class="pr-cf">${esc(x.cf)}</span>` : ''}</span>${ic('chevron-right', 'chev')}</button>`).join('')}</div>` : '<p class="muted small">Il file non riporta i titolari di questa particella.</p>'}
   ${t.quoteStrane ? '<p class="muted small">Le quote della visura superano l\'intero: gli ettari sono divisi in proporzione. Da ricontrollare.</p>' : ''}
+  ${t.quoteMancanti ? '<p class="muted small">Le quote della visura non arrivano all\'intero: forse manca un proprietario. Da ricontrollare.</p>' : ''}
   ${t.titolari.length ? `<h4>Altri terreni degli stessi proprietari</h4>${altri.length ? `<p class="muted small">${plural(altri.length, 'terreno', 'terreni')}, ${ha(altri.reduce((s, x) => s + x.ha, 0))}: bordo bianco sulla mappa.</p><div class="list flat">${lista(altri)}</div>` : '<p class="muted small">Nessun altro terreno nel file.</p>'}` : ''}
   ${t.fonte ? `<p class="muted small">Fonte: ${esc(t.fonte)}</p>` : ''}`;
 }
 const lista = l => l.slice(0, 100).map(rigaTerreno).join('') + (l.length > 100 ? `<p class="muted small">e altri ${l.length - 100}: li trovi tutti nell'esportazione.</p>` : '');
 function schedaPersona(ix, p) {
   const e = P.elenco({ terreni: ix.terreni.filter(t => t.quote.some(q => q.p === p.k)), persone: ix.persone }); const r = e.righe.find(x => x.k === p.k);
-  const di = f => r.terreni.filter(t => f(t.quote.find(q => q.p === p.k))); const int = di(q => q.intera), com = di(q => q.prop && !q.intera), uso = di(q => !q.prop);
+  const di = f => r.terreni.filter(t => f(t.quote.find(q => q.p === p.k))); const int = di(q => q.intera), ign = r.terreni.filter(t => t.stato === 'ignota' && t.quote.find(q => q.p === p.k).prop), com = di(q => q.prop && !q.intera).filter(t => t.stato !== 'ignota'), uso = di(q => !q.prop);
   const blocco = (t, l, s) => l.length ? `<h4>${t}</h4><p class="muted small">${plural(l.length, 'terreno', 'terreni')}, ${s}</p><div class="list flat">${lista(l)}</div>` : '';
   return `<h3>${esc(p.nome)}</h3><p class="pr-sub pr-cf">${esc(p.cf || 'Codice fiscale non indicato')}</p>
   <dl class="pr-dati"><div><dt>Terreni</dt><dd>${nf(r.n, 0)}</dd></div><div><dt>Terra che gli spetta</dt><dd>${ha(r.haTot)}</dd></div></dl>
   ${r.terreni.some(t => t.geom) ? `<div class="btns"><button class="btn sm" data-act="c-prVai">${ic('scan-search')}Vai ai suoi terreni</button></div>` : ''}
-  ${blocco('Proprietà intera', int, ha(r.haInt))}${blocco('In comproprietà', com, `${ha(r.haCom)} in tutto, la sua quota è ${ha(r.haQuota)}${r.ignote ? ` (${r.ignote} senza quota indicata)` : ''}`)}${blocco('Solo usufrutto o uso', uso, 'non contati nella sua terra')}`;
+  ${blocco('Proprietà intera', int, ha(r.haInt))}${blocco('In comproprietà', com, `${ha(r.haCom)} in tutto, la sua quota è ${ha(r.haQuota)}${r.ignote > r.nIgn ? ` (${r.ignote - r.nIgn} senza quota indicata)` : ''}`)}${blocco('Quota non indicata', ign, `${ha(r.haIgn)}, non contati nella terra che gli spetta`)}${blocco('Solo usufrutto o uso', uso, 'non contati nella sua terra')}`;
 }
 
 /* ---------------- confini dal catasto ---------------- */
@@ -253,9 +255,14 @@ async function caricaFile(f) {
 /** Con l'azienda collegata si salva solo se il database ha le regole che danno `econfig` al solo titolare (schema dalla 3 in poi). */
 async function protetto() {
   if (!sync.farm) return;
-  const v = await store.schemaVersion();
-  if (v === null || v === undefined) throw new Error('Non riesco a controllare che i dati restino riservati: collegati a internet, accedi e riprova.');
-  if (v < 3) throw new Error('Il database non protegge ancora i dati riservati: esegui prima supabase/aggiornamento-conti.sql.');
+  const senza = 'Per salvare serve internet: l\'app controlla che i dati restino riservati e che siano aggiornati. Collegati, accedi e riprova.';
+  if (!navigator.onLine) throw new Error(senza);
+  // schemaVersion dà 1 anche per un errore di rete: non si può dire che il database è vecchio, si chiede di riprovare
+  const v = await store.schemaVersion(); if (!(v >= 3)) throw new Error('Non riesco a controllare che i dati restino riservati. Controlla internet e l\'accesso, poi riprova.');
+  // prima si ricevono i terreni caricati da altri dispositivi: i fogli si scrivono interi, da una copia vecchia se ne perderebbero
+  const fine = Date.now() + 60000; await store.syncNow();
+  while (sync.status === 'syncing' && Date.now() < fine) await new Promise(r => setTimeout(r, 200));
+  if (sync.status !== 'ok') throw new Error('La sincronizzazione non è riuscita: riprova fra poco.');
 }
 async function salva(b) {
   if (!letto) return; b.disabled = true;

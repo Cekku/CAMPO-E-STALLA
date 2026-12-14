@@ -15,7 +15,7 @@ export const codiceFoglio = r => `${r.codice}${r.sezione || '_'}-${r.foglio}`;
 export const idFoglio = r => PRE + codiceFoglio(r);
 export const idGeoFoglio = r => PRE_GEO + codiceFoglio(r);
 export const chiave = r => `${r.codice}${r.sezione || '_'}|${r.foglio}|${r.particella}`;
-const maiusc = t => testo(t, 80).toLowerCase().replace(/(^|[\s'(-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+const maiusc = t => testo(t, 80).toLowerCase().replace(/(^|[\s'(-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/ (Di|Del|Della|Dei|Degli|Delle|In|Al|Sul|E) /g, m => m.toLowerCase());
 /** "Proprieta'" delle visure → "Proprietà" */
 export const bellaVoce = t => testo(t, 80).replace(/a'(?=\s|$)/gi, m => (m[0] === 'A' ? 'À' : 'à'));
 
@@ -41,14 +41,16 @@ function leggiVoce(k, v) {
   const sezione = testo(v.sezione ?? km[2], 1).toUpperCase().replace(/[^A-Z]/g, '');
   const foglio = normPart(v.foglio || km[3]), particella = normPart(v.particella || km[4]);
   if (!/^\d+[A-Z_]*$/.test(foglio) || !/^[\w/.-]+$/.test(particella)) return null;
-  const mq = Number(v.mq), titolari = [], visti = new Set();
+  const mq = Number(v.mq), tutti = [];
   for (const t of Array.isArray(v.titolari) ? v.titolari : []) {
     if (!t || typeof t !== 'object') continue;
     const nome = testo(t.nome), cf = testo(t.cf, 16).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!nome && !cf) continue;
     const r = { nome: nome || cf, cf, diritto: bellaVoce(t.diritto), quota: testo(t.quota, 30) || '?' };
-    const firma = JSON.stringify(r); if (visti.has(firma)) continue;   // la stessa riga scritta due volte conta una volta
-    visti.add(firma); titolari.push(r);
+    tutti.push(r);
   }
+  // righe identiche: possono essere due quote vere (due successioni) o la stessa riga scritta due volte. Si toglie il doppione solo se con quello si supera l'intero
+  const visti = new Set(), unici = tutti.filter(x => { const f = JSON.stringify(x); if (visti.has(f)) return false; visti.add(f); return true; });
+  const somma = tutti.reduce((s, x) => s + (haProprieta(x.diritto) ? quotaNum(x.quota) ?? 1 : 0), 0), titolari = somma > 1.001 ? unici : tutti;
   const r = { codice, sezione, foglio, particella, comune: maiusc(v.comune) || codice, mq: mq > 0 ? Math.round(mq) : 0, qualita: (Array.isArray(v.qualita) ? v.qualita : [v.qualita]).map(q => testo(q, 60)).filter(Boolean), titolari, fonte: testo(v.fonte, 120) };
   return Object.assign(r, { k: chiave(r) });
 }
@@ -65,7 +67,7 @@ export function confronta(terreni, { togli = false, file = '', ora = new Date().
   for (const t of terreni) { const id = idFoglio(t); if (!per.has(id)) per.set(id, []); per.get(id).push(t); }
   let nuovi = 0, cambiati = 0, invariati = 0, mancanti = 0; const scrivi = [], elimina = [];
   for (const [id, ts] of per) {
-    const r = salvati.get(id), part = Object.assign({}, r && r.part), nel = new Set(); let tocca = !r;
+    const r = salvati.get(id), part = Object.assign({}, r && r.part), nel = new Set(); let tocca = !r || r.comune !== ts[0].comune;
     for (const t of ts) {
       nel.add(t.particella); const v = part[t.particella];
       if (!v) nuovi++; else if (uguali(v, t)) { invariati++; continue; } else cambiati++;
@@ -153,38 +155,42 @@ function legami(t, persone) {
   t.quoteStrane = somma > 1.001; if (t.quoteStrane) l.forEach(o => { o.q /= somma; });
   l.forEach(o => { if (o.ignota && !o.q) o.q = null; o.intera = o.prop && o.q !== null && o.q > .999; });
   t.quote = l; t.intera = l.some(o => o.intera);
+  const prop = l.filter(o => o.prop);
+  t.quoteMancanti = prop.length > 0 && !l.some(o => o.ignota) && somma < .999;
+  // 'ignota': un solo proprietario con la quota non letta, o nessun proprietario (solo usufrutto): non si può dire se è intera
+  t.stato = !l.length ? '' : t.intera ? 'intera' : !prop.length || (prop.length === 1 && prop[0].q === null) ? 'ignota' : 'comune';
 }
 
 /** Filtro: `q` parole da trovare tutte (nome, codice fiscale, comune, oppure numero esatto di foglio o particella), comune, foglio,
- *  `tipo` 'intera' | 'comune' (proprietà intera o comproprietà). → { righe: [per proprietario], terreni: [...], tot } */
+ *  `tipo` 'intera' | 'comune' | 'ignota' (t.stato). → { righe: [per proprietario], terreni: [...], tot } */
 export function elenco(ix, { q = '', comune = '', foglio = '', tipo = '', ordine = 'ha' } = {}) {
   const parole = normNome(q).split(' ').filter(Boolean); const righe = new Map(), dentro = [];
   for (const t of ix.terreni) {
     if (comune && t.comune + (t.sezione ? '|' + t.sezione : '') !== comune) continue;
     if (foglio && t.foglio !== foglio) continue;
-    if (tipo === 'intera' && !t.intera) continue;
-    if (tipo === 'comune' && (t.intera || !t.quote.length)) continue;
+    if (tipo && t.stato !== tipo) continue;
     const cerca = p => { if (!parole.length) return true; const di = (p ? normNome(p.nome) + ' ' + p.cf + ' ' : '') + normNome(t.comune); return parole.every(w => /^\d{1,5}[A-Z]?$/.test(w) ? w === t.foglio || w === t.particella : di.includes(w)); };
     let preso = false;
     for (const o of t.quote) {
       const p = ix.persone.get(o.p); if (!cerca(p)) continue;
-      preso = true; let r = righe.get(o.p); if (!r) righe.set(o.p, r = { k: o.p, nome: p.nome, cf: p.cf, n: 0, nInt: 0, haInt: 0, nCom: 0, haCom: 0, haQuota: 0, haTot: 0, nUso: 0, ignote: 0, comuni: new Map(), colori: new Map(), terreni: [] });
+      preso = true; let r = righe.get(o.p); if (!r) righe.set(o.p, r = { k: o.p, nome: p.nome, cf: p.cf, n: 0, nInt: 0, haInt: 0, nCom: 0, haCom: 0, haQuota: 0, haTot: 0, nUso: 0, nIgn: 0, haIgn: 0, ignote: 0, comuni: new Map(), colori: new Map(), terreni: [] });
       r.n++; r.terreni.push(t); r.comuni.set(t.comune, (r.comuni.get(t.comune) || 0) + 1); r.colori.set(t.gruppo.colore, (r.colori.get(t.gruppo.colore) || 0) + t.ha);
       if (!o.prop) r.nUso++;
       else if (o.intera) { r.nInt++; r.haInt += t.ha; }
+      else if (t.stato === 'ignota') { r.nIgn++; r.haIgn += t.ha; r.ignote++; }
       else { r.nCom++; r.haCom += t.ha; if (o.q === null) r.ignote++; else r.haQuota += t.ha * o.q; }
     }
     if (!t.quote.length && cerca(null)) preso = true;
     if (preso) dentro.push(t);
   }
   const out = [...righe.values()];
-  for (const r of out) { for (const k of ['haInt', 'haCom', 'haQuota']) r[k] = r4(r[k]); r.haTot = r4(r.haInt + r.haQuota); r.colori = [...r.colori].sort((a, b) => b[1] - a[1]).map(x => x[0]); r.comuni = [...r.comuni].sort((a, b) => b[1] - a[1]).map(x => x[0]); }
+  for (const r of out) { for (const k of ['haInt', 'haCom', 'haQuota', 'haIgn']) r[k] = r4(r[k]); r.haTot = r4(r.haInt + r.haQuota); r.colori = [...r.colori].sort((a, b) => b[1] - a[1]).map(x => x[0]); r.comuni = [...r.comuni].sort((a, b) => b[1] - a[1]).map(x => x[0]); }
   const nome = (a, b) => a.nome.localeCompare(b.nome, 'it');
   out.sort(ordine === 'nome' ? nome : ordine === 'n' ? (a, b) => b.n - a.n || nome(a, b) : (a, b) => b.haTot - a.haTot || b.haCom - a.haCom || nome(a, b));
   // totali generali sui terreni, non sulle persone: un terreno di sei fratelli conta una volta sola
-  const tot = { n: dentro.length, ha: 0, nInt: 0, haInt: 0, nCom: 0, haCom: 0, nSenza: 0, persone: out.length };
-  for (const t of dentro) { tot.ha += t.ha; if (t.intera) { tot.nInt++; tot.haInt += t.ha; } else if (t.quote.length) { tot.nCom++; tot.haCom += t.ha; } else tot.nSenza++; }
-  for (const k of ['ha', 'haInt', 'haCom']) tot[k] = r4(tot[k]);
+  const tot = { n: dentro.length, ha: 0, nInt: 0, haInt: 0, nCom: 0, haCom: 0, nIgn: 0, haIgn: 0, nSenza: 0, persone: out.length };
+  for (const t of dentro) { tot.ha += t.ha; if (t.stato === 'intera') { tot.nInt++; tot.haInt += t.ha; } else if (t.stato === 'comune') { tot.nCom++; tot.haCom += t.ha; } else if (t.stato) { tot.nIgn++; tot.haIgn += t.ha; } else tot.nSenza++; }
+  for (const k of ['ha', 'haInt', 'haCom', 'haIgn']) tot[k] = r4(tot[k]);
   return { righe: out, terreni: dentro, tot };
 }
 

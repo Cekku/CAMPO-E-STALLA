@@ -30,8 +30,11 @@ t('un elenco non va bene', !!errore(() => P.leggiFile('[]')) && !!errore(() => P
 t('nessun terreno leggibile', !!errore(() => P.leggiFile('{"a": 1}')));
 let l = P.leggiFile('﻿' + JSON.stringify({ ...base(), rotto: { mq: 3 }, 'Z999_|01|0010': ter('01', '0010', 9000, []) }));
 t('righe senza riferimenti scartate, zeri davanti = stessa particella', l.scartati === 1 && l.doppi === 1 && l.terreni.length === 6, l);
-l = P.leggiFile(JSON.stringify({ 'Z999B|4|9': { mq: 10, titolari: [tit(PA, '1/2'), tit(PA, '1/2')] } })).terreni[0];
+l = P.leggiFile(JSON.stringify({ 'Z999B|4|9': { mq: 10, titolari: [tit(PA, '1/1'), tit(PA, '1/1')] } })).terreni[0];
 t('riferimenti presi dalla chiave se mancano nei dati; riga ripetuta una volta sola', l.k === 'Z999B|4|9' && l.titolari.length === 1 && l.titolari[0].diritto === 'Proprietà', l);
+
+l = P.leggiFile(JSON.stringify({ 'Z999B|4|9': { mq: 10, titolari: [tit(PA, '1/6'), tit(PA, '1/6'), tit(PB, '4/6')] } })).terreni[0];
+t('due righe uguali che stanno nell\'intero sono due quote vere', l.titolari.length === 3, l);
 
 sezione('2. Quote, diritti e superfici');
 t('quote', uguale(P.quotaNum('1/6'), 1 / 6, 1e-9) && P.quotaNum('1000/1000') === 1 && P.quotaNum('?') === null && P.quotaNum('3/0') === null && P.quotaNum('5/2') === null);
@@ -57,11 +60,11 @@ S.econfig = prima;
 sezione('4. Proprietari ed ettari');
 let ix = P.indice(), e = P.elenco(ix); const di = (n, x = e) => x.righe.find(r => r.nome === n);
 t('6 terreni, 3 persone, il totale conta ogni terreno una volta (2,60 ha)', e.tot.n === 6 && e.tot.persone === 3 && uguale(e.tot.ha, 2.6, 1e-6), e.tot);
-t('interi 1,50 ha (Alfa 10 e la nuda proprietà di Beta), comproprietà 1,10, uno senza titolari', uguale(e.tot.haInt, 1.5, 1e-6) && uguale(e.tot.haCom, 1.1, 1e-6) && e.tot.nSenza === 1, e.tot);
+t('interi 1,50 ha (Alfa 10 e la nuda proprietà di Beta), comproprietà 0,90, uno con quota non indicata, uno senza titolari', uguale(e.tot.haInt, 1.5, 1e-6) && uguale(e.tot.haCom, .9, 1e-6) && e.tot.nIgn === 1 && uguale(e.tot.haIgn, .2, 1e-6) && e.tot.nSenza === 1, e.tot);
 let r = di('PROVA ALFA');   // 1,00 intero; quota 0,60 × 1/2 + 0,30 × 1/6 = 0,35
 t('Alfa: 1 ha intero, 0,90 in comproprietà, quota 0,35, totale 1,35', r.haInt === 1 && uguale(r.haCom, .9, 1e-6) && uguale(r.haQuota, .35, 1e-6) && uguale(r.haTot, 1.35, 1e-6), r);
 r = di('PROVA BETA');
-t('Beta: quota non indicata contata a parte', r.ignote === 1 && r.nInt === 1 && r.nCom === 3 && uguale(r.haQuota, .35, 1e-6), r);
+t('Beta: quota non indicata contata a parte', r.ignote === 1 && r.nIgn === 1 && r.nInt === 1 && r.nCom === 2 && uguale(r.haQuota, .35, 1e-6), r);
 r = di('PRÒVA GAMMA');   // 0,30 × 4/6 = 0,20; usufrutto senza ettari
 t('Gamma: quota 0,20 e un usufrutto senza ettari', uguale(r.haTot, .2, 1e-6) && r.nUso === 1, r);
 t('stesso gruppo di comproprietari = stesso colore, gruppi diversi = colori diversi', ix.per.get('Z999_|1|10').gruppo.colore !== ix.per.get('Z999_|1|11').gruppo.colore && ix.per.get('Z999_|2|7').gruppo.colore === P.SENZA && new Set(ix.gruppi.map(g => g.colore)).size === ix.gruppi.length);
@@ -70,10 +73,12 @@ t("l'indice non si rifà se cambia un altro dato dei Conti", (S.econfig = [...S.
 sezione('5. Ricerca e filtri');
 t('nome senza accenti', P.elenco(ix, { q: 'prova gam' }).righe.length === 1);
 t('numero = foglio o particella esatti', P.elenco(ix, { q: '10' }).terreni.length === 1 && P.elenco(ix, { q: 'alfa 2' }).terreni.length === 1);
-t('comune con la sezione e foglio', P.elenco(ix, { comune: 'Comune Di Prova|A' }).terreni.length === 1 && P.elenco(ix, { comune: 'Comune Di Prova', foglio: '2' }).terreni.length === 3);
-t('intera e comproprietà', P.elenco(ix, { tipo: 'intera' }).tot.n === 2 && P.elenco(ix, { tipo: 'comune' }).tot.n === 3);
+t('comune con la sezione e foglio', P.elenco(ix, { comune: 'Comune di Prova|A' }).terreni.length === 1 && P.elenco(ix, { comune: 'Comune di Prova', foglio: '2' }).terreni.length === 3);
+t('intera e comproprietà', P.elenco(ix, { tipo: 'intera' }).tot.n === 2 && P.elenco(ix, { tipo: 'comune' }).tot.n === 2 && P.elenco(ix, { tipo: 'ignota' }).tot.n === 1);
 t('ordine per nome', P.elenco(ix, { ordine: 'nome' }).righe.map(x => x.nome).join() === 'PROVA ALFA,PROVA BETA,PRÒVA GAMMA');
 t('quote oltre l\'intero ridotte in proporzione', (() => { const v = S.econfig; S.econfig = []; carica({ a: ter('9', '1', 10000, [tit(PA, '1/1'), tit(PB, '1/1')]) }); const x = P.elenco(P.indice()); S.econfig = v; return uguale(x.righe.reduce((s, y) => s + y.haTot, 0), 1, 1e-6) && x.tot.nCom === 1; })());
+
+t('quote sotto l\'intero segnalate', (() => { const v = S.econfig; S.econfig = []; carica({ a: ter('9', '1', 10000, [tit(PA, '1/2')]) }); const x = P.indice().terreni[0]; S.econfig = v; return x.quoteMancanti && x.stato === 'comune'; })());
 
 sezione('6. Confini e quantità');
 const quad = lato => ({ type: 'Polygon', coordinates: [[[13.3, 46.1], [13.3 + lato, 46.1], [13.3 + lato, 46.1 + lato], [13.3, 46.1 + lato], [13.3, 46.1]]] });

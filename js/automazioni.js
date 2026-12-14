@@ -86,6 +86,7 @@ function cattura(d, tutto = false) {
   const scritti = new Map(); const cap = { scritti, saltati: 0 };
   const f = (col, id, prima) => {
     if (d.raccolte && !d.raccolte.includes(col)) return;
+    if (col === 'econfig' && /^prg?-/.test(String(id))) return;   // proprietari dei terreni e loro confini: li salva la pagina, non un'automazione
     if ((col === 'econfig' || col === 'config') && String(id).startsWith('ad-')) return;   // il diario stesso
     if (colDi(d) === 'config' && RACC_RISERVATE.includes(col)) return;                     // niente dati riservati nel diario che vedono i collaboratori
     if (!tutto && (d.propri ? !d.propri(col, String(id)) : aMano())) { cap.saltati++; return; }
