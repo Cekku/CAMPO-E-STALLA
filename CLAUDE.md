@@ -40,6 +40,7 @@ Le note lunghe di ogni area sono in `.claude/rules/`: ognuna si carica da sola q
 | Azoto e nitrati | `nitrati.md` | bilancio dell'azoto per campo e della stalla, limiti ZVN, valori di riferimento (1.53.0) |
 | Tracciabilità | `tracciabilita.md` | registri per il caseificio: approvvigionamenti dalle fatture e alimenti autoprodotti (1.42.0), autoprodotti da soli dalla campagna senza il venduto (1.64.0) |
 | Conti | `conti.md` | struttura del modulo, file e raccolte riservate, regime IVA, valuta un terreno (1.49.0, 1.51.0, 1.52.0) |
+| Proprietari dei terreni | `proprieta.md` | di chi sono i terreni attorno ai campi: `proprieta.json` delle visure, mappa colorata per proprietario, elenco e quote, dati personali di terzi solo in `econfig` |
 | Conti: bilancio | `conti-bilancio.md` | RICA, registro dei beni e ammortamenti, grafici, salute, centri di costo |
 | Conti: fatture | `conti-fatture.md` | regole e lettore delle fatture, preventivi, originali, fatture mancanti, in sospeso, sistemazione |
 | Conti: controlli | `conti-controllo-rls.md` | elenco delle fatture e reddito lordo standard |
