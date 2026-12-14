@@ -25,7 +25,7 @@ Legenda "In Campo e Stalla": **Sì** / **In parte** / **No**.
 | Impianto | sesto, portinnesto, piante/ha (per frutteti e vigneti) | No | — | Bassa |
 | Uso del suolo negli ultimi 20 anni | dato per il calcolo della sostenibilità | No | — | Bassa |
 | Indicazioni stradali al campo | apre la navigazione verso il campo | Sì (scheda del campo in mappa) | `js/map.js` | — |
-| Parcelle e sotto unità | divisione di un campo in parti, ognuna con le sue colture | No | — | da decidere con Marco |
+| Parcelle e sotto unità | divisione di un campo in parti, ognuna con le sue colture | Sì, in un altro modo (1.92.0): «Dividi il campo» fa campi veri | `js/taglio.js`, `js/dividi.js`, `js/views/dividi.js` | — |
 
 ## Attività (quaderno di campagna)
 
@@ -208,7 +208,7 @@ Versione 10.19, con un account di prova e campi inventati: qui i pulsanti sono s
 - **Scheda del campo**: una casella per anno con le colture, gli ettari e "+ coltura" (anche più di una nello stesso anno); attività divise per coltura con ore ed ettari.
 - **Aggiungi coltura**: ogni coltura ha la sua superficie. La seconda propone di nuovo tutto il campo e nessun avviso dice che la somma supera gli ettari del campo.
 - **Sotto unità** della coltura: pezzo disegnato con nome, superficie, prova sperimentale, tipo, note; la superficie della coltura si riduce a quella del pezzo.
-- **Parcelle** del campo: sezioni fisse disegnate dentro al confine; poi "+ coltura" chiede se vale per tutto il campo o per una parcella. La coltura di tutto il campo non si riduce.
+- **Parcelle** del campo: sezioni fisse disegnate dentro al confine; poi "+ coltura" chiede se vale per tutto il campo o per una parcella. La coltura di tutto il campo non si riduce. Da noi (1.92.0, scelta di Marco) il campo si divide in campi veri: la somma è sempre quella del campo, gli ettari si possono scrivere e la linea si sposta da sola, lo storico si divide in proporzione senza cambiare i totali, si può annullare.
 - **Clona colture**: filtri e scelta dei campi, poi tabella campo × stagione con più anni di arrivo e cestino su riga e colonna. La coltura non si può cambiare e non dice se c'è già qualcosa.
 - **Configurazione multipla**: dati del campo, coltura nuova, o voci della coltura (si sceglie la coltura, i campi, poi solo le voci da cambiare).
 - **Analisi del suolo**: data e nome obbligatori, granulometria obbligatoria, punti di campionamento con la media, pH, nutrienti, posizione, profondità, PDF.

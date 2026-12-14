@@ -2216,3 +2216,28 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border-ra
 .cp-tab .cp-da, .cp-tab .cp-gia { white-space: nowrap; } .cp-tab td small.cp-rist { color: var(--warn); font-weight: 650; } .cp-tab td small.cp-rist[hidden] { display: none; }
 .cp-off td > :not(.cp-nome) { opacity: .4; } .cp-avv { color: var(--warn); font-weight: 600; }
 .cp-lista { margin-top: 12px; border-top: 1px solid var(--line); } .cp-lista .cp-nome { padding: 6px 0; border-bottom: 1px solid var(--line); }
+
+/* "Dividi il campo" (1.92.0, js/views/dividi.js): tocchi solo alla mappa e alle maniglie mentre si taglia */
+.leaflet-container.dividi { cursor: crosshair; }
+.leaflet-container.dividi .leaflet-interactive:not(.dv-pt) { pointer-events: none !important; }
+.dv-pt { background: #fff; border: 3px solid var(--accent); border-radius: 50%; box-shadow: 0 1px 6px rgba(0, 0, 0, .5); cursor: grab; }
+.dv-et { display: flex !important; flex-direction: column; align-items: center; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 10px rgba(0, 0, 0, .7); }
+.dv-et b { font-family: var(--f-display); font-size: 18px; } .dv-et span { font-family: var(--f-mono); font-size: 12.5px; }
+.map-bar.dv-bar { max-height: 60%; overflow-y: auto; }
+.dv-bar .btn[disabled] { opacity: .45; pointer-events: none; }
+.dv-bar .mb-actions { flex-wrap: wrap; }
+.dv-ha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; flex-basis: 100%; }
+.dv-ha label, .dv-v { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.dv-ha i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, .35); flex: none; }
+.dv-ha .inp { width: 92px; text-align: right; } .dv-ha em { font-style: normal; color: var(--muted); } .dv-ha small { flex-basis: 100%; }
+.dv-top { margin-bottom: 12px; }
+.dv-pezzi { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 10px; }
+.dv-p { border: 1px solid var(--line-2); border-left: 5px solid var(--c); border-radius: 8px; padding: 8px 12px 12px; display: grid; gap: 8px; min-width: 0; margin: 0; align-content: start; }
+.dv-p legend { font-weight: 650; font-size: 14px; padding: 0 4px; } .dv-p .inp { width: 100%; min-width: 0; }
+.dv-sup { font-family: var(--f-mono); font-size: 16px; font-weight: 600; min-height: 34px; display: flex; align-items: center; }
+.dv-part { display: flex; flex-wrap: wrap; gap: 6px; } .dv-part .flabel { flex-basis: 100%; } .dv-part .ck span { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.dv-storia { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--brand-soft); font-size: 14px; }
+.dv-storia b { display: flex; align-items: center; gap: 6px; } .dv-storia ul, .dv-li { margin: 6px 0 0; padding-left: 20px; } .dv-storia li { margin: 3px 0; }
+.dv-err { align-self: center; } .dv-ex { margin: 0 0 12px; }
+.dv-avv { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; } .dv-avv .ic { flex: none; color: var(--warn); }
+@media (max-width: 560px) { .map-bar.dv-bar { gap: 8px; padding: 10px 12px; } .dv-bar .mb-text { min-width: 0; flex-basis: 100%; } .dv-bar .mb-actions { width: 100%; } .dv-bar .mb-actions .btn { flex: 1 1 auto; } .dv-ha label { flex: 1 1 100%; } .dv-ha label span { flex: 1; } }

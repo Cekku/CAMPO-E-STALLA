@@ -111,9 +111,12 @@ export function docRiga(r, col, id) {
 /** riquadro con i documenti collegati a una scheda (solo per il titolare); vuoto = pulsante per cercarli */
 export function docsCard(col, id, { foglio = false } = {}) {
   if (!contiVisibili()) return '';
-  const L = collegatiA(col, id);
+  // un pezzo di un campo diviso mostra anche i documenti del campo intero, che restano collegati a quello (dividi.js)
+  const avi = col === 'campi' ? (((get(col, id) || {}).origine || {}).avi || []).filter(x => x !== id) : [];
+  const L = collegatiA(col, id), suoi = new Map(L.map(r => [r, id]));
+  avi.forEach(a => collegatiA(col, a).forEach(r => { if (!suoi.has(r)) { suoi.set(r, a); L.push(r); } }));
   const cerca = `<button class="btn sm ghost" data-act="ar-cercaPer" data-col="${col}" data-tid="${esc(id)}">${ic('search')}Cerca nell'archivio</button>`;
-  const corpo = L.length ? `<div class="list${foglio ? ' flat' : ''}">${L.map(r => docRiga(r, col, id)).join('')}</div>` : `<div class="empty slim">Nessun documento collegato. Cercalo nell'archivio del PC e collegalo: lo trovi qui con un clic.</div>`;
+  const corpo = L.length ? `<div class="list${foglio ? ' flat' : ''}">${L.map(r => docRiga(r, col, suoi.get(r))).join('')}</div>` : `<div class="empty slim">Nessun documento collegato. Cercalo nell'archivio del PC e collegalo: lo trovi qui con un clic.</div>`;
   if (foglio) return `<h3 class="sheet-h">${ic('book-open')}Documenti dell'archivio <span class="sp"></span>${cerca}</h3>${corpo}`;
   return `<section class="card ar-docs"><div class="card-h"><h2>${ic('book-open')}Documenti dell'archivio</h2><span class="count">${L.length || ''}</span>${cerca}</div>${corpo}</section>`;
 }

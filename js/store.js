@@ -132,6 +132,31 @@ async function writeLocal(col, id, data, deleted) {
 export async function put(col, id, data) { const nid = id || uid(); await writeLocal(col, nid, clean(data), false); return nid; }
 export async function remove(col, id) { await writeLocal(col, id, {}, true); }
 
+// Più record cambiati insieme, tutti o nessuno (1.92.0, "Dividi il campo"): una sola transazione, con la base per l'unione
+// come writeLocal (bulkPut non la tiene: un'altra modifica fatta intanto su un altro dispositivo andrebbe persa).
+// righe: [{ col, id, data }] oppure [{ col, id, via: true }] per cancellare
+export async function scriviInsieme(righe) {
+  if (soloLettura()) throw new Error(NO_SCRITTURA);
+  const ts = Date.now(), recs = righe.map(r => ({ k: r.col + '/' + r.id, col: r.col, id: r.id, data: r.via ? {} : clean(r.data), deleted: !!r.via, ts }));
+  if (idb) await tx(['records', 'outbox'], 'readwrite', t => {
+    const rs = t.objectStore('records'), os = t.objectStore('outbox');
+    recs.forEach(rec => {
+      if (!sync.farm) { rs.put(rec); return; }
+      const q = Object.assign({}, rec), g = os.get(rec.k);
+      g.onsuccess = () => {
+        if (g.result) { if ('base' in g.result) q.base = g.result.base; rs.put(rec); os.put(q); return; }
+        const v = rs.get(rec.k);
+        v.onsuccess = () => { const p = v.result; if (p) q.base = p.deleted ? null : p.data; rs.put(rec); os.put(q); };
+      };
+    });
+  });
+  // in memoria solo dopo la scrittura riuscita: se lo spazio è pieno non resta un campo diviso a metà sullo schermo
+  recs.forEach(r => { osserva(r.col, r.id, r.deleted); if (r.deleted) mem[r.col].delete(r.id); else mem[r.col].set(r.id, Object.assign({}, r.data, { id: r.id })); });
+  rebuild([...new Set(recs.map(r => r.col))]); schedule();
+  if (sync.farm) { sync.pending = (await getAll('outbox')).length; emitSync(); syncSoon(); }
+  if (!protezione.stato && !chiesto) proteggiDati();
+}
+
 // Importazione in blocco (backup o dati di esempio)
 export async function bulkPut(rows) {
   if (soloLettura()) throw new Error(NO_SCRITTURA);

@@ -11,6 +11,7 @@ import { fitoMeta } from './fitodb.js';
 import { scaricaRazioni } from './razauto.js';
 import * as DZ from './conti/dubbi.js';
 import * as TR from './tracciabilita.js';
+import { ricomparsi } from './dividi.js';
 import './quaderno.js'; // quaderno di campagna automatico (1.65.0)
 import './copia-pc.js'; // copia di sicurezza sul PC (1.80.0)
 
@@ -49,6 +50,18 @@ registra({
   async annullato(riga, tolti) {
     const rows = tolti.filter(t => t.c === 'econfig' && String(t.id).startsWith(AU.PRE)).map(t => { const { id, dubbi, ...d } = t.rec; return { col: 'econfig', id: t.id, data: Object.assign(d, { stato: 'ignorato', msg: 'annullato dal Centro automatico · ' + (d.msg || '') }) }; });
     if (rows.length) await store.bulkPut(rows);
+  },
+});
+
+/* ---------- campi riuniti (dividi.js, 1.92.0) ---------- */
+registra({
+  id: 'campi-riuniti', nome: 'Campi riuniti', area: 'campagna',
+  descr: 'Dopo «Annulla la divisione»: se un altro dispositivo senza rete rimette un pezzo, lo toglie e passa i suoi lavori al campo intero',
+  raccolte: ['campi', 'operazioni', 'carichi', 'suolo', 'note', 'movimenti', 'econfig'], segui: ['divisioni', 'campi'],
+  pronta: () => S.divisioni.some(d => d.annullata) && !store.soloLettura(),
+  async esegui() {
+    const r = ricomparsi(S); if (r.length) await store.scriviInsieme(r);
+    return { salvati: r.length, note: r.length ? `${r.length} registrazioni sistemate sui campi riuniti` : 'niente da sistemare' };
   },
 });
 

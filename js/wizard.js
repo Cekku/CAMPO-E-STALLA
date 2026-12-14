@@ -7,6 +7,7 @@ import { thumb } from './geo.js';
 import { openSheet, openForm, toast } from './ui.js';
 import { SPEC, runChecks, erroreFine, meteoAuto, chiudeAuto, listaSottotipi, oreDaOrari, volumeIrrAuto, etichettaAuto } from './forms.js';
 import { forceOk } from './checks.js';
+import { haTrattati } from './registro.js';
 import { FORM, readForm } from './ui.js';
 
 const TIPI = [
@@ -63,9 +64,10 @@ function step3() {
   const ids = [...W.campi]; const campi = ids.map(id => get('campi', id)).filter(Boolean);
   const totHa = campi.reduce((t, c) => t + campoHa(c), 0);
   const fields = SPEC.operazioni.fields().filter(f => !['tipo', 'campoId', 'stato'].includes(f.k)).map(f => f.show ? Object.assign({}, f, { show: (sh => v => sh(Object.assign({}, v, { tipo: W.tipo })))(f.show) }) : f);
+  const ht = fields.find(f => f.k === 'haTrattati'); if (ht && campi.length > 1) ht.hint = 'Totale dei campi scelti, solo se ne hai trattato una parte: vuoto = tutto';
   const q = fields.find(f => f.k === 'quantita'); if (q) q.hint = campi.length > 1 ? `Totale su ${nf(totHa, 2)} ha, ripartito per superficie` : 'Dose × ettari, si scarica dal magazzino';
   const vals = Object.assign(SPEC.operazioni.defaults(), W.pre, { tipo: W.tipo, stato: W.stato });
-  if (N(vals.dose) > 0 && !N(vals.quantita) && vals.prodottoId) vals.quantita = Math.round(N(vals.dose) * totHa * 100) / 100;
+  if (N(vals.dose) > 0 && !N(vals.quantita) && vals.prodottoId) vals.quantita = Math.round(N(vals.dose) * (N(vals.haTrattati) > 0 ? Math.min(N(vals.haTrattati), totHa) : totHa) * 100) / 100;
   openForm({
     title: (W.edit ? 'Modifica · ' : '') + W.tipo, sub: (W.stato === 'Pianificata' ? 'Da fare · ' : '') + (campi.length === 1 ? campi[0].nome + ' · ' + nf(totHa, 2) + ' ha' : campi.length + ' campi · ' + nf(totHa, 2) + ' ha'),
     fields, values: vals, saveLabel: W.edit ? (campi.length > 1 ? 'Salva tutte' : 'Salva') : W.stato === 'Pianificata' ? 'Pianifica' : 'Registra',
@@ -73,7 +75,7 @@ function step3() {
     onChange(ch, v) {
       const p = get('prodotti', v.prodottoId);
       if (ch === null || ch === 'prodottoId') { const u = document.getElementById('u_dose'); if (u) u.textContent = (p ? p.unita : '') + '/ha'; const u2 = document.getElementById('u_quantita'); if (u2) u2.textContent = p ? p.unita : ''; }
-      if (['dose', 'prodottoId'].includes(ch) && v.dose !== null) { const el = document.getElementById('f_quantita'); if (el && !(window.__wzDirty)) el.value = String(Math.round(N(v.dose) * totHa * 100) / 100).replace('.', ','); }
+      if (['dose', 'prodottoId', 'haTrattati'].includes(ch) && v.dose !== null) { const el = document.getElementById('f_quantita'); if (el && !(window.__wzDirty)) el.value = String(Math.round(N(v.dose) * (N(v.haTrattati) > 0 ? Math.min(N(v.haTrattati), totHa) : totHa) * 100) / 100).replace('.', ','); }
       if (ch === 'quantita') window.__wzDirty = true;
       if (['Raccolta', 'Sfalcio'].includes(W.tipo) && [null, 'data'].includes(ch)) {   // totale delle pesate dei campi scelti (1.56.0)
         const y = Number(String(v.data || '').slice(0, 4)), ids = new Set(campi.map(c => c.id));
@@ -102,6 +104,8 @@ function step3() {
         if (N(v.costoExtra) > 0 && campi.length > 1) rec.costoExtra = Math.round(N(v.costoExtra) * share * 100) / 100;
         if (Array.isArray(v.altriProdotti) && campi.length > 1) rec.altriProdotti = v.altriProdotti.map(r => Object.assign({}, r, { quantita: N(r.quantita) > 0 ? Math.round(N(r.quantita) * share * 100) / 100 : null }));   // 1.68.0
         if (N(v.volumeIrr) > 0 && campi.length > 1) rec.volumeIrr = Math.round(N(v.volumeIrr) * share * 10) / 10;   // 1.67.0
+        // superficie trattata (1.92.0): il totale si divide; se non è cambiata ogni attività del blocco tiene la sua
+        if (N(v.haTrattati) > 0 && campi.length > 1) rec.haTrattati = ex && campi.length === ed.length && Math.abs(N(v.haTrattati) - N(W.pre.haTrattati)) < 1e-6 && new Set(ed.map(o => o.campoId)).size === ed.length ? ex.haTrattati || null : Math.round(Math.min(N(v.haTrattati) * share, campoHa(c)) * 10000) / 10000;
         if (N(v.raccolto) > 0 && campi.length > 1) rec.raccolto = Math.round(N(v.raccolto) * share * 100) / 100;
         await SPEC.operazioni.save(ex ? ex.id : null, rec);
       }
@@ -124,5 +128,7 @@ export function modificaBlocco(gruppo) {
   ['quantita', 'ore', 'costoExtra', 'raccolto', 'volumeIrr'].forEach(k => { const t = ops.reduce((s, o) => s + N(o[k]), 0); values[k] = t ? Math.round(t * 100) / 100 : null; });
   // altri prodotti: quelli della prima attività, con i totali sommati riga per riga (1.68.0)
   if (Array.isArray(o0.altriProdotti)) values.altriProdotti = o0.altriProdotti.map((r, i) => { const t = ops.reduce((s, o) => s + N(((o.altriProdotti || [])[i] || {}).quantita), 0); return Object.assign({}, r, { quantita: t ? Math.round(t * 100) / 100 : null }); });
+  // superficie trattata: la somma dei campi (chi non l'ha scritta vale tutto il campo)
+  values.haTrattati = ops.some(o => N(o.haTrattati)) ? Math.round(ops.reduce((s, o) => s + haTrattati(o, get('campi', o.campoId)), 0) * 10000) / 10000 : null;
   startWizard({ tipo: o0.tipo, stato: o0.stato, campi: ops.map(o => o.campoId), values, blocco: ops });
 }

@@ -15,6 +15,8 @@ const metti = (col, id, data) => {
 export async function put(col, id, data) { const nid = id || 'finto-' + (++n); scritti.push(['put', col, nid]); metti(col, nid, data); return nid; }
 export async function remove(col, id) { scritti.push(['remove', col, id]); metti(col, id, null); }
 export async function bulkPut(rows) { for (const r of rows) { scritti.push(['put', r.col, r.id]); metti(r.col, r.id, r.data); } }
+// Come quello vero (1.92.0): più record insieme, `via` = cancellato
+export async function scriviInsieme(righe) { for (const r of righe) { scritti.push([r.via ? 'remove' : 'put', r.col, r.id]); metti(r.col, r.id, r.via ? null : JSON.parse(JSON.stringify(r.data))); } }
 export const sync = { mode: 'local', farm: null, user: null, members: [] };
 export const soloLettura = () => !!(sync.farm && sync.perm && sync.perm.role === 'lettore');
 export const onSync = () => { };

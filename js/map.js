@@ -19,6 +19,7 @@ import { conParticelle, particelleDa } from './particelle.js';
 import { CONFINE_FVG } from './confine-fvg.js';
 import { pacAggancia, aggiornaPac, pannelloPac, pacAnnullaScelta } from './pacmappa.js';
 import { soloLettura } from './store.js';
+import * as DIV from './views/dividi.js';
 
 const CAT_URL = 'https://wms.cartografia.agenziaentrate.gov.it/inspire/wms/ows01.php';
 let map = null, fieldsGroup = null, base = {}, overlays = {}, mode = 'view', selected = null, editLayer = null, editId = null, drawFor = null, gpsMarker = null, gpsCircle = null, clickMarker = null;
@@ -216,7 +217,7 @@ function buildMap() {
   map.on('moveend', debounce(() => { const c = map.getCenter(); lsSet('ces.mapview', { lat: c.lat, lng: c.lng, z: map.getZoom() }); }, 400));
   let eraLontano = null;
   map.on('zoomend', () => { $('#map').classList.toggle('show-labels', map.getZoom() >= 14 && prefs.etichette); updateCatHint(); if (lontano() !== eraLontano) { eraLontano = lontano(); restyle(); } });
-  map.on('click', e => { if (prendiPunto(e)) return; if (mode !== 'view' || map.pacOccupata) return;   // pacOccupata: si indica una particella PAC (pacmappa.js)
+  map.on('click', e => { if (prendiPunto(e)) return; if (mode !== 'view' || map.pacOccupata) return;   // con «Dividi il campo» i tocchi li prende views/dividi.js; pacOccupata: si indica una particella PAC (pacmappa.js)
   if (selected) select(null); if (prefs.particelle && map.getZoom() >= 15) queryParcel(e.latlng); });
   map.on('locationfound', e => {
     if (!gpsMarker) { gpsMarker = L.circleMarker(e.latlng, { radius: 7, color: '#fff', weight: 3, fillColor: '#2D7FF9', fillOpacity: 1, pane: 'markerPane' }).addTo(map); gpsCircle = L.circle(e.latlng, { radius: e.accuracy, color: '#2D7FF9', weight: 1, fillOpacity: .08, interactive: false }).addTo(map); }
@@ -348,7 +349,7 @@ function drawFields() {
     const alone = L.geoJSON(c.geom, { style: () => s.alone, pane: 'campiAlone', interactive: false, pmIgnore: true });
     const linea = L.geoJSON(c.geom, { style: () => s.linea, pmIgnore: true });
     linea.on('click', e => {
-      if (map.pacOccupata) return;   // si indica una particella PAC: il tocco resta alla mappa (vertici del disegno)
+      if (map.pacOccupata || mode === 'dividi') return;   // linea di taglio del campo, oppure si indica una particella PAC: il tocco resta alla mappa (vertici del disegno)
       L.DomEvent.stopPropagation(e); if (prendiPunto(e)) return;
       const oe = e.originalEvent || {};
       if (mode === 'multi') toggleMulti(c.id);
@@ -468,6 +469,7 @@ function renderCard() {
   ${contiVisibili() ? `<div class="mc-actions"><button class="btn sm" data-act="campoValuta" data-id="${c.id}" title="Valuta se conviene comprarlo o scrivi il prezzo d'acquisto">${ic('landmark')}Valuta o prezzo d'acquisto</button></div>` : ''}
   <button class="btn action wide" data-act="new" data-form="operazioni" data-campo="${c.id}">${ic('plus')}Registra attività</button>
   <div class="mc-actions two"><button class="btn ok sm" data-act="mapNote" data-id="${c.id}">${ic('pencil')}Nuova nota</button><button class="btn sm ghost" data-act="mapEdit" data-id="${c.id}">${ic('pentagon')}Modifica confine</button></div>
+  ${soloLettura() ? '' : `<button class="btn sm ghost wide" data-act="campoDividi" data-id="${c.id}">${ic('scissors')}Dividi il campo</button>`}
   <button class="btn sm ghost wide" data-act="mapMulti" data-id="${c.id}">${ic('square-check')}Seleziona più campi insieme a questo</button>`;
 }
 
@@ -520,8 +522,18 @@ export async function saveEdit() {
   if (c) { await store.put('campi', id, Object.assign({}, c, { geom, superficie: ha })); toast('Confine aggiornato: ' + nf(ha, 2) + ' ha'); select(id); }
 }
 export function undoPoint() { try { const d = map.pm.Draw.Polygon; if (d && d._layer && d._layer.getLatLngs().length) d._removeLastVertex(); } catch (e) { } }
+/** "Dividi il campo" (1.92.0): linee di taglio e anteprima in views/dividi.js */
+let taglio = null;
+export function startDividi(id) {
+  const c = get('campi', id); if (!map || !c || !c.geom) return;
+  closeSheet(); pacAnnullaScelta(); endMode(); closeCat(); annullaPunto(); select(null);
+  mode = 'dividi'; editId = id; drawFields();
+  const b = L.geoJSON(c.geom).getBounds(); map.fitBounds(b, { paddingTopLeft: [40, 60], paddingBottomRight: [60, Math.min(200, map.getSize().y * .38)], maxZoom: 19 });
+  taglio = DIV.avvia({ map, barra: modeBar, fine: nuovo => { endMode(); if (nuovo || get('campi', id)) select(nuovo || id); } }, c);
+}
 export function endMode() {
   if (!map) return;
+  if (taglio) { const t = taglio; taglio = null; t.chiudi(); }
   map.pm.disableDraw();
   if (editLayer) { editLayer.pm.disable(); map.removeLayer(editLayer); editLayer = null; }
   const had = editId, eraMulti = !!multi; editId = null; drawFor = null; mode = 'view'; multi = null; modeBar('');
@@ -757,7 +769,9 @@ export async function importFile(file) {
       const p = it.props || {}; const extId = String(p.xfarm_id || p.xfarmId || '').trim();
       const comune = String(p.comune || p.COMUNE || '').trim(), gruppo = String(p.gruppo || p.GRUPPO || '').trim(), catasto = p.catasto || p.particella || p.PARTICELLA || '';
       // Già presente: stesso codice xFarm o stesso confine (anche con un altro nome). Non si duplica: si completano solo i dati mancanti.
-      const doppio = S.campi.find(c => (extId && c.xfarmId === extId) || (c.geom && stessoConfine(c.geom, it.geom)));
+      const doppio = S.campi.find(c => (extId && c.xfarmId === extId) || (c.geom && stessoConfine(c.geom, it.geom)))
+        // campo diviso nell'app: il file ha ancora il confine intero, che resta al pezzo più grande (niente campo doppio sopra i pezzi)
+        || (dv => dv && S.campi.find(c => dv.pezzi.includes(c.id)))(S.divisioni.find(d => !d.annullata && d.campo && d.campo.geom && stessoConfine(d.campo.geom, it.geom)));
       if (doppio) {
         const agg = {}; if (!doppio.comune && comune) agg.comune = comune; if (!doppio.catasto && catasto) agg.catasto = catasto; if (!doppio.gruppo && gruppo) agg.gruppo = gruppo; if (!doppio.xfarmId && extId) agg.xfarmId = extId;
         const nuovaColt = colturaDaFile(doppio, p); if (nuovaColt.colture) { Object.assign(agg, nuovaColt); colt++; }

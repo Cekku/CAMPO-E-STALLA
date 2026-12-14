@@ -416,7 +416,7 @@ async function restore(file) {
   } catch (e) { toast(e.message || 'File non valido', 'err'); }
 }
 async function delExamples() {
-  const order = ['movimenti', 'operazioni', 'eventi', 'latte', 'misure', 'razioni', 'note', 'manutenzioni', 'carichi', 'silos', 'strutture', 'capi', 'campi', 'prodotti', 'mezzi', 'operatori'];
+  const order = ['movimenti', 'operazioni', 'eventi', 'latte', 'misure', 'razioni', 'note', 'manutenzioni', 'carichi', 'suolo', 'divisioni', 'silos', 'strutture', 'capi', 'campi', 'prodotti', 'mezzi', 'operatori'];
   for (const c of order) for (const x of S[c].filter(x => x.esempio)) await store.remove(c, x.id);
   toast('Dati di esempio eliminati');
 }
@@ -518,6 +518,13 @@ async function clic(e) {
       // mappa
       case 'mapDraw': return MAP.startDraw(d.id || null);
       case 'mapEdit': return MAP.startEdit(d.id);
+      case 'campoDividi': {
+        const c = get('campi', d.id); if (!c) return; if (store.soloLettura()) return toast('Hai il permesso di sola lettura: non puoi dividere i campi.', 'err');
+        if (!c.geom) return (await import('./views/dividi.js')).scheda(c, null, null, () => openDetail('campo', c.id));
+        if (UI.tab === 'mappa') return MAP.startDividi(c.id);
+        setTab('mappa'); return setTimeout(() => MAP.startDividi(d.id), 250);
+      }
+      case 'campoRiunisci': return (await import('./views/dividi.js')).chiediAnnulla(d.id, id => { if (UI.tab === 'campi') openDetail('campo', id); });
       case 'mapSaveEdit': return MAP.saveEdit();
       case 'mapCancel': return MAP.endMode();
       case 'mapUndo': return MAP.undoPoint();
