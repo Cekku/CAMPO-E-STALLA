@@ -28,7 +28,7 @@ export function perGiorno(features) {
 }
 const giorniFa = n => isoOf(new Date(Date.now() - n * 864e5));
 /** Immagini con poche nuvole sopra i campi fra due date (di base gli ultimi 150 giorni), dalla più recente. */
-export async function scene(geoms, { dal = giorniFa(150), al = isoOf(new Date()), maxCloud = 40 } = {}) {
+export async function scene(geoms, { dal = giorniFa(150), al = isoOf(new Date()), maxCloud = 40, tieni: salva = true } = {}) {
   const b = bbox(geoms); if (!b) return [];
   const key = 'ces.s2c:' + b.map(x => x.toFixed(2)).join(',') + ':' + dal + ':' + al + ':' + maxCloud;
   const c = lsGet(key, null); if (c && Date.now() - c.at < 6 * 3600e3) return c.list;
@@ -37,7 +37,7 @@ export async function scene(geoms, { dal = giorniFa(150), al = isoOf(new Date())
     fields: { include: ['id', 'bbox', 'properties.datetime', 'properties.eo:cloud_cover', 'properties.s2:processing_baseline'], exclude: ['assets', 'links', 'geometry'] } }) });
   let j = null; try { j = JSON.parse(new TextDecoder().decode(r)); } catch (e) { /* sotto */ }
   if (!j || !Array.isArray(j.features)) throw new Error(ERRORE);
-  const list = perGiorno(j.features);
+  const list = perGiorno(j.features); if (!salva) return list;   // chi chiede tanti anni di fila non riempie le copie
   try {   // restano solo gli elenchi ancora buoni, al massimo gli ultimi 6: ogni zona scelta ne fa uno
     Object.keys(localStorage).filter(k => k.startsWith('ces.s2c:')).map(k => [k, (lsGet(k, null) || {}).at || 0]).sort((x, y) => y[1] - x[1])
       .forEach(([k, at], i) => { if (i >= 5 || Date.now() - at > 6 * 3600e3) localStorage.removeItem(k); });
@@ -212,6 +212,11 @@ export function disegnaValori(campo, g, val, { da, a, colori }) {
   return dipingi(campo, g, [sfuma(val, g.w, g.h)], ([v]) => tav[Math.max(0, Math.min(255, Math.round((v - da) / (a - da) * 255)))]);
 }
 export const disegnaCoperto = (campo, g, val) => dipingi(campo, g, [sfuma(val, g.w, g.h)], ([v]) => COPERTO[v < .25 ? 0 : v < .45 ? 1 : 2]);
+/** Zone del campo: cl = una lettera per punto (vedi zone.js; '.' = niente), colori = { lettera: [r, g, b] }. Ogni punto prende la zona che pesa di più. */
+export function disegnaZone(campo, g, cl, colori) {
+  const k = Object.keys(colori);
+  return dipingi(campo, g, k.map(c => Float32Array.from(cl, x => x === '.' ? NaN : x === c ? 1 : 0)), v => { let m = 0; for (let i = 1; i < v.length; i++) if (v[i] > v[m]) m = i; return colori[k[m]]; });
+}
 export function disegnaFoto(campo, d) {
   const luce = b => { const o = new Float32Array(d.bande[b].length); for (let i = 0; i < o.length; i++) o[i] = d.bande.MASC[i] ? 255 * Math.pow(Math.max(0, Math.min(1, (d.bande[b][i] - d.off) / 2600)), .7) : NaN; return o; };
   return dipingi(campo, d.g, ['B04', 'B03', 'B02'].map(luce), v => v);

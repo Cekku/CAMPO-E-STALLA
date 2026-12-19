@@ -15,6 +15,7 @@ import './auto-magazzino.js';   // magazzino dalle fatture d'acquisto (1.66.0)
 import './auto-latte.js';   // latte dal caseificio (1.66.0)
 import './auto-personale.js';        // personale e scadenze (1.66.0)
 import './auto-stalla.js';   // Si@lleva dall'archivio del PC e gasolio dei mezzi
+import './auto-vigore.js';   // calo del vigore dal satellite (1.97.0)
 import './auto-report.js';   // report del mese nel Centro automatico (js/report.js)
 import * as MAP from './map.js';
 import { promptInstall, canInstall } from './install.js';
@@ -422,6 +423,8 @@ async function restore(file) {
 }
 async function delExamples() {
   const order = ['movimenti', 'operazioni', 'eventi', 'latte', 'misure', 'razioni', 'note', 'manutenzioni', 'carichi', 'suolo', 'divisioni', 'silos', 'strutture', 'capi', 'campi', 'prodotti', 'mezzi', 'operatori'];
+  const satellite = new Set(S.campi.filter(x => x.esempio).flatMap(x => ['vg-' + x.id, 'zn-' + x.id]));   // i conti del satellite su quei campi
+  for (const x of S.satellite.filter(x => satellite.has(x.id))) await store.remove('satellite', x.id);
   for (const c of order) for (const x of S[c].filter(x => x.esempio)) await store.remove(c, x.id);
   toast('Dati di esempio eliminati');
 }

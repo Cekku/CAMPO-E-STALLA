@@ -57,8 +57,9 @@ export async function initStore() {
 }
 
 /* ---------------- Protezione dei dati sul dispositivo (dalla 1.32.0) ---------------- */
-const haDatiVeri = () => COLS.some(c => c !== 'config' && c !== 'errori' && S[c].some(r => !r.esempio));
-const contaVeri = () => COLS.reduce((n, c) => n + (c === 'config' || c === 'errori' ? 0 : S[c].filter(r => !r.esempio).length), 0);
+const NON_SUOI = new Set(['config', 'errori', 'satellite']);   // impostazioni, errori dell'app e conti del satellite: non sono registrazioni di chi usa l'app
+const haDatiVeri = () => COLS.some(c => !NON_SUOI.has(c) && S[c].some(r => !r.esempio));
+const contaVeri = () => COLS.reduce((n, c) => n + (NON_SUOI.has(c) ? 0 : S[c].filter(r => !r.esempio).length), 0);
 // Archiviazione permanente: senza, il browser può cancellare da solo i dati del sito quando sul dispositivo manca spazio.
 // Chrome la concede senza chiedere (app installata o usata spesso), Firefox chiede il permesso: per questo si domanda
 // una volta sola per apertura e solo quando ci sono dati veri. stato: null = non si sa, true = permanente, false = non concessa.
@@ -249,7 +250,7 @@ export async function joinFarm(code) {
 }
 
 // Registrazioni vere del dispositivo: gli esempi e le impostazioni (config) non contano, quelle dell'azienda condivisa vincono
-const datoVero = r => !r.deleted && r.col !== 'config' && r.col !== 'errori' && !(r.data && r.data.esempio);
+const datoVero = r => !r.deleted && !NON_SUOI.has(r.col) && !(r.data && r.data.esempio);
 
 // Dopo l'accesso su un dispositivo senza azienda: cerca le aziende di cui l'utente è già membro.
 // Una sola azienda e nessun dato vero sul dispositivo → collegamento automatico; altrimenti la scelta la fa l'utente.

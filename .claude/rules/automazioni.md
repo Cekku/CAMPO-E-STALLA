@@ -4,6 +4,8 @@ paths:
   - "js/automazioni-agganci.js"
   - "js/views/automatico.js"
   - "js/auto-magazzino.js"
+  - "js/auto-vigore.js"
+  - "js/calo.js"
 ---
 # Centro automatico (19/11/2026, chiesto da Marco)
 
@@ -80,6 +82,16 @@ Dubbi con più scelte (1.63.0): facoltativi `alternative: [{ testo, conferma() }
 Iscritte nei loro file (1.66.0, ognuna con la nota della sua area): `latte-caseificio` e `latte-caseificio-conti` (`auto-latte.js`, `latte.md`), `f24-contributi`, `dipendenti-schede`, `scadenze` (`auto-personale.js`, solo titolare, `conti-banca-paghe.md`), `sialleva-report` e `gasolio-mezzi` (`auto-stalla.js`, `stalla.md`, `mezzi-3d.md`), report del mese (`auto-report.js`, `report.md`), `mag-fatture` spostata in `auto-magazzino.js`.
 
 In `magfatture.js` aggiunte solo `pulisciSeServe()` e `occupato()` (per il contenitore).
+
+## Calo del vigore (`vigore-calo`, 1.97.0, 19/12/2026)
+
+- `js/calo.js` = regole senza rete né DOM (`SOGLIE`, `MATURA`), `js/auto-vigore.js` = scarichi e iscrizione. Scelta di fondo: meglio un avviso in meno che uno falso.
+- **Quando avvisa** (`caloDi`): media del campo scesa di almeno 0,15 (o il quinto più debole di 0,20: calo di una zona) e di un quinto, da un valore di almeno 0,45; salto di 0,12 già nella prima data bassa (un calo lento è maturazione); **due date basse di fila**, distanti almeno 3 giorni (provato su 16 terreni a caso della pianura, marzo-novembre 2025, 83 date: le velature non viste dalla maschera abbassano una data sola, le raccolte si vedono tutte, un solo calo di zona prima della maturazione); al massimo 25 giorni di buco e 50 in tutto; non se sta ricrescendo. Medica, prati, loiessa: 15 giorni senza ricrescita (sfalcio non scritto). Poi `doveSceso` guarda i punti nelle tre date: almeno 15% del campo e 0,15 ha, da 70% «tutto il campo».
+- **Quando tace**: `spiegato` (Raccolta, Sfalcio, Lavorazione, Semina da 10 giorni prima, Diserbo da 25, liquami, trinciature scritte nel sottotipo, pesate, date delle colture, cambio di coltura; anche attività pianificate), `matura` (da una data per coltura a fine anno, secondo raccolto +25 giorni; senza coltura, o con una coltura non in elenco, niente), colture di primavera solo dopo la semina scritta o dal 1° giugno (`inizio`: prima il verde è di loiessa, cover crop o erbe), `RIPOSO` 15/11-28/2, nuvole oltre 5%, neve (SCL 11), almeno due campi con la stessa coltura scesi altrettanto (`piu` 0,10).
+- **Più dispositivi**: raccolta `satellite` sincronizzata: `giro` `{ giorno }` = già fatto oggi da qualcuno, `vg-<campo>` `{ f, u, serie, avviso?, no? }`. Nei record niente ore né dispositivi: due che fanno lo stesso conto scrivono la stessa cosa (`bulkPut` non salva la base: vale l'ultimo che invia, un avviso perso così torna al giro completo dopo). `raccolte: []`: niente nel diario. `satellite` non conta fra i dati dell'utente (`NON_SUOI` in `store.js`). Nel giro automatico al massimo 45 s, il resto al giro dopo; un'immagine guasta si salta (recente: si riprova; dopo 2 giorni si lascia perdere) e dopo due giri con errori la giornata si chiude lo stesso; con «risparmio dati» acceso solo a mano.
+- L'avviso si legge dal record (`dubbi()`, id `calo:<campo>:<ultima data buona>`): sparisce da solo se si registra il lavoro, se il campo si riprende o dopo 30 giorni. «Apri» = `showNdvi(id, { data, cfr })`.
+- **Notifica sul telefono non fatta**: i tipi ammessi stanno in `_shared/avvisi.js` (`PERMESSI`), usato dalla funzione pubblicata: servirebbe un tipo nuovo lì e ripubblicarla.
+- Prove: `prove/vigore.test.mjs` (satellite finto).
 
 ## Provato
 

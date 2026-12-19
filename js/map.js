@@ -11,7 +11,7 @@ import * as store from './store.js';
 import { toast } from './ui.js';
 import { openEdit } from './forms.js';
 import { isPCG, pcgImport } from './pcg.js';
-import { avviaNdvi, aggiornaNdvi } from './ndvimappa.js';
+import { avviaNdvi, aggiornaNdvi, confrontaCampo } from './ndvimappa.js';
 import { collegamento } from './catasto.js';
 import { contiVisibili } from './views/conti.js';
 import { CatastoVettoriale, ZOOM_PARTICELLE, seguiStato } from './catastomappa.js';
@@ -213,7 +213,7 @@ function buildMap() {
   seguiStato(statoCatasto);
   fieldsGroup = L.featureGroup().addTo(map);
   notesGroup = L.layerGroup().addTo(map);
-  avviaNdvi({ map, prefs, savePrefs, scelti: campiNdvi });
+  avviaNdvi({ map, prefs, savePrefs, scelti: campiNdvi, inquadra: () => inquadraNdvi(campiNdvi()) });
   applyLayers();
   const v = lsGet('ces.mapview', null);
   if (v) map.setView([v.lat, v.lng], v.z); else fitAll(true);
@@ -693,7 +693,7 @@ export function ndviCampo() {
 // I campi fra la barra delle date (in alto) e la scheda (in basso), che altrimenti li coprono
 function inquadraNdvi(campi) {
   if (!campi.length) return;
-  const h = $('#map').clientHeight, su = Math.min(h * .45, innerWidth < 700 ? 290 : 245), giu = Math.min(h * .5, ($('#mapCard').offsetHeight || $('#mapBar').offsetHeight || 0) + 40);
+  const h = $('#map').clientHeight, b = $('#ndviBar'), sotto = b && !b.hidden ? b.offsetTop + b.offsetHeight + 12 : 0, su = Math.min(h * .55, Math.max(sotto, innerWidth < 700 ? 290 : 245)), giu = Math.min(h * .5, ($('#mapCard').offsetHeight || $('#mapBar').offsetHeight || 0) + 40);
   map.fitBounds(L.featureGroup(campi.map(c => L.geoJSON(c.geom))).getBounds(), { paddingTopLeft: [40, su], paddingBottomRight: [40, giu], maxZoom: 18 });
 }
 /** Da Conti → Valuta un terreno: accende le particelle (il tocco sulla mappa le cerca solo se sono accese) e dice cosa fare. */
@@ -704,10 +704,11 @@ export function sceltaParticella() {
   const box = $('#catCard'); box.hidden = false;
   box.innerHTML = `<div class="cc-row vt-scelta">${ic('landmark')}<div><b>Scegli il terreno da valutare</b><span>Avvicinati e tocca la particella${map.getZoom() < 15 ? ' (le particelle si vedono da vicino)' : ''}, oppure cercala con foglio e mappale. Poi premi «Valuta».</span></div><button class="iconbtn ghost" data-act="catClose" aria-label="Chiudi">${ic('x')}</button></div><div class="cc-actions"><button class="btn sm primary" data-act="catSearch">${ic('search')}Cerca con foglio e mappale</button></div>`;
 }
-export function showNdvi(id) {
+/** Apre la mappa sul campo con il satellite acceso. date = { data, cfr }: mostra quanto è cambiato fra quelle due date (avviso di calo). */
+export function showNdvi(id, date) {
   prefs.ndvi = true; savePrefs(); if (!map) return;
   if (mode !== 'view') endMode();
-  if (id) setTimeout(() => { map.invalidateSize(); select(id); inquadraNdvi(campiNdvi()); }, 200); else restyle();
+  if (id) setTimeout(() => { map.invalidateSize(); if (date) confrontaCampo(id, date); select(id); inquadraNdvi(campiNdvi()); }, 200); else restyle();
 }
 export function applyPanel() {
   const f = $('#lpForm'); if (!f) return;
