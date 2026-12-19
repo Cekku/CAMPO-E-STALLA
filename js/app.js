@@ -570,6 +570,7 @@ async function clic(e) {
       case 'ndviField': return ndviField(d.id, b);
       case 'campoValuta': { const c = get('campi', d.id); if (!c || !contiVisibili()) return; const m = await import('./views/conti-terreni.js'); await m.daCampo(c); if (UI.tab === 'mappa') MAP.endMode(); UI.area = 'conti'; saveUI(); return setTab('conti', 'terreni'); }
       case 'vtMappa': UI.area = 'campagna'; saveUI(); setTab('mappa'); return setTimeout(() => MAP.sceltaParticella(), 300);   // la Mappa non si apre nell'area Conti
+      case 'ndviCampo': return MAP.ndviCampo();
       case 'ndviMap': setTab('mappa'); return setTimeout(() => MAP.showNdvi(d.id), 250);
       case 'mapFocus': setTab('mappa'); return setTimeout(() => MAP.focusCampo(d.id), 250);
       case 'lockNow': return blocca();

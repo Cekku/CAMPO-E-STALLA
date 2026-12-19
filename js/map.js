@@ -11,7 +11,7 @@ import * as store from './store.js';
 import { toast } from './ui.js';
 import { openEdit } from './forms.js';
 import { isPCG, pcgImport } from './pcg.js';
-import { NdviLayer, scene as s2scene, ndviLabel, ndviColor, campoNdviCached } from './ndvi.js';
+import { avviaNdvi, aggiornaNdvi } from './ndvimappa.js';
 import { collegamento } from './catasto.js';
 import { contiVisibili } from './views/conti.js';
 import { CatastoVettoriale, ZOOM_PARTICELLE, seguiStato } from './catastomappa.js';
@@ -40,7 +40,7 @@ if (!prefs.v7) { prefs.v7 = 1; if (!prefs.intensita || prefs.intensita === 15 ||
 // medie sugli stessi pixel: luminosità 0,522 contro 0,450 di Google, saturazione 0,224 contro 0,265 (contrasto quasi uguale).
 // Con il filtro: 0,456 e 0,286. Il filtro si applica una volta sola a ogni tessera, quando la si disegna.
 const FILTRO_FVG = 'brightness(0.88) contrast(1.08) saturate(1.18)';
-let notesGroup = null, ndviLayer = null, ndviScenes = null;
+let notesGroup = null;
 const FVG_BOUNDS = window.L ? L.latLngBounds([[45.57, 12.30], [46.66, 13.94]]) : null;
 const inFVG = (lat, lon) => lat > 45.57 && lat < 46.66 && lon > 12.30 && lon < 13.94;
 let sotto = null, esriFuori = null;
@@ -187,6 +187,8 @@ function buildMap() {
   map.createPane('catSel').style.zIndex = 390; map.getPane('catSel').style.pointerEvents = 'none';
   // campi: tinta (395) e alone scuro dei bordi (398) sotto ai bordi (overlayPane, 400)
   map.createPane('campiTinta').style.zIndex = 395; map.getPane('campiTinta').style.pointerEvents = 'none';
+  // vigore (NDVI) dei campi scelti: fra la tinta e i bordi
+  map.createPane('ndvi').style.zIndex = 396; map.getPane('ndvi').style.pointerEvents = 'none';
   map.createPane('campiAlone').style.zIndex = 398; map.getPane('campiAlone').style.pointerEvents = 'none';
   base.osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 21, updateWhenZooming: false, keepBuffer: 4, attribution: '© OpenStreetMap' });
   base.topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { subdomains: 'abc', maxNativeZoom: 17, maxZoom: 21, updateWhenZooming: false, keepBuffer: 4, attribution: '© OpenStreetMap, SRTM · OpenTopoMap' });
@@ -211,6 +213,7 @@ function buildMap() {
   seguiStato(statoCatasto);
   fieldsGroup = L.featureGroup().addTo(map);
   notesGroup = L.layerGroup().addTo(map);
+  avviaNdvi({ map, prefs, savePrefs, scelti: campiNdvi });
   applyLayers();
   const v = lsGet('ces.mapview', null);
   if (v) map.setView([v.lat, v.lng], v.z); else fitAll(true);
@@ -236,8 +239,6 @@ function applyLayers() {
   Object.values(base).forEach(l => map.removeLayer(l));
   if (prefs.base === 'fvg') { if (!map.hasLayer(sotto)) sotto.addTo(map); } else map.removeLayer(sotto);
   (base[prefs.base] || base.fvg).addTo(map);
-  if (prefs.ndvi) { if (!ndviLayer) ndviLayer = new NdviLayer(); ndviLayer._scene = prefs.ndviScene || null; if (!map.hasLayer(ndviLayer)) ndviLayer.addTo(map); else ndviLayer.redraw(); ndviBar(); }
-  else { if (ndviLayer && map.hasLayer(ndviLayer)) map.removeLayer(ndviLayer); const nb = $('#ndviBar'); if (nb) nb.hidden = true; }
   const vett = !!collegamento();
   ['nomi', 'particelle', 'fogli'].forEach(k => { const on = prefs[k] && (k !== 'nomi' || prefs.base === 'fvg') && (k === 'nomi' || !vett || riservaCat); if (on) overlays[k].addTo(map); else map.removeLayer(overlays[k]); });
   const cv = overlays.catasto;
@@ -314,7 +315,7 @@ function stili(c, st) {
   const bianco = prefs.colorBy === 'nessuno' || col === SENZA_COLTURA;
   const w = st === 'sel' ? (far ? 2.5 : 3) : (far ? 1.25 : 2) + (hov ? 1 : 0);
   return {
-    tinta: { stroke: false, fill: true, fillColor: col, fillOpacity: st === 'sel' ? 1 : st === 'dim' ? .45 : .85 },
+    tinta: { stroke: false, fill: true, fillColor: col, fillOpacity: st === 'sel' ? (prefs.ndvi ? 0 : 1) : st === 'dim' ? .45 : .85 },
     alone: { stroke: true, fill: false, color: '#0B1210', weight: w + (st === 'sel' ? 3 : 2.5), opacity: st === 'dim' ? .25 : st === 'sel' ? .55 : .4, lineJoin: 'round', lineCap: 'round' },
     linea: { stroke: true, color: st === 'sel' ? '#FFFFFF' : bianco ? '#E6E2D6' : col, weight: w, opacity: st === 'dim' ? .6 : 1, fill: true, fillColor: col, fillOpacity: 0, lineJoin: 'round', lineCap: 'round', dashArray: null },
   };
@@ -326,7 +327,7 @@ function restyle() {
     v.tinta.setStyle(s.tinta); v.alone.setStyle(s.alone); v.linea.setStyle(s.linea);
     if (st === 'sel') { v.alone.bringToFront(); v.linea.bringToFront(); }
   });
-  aspettoMappa();
+  aspettoMappa(); aggiornaNdvi();
 }
 // classi e variabili del contenitore: tinta fusa con la foto solo da vicino sull'ortofoto
 function aspettoMappa() {
@@ -335,7 +336,7 @@ function aspettoMappa() {
   const foto = prefs.base === 'fvg';
   el.classList.toggle('campi-lontani', lontano());
   el.classList.toggle('tinta-foto', foto && !lontano());
-  el.classList.toggle('senza-tinta', !!prefs.ndvi || prefs.colorBy === 'nessuno');
+  el.classList.toggle('senza-tinta', prefs.colorBy === 'nessuno');
   el.style.setProperty('--tinta', String(foto ? Math.min(1, i * 1.6) : Math.min(.8, i + .1)));
   el.style.setProperty('--tinta-lontano', String(Math.min(.95, .45 + i)));
 }
@@ -366,7 +367,7 @@ function drawFields() {
   });
   // il selezionato sopra agli altri (il bordo bianco non resta coperto dai vicini)
   vis.forEach((v, id) => { if (statoDi(id) === 'sel') { v.alone.bringToFront(); v.linea.bringToFront(); } });
-  aspettoMappa();
+  aspettoMappa(); aggiornaNdvi();
   drawNotes(); renderLegend(); renderWeather();
   if (mode === 'multi') barraMulti();
 }
@@ -387,7 +388,6 @@ function renderWeather() {
   const c = data.current, d = data.daily; el.hidden = false;
   el.innerHTML = `<button data-act="nav" data-tab="meteo">${ic(wmo(c.weather_code)[0])}<b>${Math.round(c.temperature_2m)}°</b></button><span>${ic('thermometer')}${Math.round(d.temperature_2m_min[0])}°</span><span>${ic('thermometer')}${Math.round(d.temperature_2m_max[0])}°</span>`;
 }
-const d2 = v => Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export function mapUpdate() { if (map) { drawFields(); aggiornaPac(); aggiornaProp(); if (selected) renderCard(); } }
 /** Livello dei proprietari (proprietamappa.js): acceso dalla pagina Campagna → Proprietari, anche prima che la mappa esista. */
 export function accendiProprietari() { prefs.prop = true; prefs.pac = false; savePrefs(); }
@@ -451,7 +451,7 @@ function barraMulti() {
   const no = n ? '' : ' disabled';
   const vv = $('#mapBar .mb-voci'); const sx = vv ? vv.scrollLeft : 0;
   modeBar(`<div class="mb-text"><b>${n ? `${n} ${n === 1 ? 'campo scelto' : 'campi scelti'} · ${nf(ha, 2)} ha` : 'Scegli i campi'}</b><span>Tocca i campi sulla mappa per aggiungerli o toglierli.</span></div>
-    <div class="mb-actions"><button class="btn sm ghost" data-act="mapMultiVisibili" title="Aggiungi tutti i campi che si vedono ora sulla mappa">${ic('scan-search')}Visibili</button>${n ? `<button class="btn sm ghost" data-act="mapMultiSvuota">Svuota</button>` : ''}<button class="btn sm" data-act="mapCancel">Fine</button></div>
+    <div class="mb-actions"><button class="btn sm ghost mb-ndvi${prefs.ndvi ? ' on' : ''}" data-act="ndviCampo" aria-pressed="${!!prefs.ndvi}" title="Vigore dal satellite sui campi scelti">${ic('satellite')}NDVI</button><button class="btn sm ghost" data-act="mapMultiVisibili" title="Aggiungi tutti i campi che si vedono ora sulla mappa">${ic('scan-search')}Visibili</button>${n ? `<button class="btn sm ghost" data-act="mapMultiSvuota">Svuota</button>` : ''}<button class="btn sm" data-act="mapCancel">Fine</button></div>
     ${(it => it.length > 1 ? `<div class="mb-voci" aria-label="Prendi tutti i campi di una voce"><span>Prendi tutti:</span>${it.map(([k, v]) => `<button type="button" data-act="mapMultiVoce" data-k="${esc(k)}" class="${v.ids.every(id => multi.has(id)) ? 'on' : ''}"><i style="background:${v.col}"></i>${esc(k)}<em>${nf(v.ha, 1)} ha</em></button>`).join('')}</div>` : '')(legendItems())}
     <div class="mb-go"><button class="btn action sm" data-act="mapMultiAtt"${no}>${ic('notebook-pen')}Registra attività</button><button class="btn sm primary" data-act="mapMultiColtura"${no}>${ic('sprout')}Coltura</button><button class="btn sm" data-act="mapMultiDati"${no}>${ic('pencil')}Gruppo e conduzione</button></div>`);
   $('#mapBar').classList.add('multi-bar');
@@ -467,7 +467,7 @@ function renderCard() {
   card.hidden = false;
   card.innerHTML = `<div class="grab" aria-hidden="true"></div><div class="mc-head">${ic('map-pin')}<div class="mc-title"><b>${esc(c.nome)}</b><span>${nf(h, 2)} ha${c.comune ? ' · ' + esc(c.comune) : ''}${c.conduzione ? ' · ' + esc(c.conduzione) : ''}${c.gruppo ? ' · ' + esc(c.gruppo) : ''}${c.catasto ? ' · ' + esc(c.catasto) : ''}</span></div><button class="iconbtn ghost" data-act="mapDeselect" aria-label="Chiudi">${ic('x')}</button></div>
   <div class="mc-hist">${st.length ? st.map(e => `<button data-act="coltura" data-id="${c.id}" data-anno="${e.anno}">${ic('sprout')}<span><b>${e.anno}</b> ${esc(e.coltura)}</span><em class="chip ok num">${nf(h, 2)} ha</em></button>`).join('') : `<button data-act="coltura" data-id="${c.id}" data-anno="${UI.anno}">${ic('plus')}<span>Aggiungi la coltura ${UI.anno}</span></button>`}</div>
-  ${(v => v ? `<div class="mc-last">${ic('satellite')}<span>NDVI <b style="color:${ndviColor(v.mean)}">${d2(v.mean)}</b> · ${ndviLabel(v.mean)} · ${fd(v.data)}</span></div>` : '')(campoNdviCached(c).pop())}
+  <button class="btn sm wide mc-ndvi${prefs.ndvi ? ' on' : ''}" data-act="ndviCampo" aria-pressed="${!!prefs.ndvi}">${ic('satellite')}${prefs.ndvi ? 'Spegni il vigore (NDVI)' : 'Vedi il vigore (NDVI) del campo'}</button>
   <div class="mc-last">${ic('notebook-pen')}<span>${i.last ? esc(i.last.tipo || 'Attività') + ' il ' + fd(i.last.data) : 'Nessuna attività registrata'}${i.plan.length ? ' · ' + i.plan.length + ' da fare' : ''}${i.carenza ? ' · carenza fino al ' + fd(i.carenza.fine) : ''}</span></div>
   <div class="mc-actions two"><button class="btn sm" data-act="open" data-type="campo" data-id="${c.id}">${ic('list')}Dettagli</button>${ct ? `<a class="btn sm" href="https://www.google.com/maps/dir/?api=1&destination=${ct[1].toFixed(6)},${ct[0].toFixed(6)}" target="_blank" rel="noopener">${ic('navigation')}Indicazioni</a>` : '<span></span>'}</div>
   ${contiVisibili() ? `<div class="mc-actions"><button class="btn sm" data-act="campoValuta" data-id="${c.id}" title="Valuta se conviene comprarlo o scrivi il prezzo d'acquisto">${ic('landmark')}Valuta o prezzo d'acquisto</button></div>` : ''}
@@ -543,6 +543,7 @@ export function endMode() {
   const had = editId, eraMulti = !!multi; editId = null; drawFor = null; mode = 'view'; multi = null; modeBar('');
   $('#mapView').classList.remove('multi');
   if (had) drawFields(); else if (eraMulti) restyle();
+  renderCard();   // i livelli possono essere cambiati mentre la scheda era nascosta
 }
 
 /* ---------- catasto: particella toccata o cercata per foglio e mappale ---------- */
@@ -677,20 +678,23 @@ export function layersPanel() {
     <h3>Colori dei campi</h3>
     <label class="lp-row slider"><span>Intensità dei colori<small>Più alta = campi più pieni, meno foto visibile</small></span><input type="range" name="intensita" min="10" max="90" step="5" value="${prefs.intensita || 30}"></label>
     <h3>Visualizza</h3>${sw('etichette', 'Nomi dei campi')}${sw('note', 'Note')}${sw('nomi', 'Strade e luoghi', 'Solo sull\'ortofoto')}
-    <h3>Mostra livelli su mappa</h3>${sw('ndvi', 'Vigore vegetativo (NDVI)', 'Satellite Sentinel-2, scegli la data in basso')}${sw('particelle', 'Catasto: particelle', 'Agenzia delle Entrate, visibili da vicino')}${sw('fogli', 'Catasto: fogli di mappa')}
+    <h3>Mostra livelli su mappa</h3>${sw('ndvi', 'Vigore vegetativo (NDVI)', 'Dal satellite, solo sul campo toccato o sui campi scelti')}${sw('particelle', 'Catasto: particelle', 'Agenzia delle Entrate, visibili da vicino')}${sw('fogli', 'Catasto: fogli di mappa')}
     ${pannelloProp(sw)}
     ${pannelloPac(sw, soloLettura())}
     <button type="button" class="btn ok wide" data-act="mapApply">Applica</button></form>`);
 }
-// Barra delle date delle immagini satellitari, con legenda dei colori
-async function ndviBar() {
-  const el = $('#ndviBar'); if (!el) return; el.hidden = false;
-  const leg = `<span class="nd-leg"><i></i><em>basso</em><em>alto</em></span>`;
-  const gs = S.campi.filter(c => c.geom).map(c => c.geom);
-  if (!gs.length) { const c = map.getBounds(); gs.push({ type: 'Polygon', coordinates: [[[c.getWest(), c.getSouth()], [c.getEast(), c.getSouth()], [c.getEast(), c.getNorth()], [c.getWest(), c.getNorth()], [c.getWest(), c.getSouth()]]] }); }
-  if (!ndviScenes) { el.innerHTML = `<b>${ic('satellite')}NDVI</b><span class="muted small">Cerco le immagini…</span>${leg}`; try { ndviScenes = await s2scene(gs); } catch (e) { el.innerHTML = `<b>${ic('satellite')}NDVI</b><span class="small t-bad">${esc(e.message)}</span>`; ndviScenes = null; return; } }
-  el.innerHTML = `<b>${ic('satellite')}NDVI</b><div class="nd-dates"><button data-scene="" class="${!prefs.ndviScene ? 'on' : ''}">Più recente</button>${ndviScenes.map(x => `<button data-scene="${x.id}" class="${prefs.ndviScene === x.id ? 'on' : ''}">${fd(x.data)}${x.nuvole !== null && x.nuvole !== undefined ? `<small>${Math.round(x.nuvole * 100)}% nuvole</small>` : ''}</button>`).join('') || '<span class="muted small">Nessuna immagine serena negli ultimi mesi</span>'}</div>${leg}`;
-  el.onclick = e => { const b = e.target.closest('[data-scene]'); if (!b) return; prefs.ndviScene = b.dataset.scene ? +b.dataset.scene : null; savePrefs(); ndviLayer.setScene(prefs.ndviScene); el.querySelectorAll('[data-scene]').forEach(x => x.classList.toggle('on', x === b)); };
+// Vigore (NDVI): solo sui campi scelti (il campo toccato, o tutti quelli della selezione di più campi); disegno e barra in ndvimappa.js
+function campiNdvi() { const ids = mode === 'multi' ? multiScelti() : mode === 'view' && selected ? [selected] : []; return ids.map(id => get('campi', id)).filter(c => c && c.geom); }
+export function ndviCampo() {
+  prefs.ndvi = !prefs.ndvi; savePrefs(); restyle();
+  if (mode === 'multi') barraMulti(); else renderCard();
+  if (prefs.ndvi) inquadraNdvi(campiNdvi());
+}
+// I campi fra la barra delle date (in alto) e la scheda (in basso), che altrimenti li coprono
+function inquadraNdvi(campi) {
+  if (!campi.length) return;
+  const h = $('#map').clientHeight, su = Math.min(h * .42, innerWidth < 700 ? 260 : 190), giu = Math.min(h * .5, ($('#mapCard').offsetHeight || $('#mapBar').offsetHeight || 0) + 40);
+  map.fitBounds(L.featureGroup(campi.map(c => L.geoJSON(c.geom))).getBounds(), { paddingTopLeft: [40, su], paddingBottomRight: [40, giu], maxZoom: 18 });
 }
 /** Da Conti → Valuta un terreno: accende le particelle (il tocco sulla mappa le cerca solo se sono accese) e dice cosa fare. */
 export function sceltaParticella() {
@@ -700,7 +704,11 @@ export function sceltaParticella() {
   const box = $('#catCard'); box.hidden = false;
   box.innerHTML = `<div class="cc-row vt-scelta">${ic('landmark')}<div><b>Scegli il terreno da valutare</b><span>Avvicinati e tocca la particella${map.getZoom() < 15 ? ' (le particelle si vedono da vicino)' : ''}, oppure cercala con foglio e mappale. Poi premi «Valuta».</span></div><button class="iconbtn ghost" data-act="catClose" aria-label="Chiudi">${ic('x')}</button></div><div class="cc-actions"><button class="btn sm primary" data-act="catSearch">${ic('search')}Cerca con foglio e mappale</button></div>`;
 }
-export function showNdvi(id) { prefs.ndvi = true; savePrefs(); if (map) { applyLayers(); drawFields(); } if (id) setTimeout(() => focusCampo(id), 200); }
+export function showNdvi(id) {
+  prefs.ndvi = true; savePrefs(); if (!map) return;
+  if (mode !== 'view') endMode();
+  if (id) setTimeout(() => { map.invalidateSize(); select(id); inquadraNdvi(campiNdvi()); }, 200); else restyle();
+}
 export function applyPanel() {
   const f = $('#lpForm'); if (!f) return;
   prefs.base = (f.querySelector('input[name=base]:checked') || {}).value || 'fvg';
@@ -714,7 +722,7 @@ export function applyPanel() {
   if (prefs.prop && prefs.pac) { if (pacPrima) prefs.pac = false; else prefs.prop = false; }   // uno alla volta, i colori si coprirebbero: vale quello appena acceso
   const sra = f.querySelector('input[name=pacSra]'); if (sra) prefs.pacSra = !!sra.checked;   // cover crop SRA06 (1.90.0)
   const pa = f.querySelector('select[name=pacAnno]'); if (pa) prefs.pacAnno = +pa.value;
-  savePrefs(); closeSheet(); applyLayers(); drawFields(); aggiornaPac(); aggiornaProp();
+  savePrefs(); closeSheet(); applyLayers(); drawFields(); aggiornaPac(); aggiornaProp(); renderCard();
 }
 export function plusMenu() {
   openSheet('Aggiungi sulla mappa', `<div class="quick"><button data-act="mapDraw"><span class="q-ic">${ic('pentagon')}</span><b>Nuovo campo</b><span>Disegna il confine</span></button><button data-act="mapNoteHere"><span class="q-ic">${ic('pencil')}</span><b>Nota qui</b><span>Al centro della mappa</span></button><button data-act="new" data-form="operazioni"><span class="q-ic">${ic('notebook-pen')}</span><b>Attività</b><span>Su uno o più campi</span></button><label><span class="q-ic">${ic('file-up')}</span><b>Importa confini</b><span>KML, GeoJSON o shapefile</span><input type="file" accept=".kml,.geojson,.json,.zip,.shp" data-act="mapImport" hidden></label></div>`);

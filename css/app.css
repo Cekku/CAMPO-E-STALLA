@@ -1029,17 +1029,25 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: var(--hover, rgba(0,0,
 .avatar.warn { background: var(--warn-soft); color: var(--warn); } .avatar.info { background: var(--info-soft); color: var(--info); }
 
 /* ---------- NDVI ---------- */
-.ndvi-bar { position: absolute; left: 12px; right: 12px; bottom: calc(16px + var(--sab)); z-index: 500; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface); border-radius: 6px; box-shadow: var(--shadow-2); }
-.ndvi-bar > b { display: flex; align-items: center; gap: 6px; font-size: 13px; flex: none; } .ndvi-bar > b .ic { color: var(--accent); }
-.nd-dates { display: flex; gap: 6px; overflow-x: auto; flex: 1; scrollbar-width: none; } .nd-dates::-webkit-scrollbar { display: none; }
-.nd-dates button { flex: none; display: flex; flex-direction: column; align-items: center; padding: 5px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); font-size: 12.5px; font-weight: 650; line-height: 1.2; }
-.nd-dates button small { font-size: 10.5px; font-weight: 500; color: var(--muted); }
-.nd-dates button.on { background: var(--bar); border-color: var(--bar); color: #fff; } .nd-dates button.on small { color: rgba(255, 255, 255, .8); }
-.nd-leg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 0; flex: none; width: 90px; }
-.nd-leg i { grid-column: 1 / -1; display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #A8754B, #D9B64A, #B5CF4A, #5DB045, #1E7B34); }
-.nd-leg em { font-style: normal; font-size: 10.5px; color: var(--muted); } .nd-leg em + em { text-align: right; }
-.mapview.has-card .ndvi-bar, .mapview.has-bar .ndvi-bar { bottom: auto; top: 72px; right: 72px; }
-@media (max-width: 640px) { .nd-leg { display: none; } }
+.ndvi-bar { position: absolute; left: 12px; right: 72px; top: 72px; max-width: 620px; z-index: 500; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; background: var(--surface); border-radius: 6px; box-shadow: var(--shadow-2); }
+.ndvi-bar[hidden], .mapview.has-bar:not(.multi) .ndvi-bar { display: none; }
+#mapControls > .mapsearch { z-index: 520; } .mapview.con-ndvi .map-weather { display: none; }   /* risultati della ricerca sopra la barra */
+.nd-tit { display: flex; align-items: center; gap: 6px; font-size: 14px; flex: 1 1 auto; min-width: 0; } .nd-tit .ic { color: var(--accent); flex: none; }
+.nd-tit b { font-family: var(--f-mono); font-size: 16px; }
+.nd-tit i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.nd-dates { display: flex; gap: 6px; overflow-x: auto; flex: 1 1 100%; min-width: 0; scrollbar-width: thin; padding-bottom: 2px; }
+.nd-dates button { flex: none; display: flex; flex-direction: column; align-items: center; padding: 5px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; line-height: 1.2; cursor: pointer; }
+.nd-dates button small { font-size: 11.5px; font-weight: 500; color: var(--muted); }
+.nd-dates button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--sunk); }
+.nd-leg { display: grid; grid-template-columns: auto auto; gap: 2px 0; flex: 1 1 150px; max-width: 240px; }
+.nd-leg i { grid-column: 1 / -1; display: block; height: 10px; border-radius: 4px; background: linear-gradient(90deg, #9C5B33, #C98A4B 16.7%, #F0CF4F 33.3%, #D3E055 50%, #7FC84A 66.7%, #2E9E44 83.3%, #0B5D2A); }
+.nd-leg em { font-style: normal; font-size: 12px; color: var(--muted); } .nd-leg em + em { text-align: right; }
+.nd-scala { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; } .nd-scala input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.mc-ndvi { flex: none; }
+.mc-ndvi.on, .mb-ndvi.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+/* con il vigore acceso la scheda del campo si accorcia, altrimenti copre il campo */
+.mapview.con-ndvi .map-card > :not(.grab):not(.mc-head):not(.mc-ndvi) { display: none; }
+@media (max-width: 700px) { .ndvi-bar { padding: 8px 10px; } .mapview.con-ndvi .map-card { padding-bottom: calc(48px + var(--sab)) !important; } }   /* sotto ci sta la scritta della mappa (copyright), che copriva il pulsante */
 .ndvi-sum { display: flex; gap: 16px; align-items: center; padding: 0 18px 16px; flex-wrap: wrap; }
 .ndvi-big { display: flex; flex-direction: column; padding: 12px 16px; border-radius: 6px; background: color-mix(in srgb, var(--c) 16%, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--c) 50%, transparent); min-width: 150px; }
 .ndvi-big b { font-family: var(--f-display); font-size: 34px; line-height: 1; color: var(--c); } .ndvi-big span { font-weight: 650; font-size: 13.5px; } .ndvi-big small { color: var(--muted); font-size: 12px; }
