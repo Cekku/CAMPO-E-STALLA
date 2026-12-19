@@ -451,7 +451,7 @@ function barraMulti() {
   const no = n ? '' : ' disabled';
   const vv = $('#mapBar .mb-voci'); const sx = vv ? vv.scrollLeft : 0;
   modeBar(`<div class="mb-text"><b>${n ? `${n} ${n === 1 ? 'campo scelto' : 'campi scelti'} · ${nf(ha, 2)} ha` : 'Scegli i campi'}</b><span>Tocca i campi sulla mappa per aggiungerli o toglierli.</span></div>
-    <div class="mb-actions"><button class="btn sm ghost mb-ndvi${prefs.ndvi ? ' on' : ''}" data-act="ndviCampo" aria-pressed="${!!prefs.ndvi}" title="Vigore dal satellite sui campi scelti">${ic('satellite')}NDVI</button><button class="btn sm ghost" data-act="mapMultiVisibili" title="Aggiungi tutti i campi che si vedono ora sulla mappa">${ic('scan-search')}Visibili</button>${n ? `<button class="btn sm ghost" data-act="mapMultiSvuota">Svuota</button>` : ''}<button class="btn sm" data-act="mapCancel">Fine</button></div>
+    <div class="mb-actions"><button class="btn sm ghost mb-ndvi${prefs.ndvi ? ' on' : ''}" data-act="ndviCampo" aria-pressed="${!!prefs.ndvi}" title="Vigore, acqua e foto dal satellite sui campi scelti">${ic('satellite')}Satellite</button><button class="btn sm ghost" data-act="mapMultiVisibili" title="Aggiungi tutti i campi che si vedono ora sulla mappa">${ic('scan-search')}Visibili</button>${n ? `<button class="btn sm ghost" data-act="mapMultiSvuota">Svuota</button>` : ''}<button class="btn sm" data-act="mapCancel">Fine</button></div>
     ${(it => it.length > 1 ? `<div class="mb-voci" aria-label="Prendi tutti i campi di una voce"><span>Prendi tutti:</span>${it.map(([k, v]) => `<button type="button" data-act="mapMultiVoce" data-k="${esc(k)}" class="${v.ids.every(id => multi.has(id)) ? 'on' : ''}"><i style="background:${v.col}"></i>${esc(k)}<em>${nf(v.ha, 1)} ha</em></button>`).join('')}</div>` : '')(legendItems())}
     <div class="mb-go"><button class="btn action sm" data-act="mapMultiAtt"${no}>${ic('notebook-pen')}Registra attività</button><button class="btn sm primary" data-act="mapMultiColtura"${no}>${ic('sprout')}Coltura</button><button class="btn sm" data-act="mapMultiDati"${no}>${ic('pencil')}Gruppo e conduzione</button></div>`);
   $('#mapBar').classList.add('multi-bar');
@@ -467,7 +467,7 @@ function renderCard() {
   card.hidden = false;
   card.innerHTML = `<div class="grab" aria-hidden="true"></div><div class="mc-head">${ic('map-pin')}<div class="mc-title"><b>${esc(c.nome)}</b><span>${nf(h, 2)} ha${c.comune ? ' · ' + esc(c.comune) : ''}${c.conduzione ? ' · ' + esc(c.conduzione) : ''}${c.gruppo ? ' · ' + esc(c.gruppo) : ''}${c.catasto ? ' · ' + esc(c.catasto) : ''}</span></div><button class="iconbtn ghost" data-act="mapDeselect" aria-label="Chiudi">${ic('x')}</button></div>
   <div class="mc-hist">${st.length ? st.map(e => `<button data-act="coltura" data-id="${c.id}" data-anno="${e.anno}">${ic('sprout')}<span><b>${e.anno}</b> ${esc(e.coltura)}</span><em class="chip ok num">${nf(h, 2)} ha</em></button>`).join('') : `<button data-act="coltura" data-id="${c.id}" data-anno="${UI.anno}">${ic('plus')}<span>Aggiungi la coltura ${UI.anno}</span></button>`}</div>
-  <button class="btn sm wide mc-ndvi${prefs.ndvi ? ' on' : ''}" data-act="ndviCampo" aria-pressed="${!!prefs.ndvi}">${ic('satellite')}${prefs.ndvi ? 'Spegni il vigore (NDVI)' : 'Vedi il vigore (NDVI) del campo'}</button>
+  <button class="btn sm wide mc-ndvi${prefs.ndvi ? ' on' : ''}" data-act="ndviCampo" aria-pressed="${!!prefs.ndvi}">${ic('satellite')}${prefs.ndvi ? 'Spegni il satellite' : 'Vedi il campo dal satellite'}</button>
   <div class="mc-last">${ic('notebook-pen')}<span>${i.last ? esc(i.last.tipo || 'Attività') + ' il ' + fd(i.last.data) : 'Nessuna attività registrata'}${i.plan.length ? ' · ' + i.plan.length + ' da fare' : ''}${i.carenza ? ' · carenza fino al ' + fd(i.carenza.fine) : ''}</span></div>
   <div class="mc-actions two"><button class="btn sm" data-act="open" data-type="campo" data-id="${c.id}">${ic('list')}Dettagli</button>${ct ? `<a class="btn sm" href="https://www.google.com/maps/dir/?api=1&destination=${ct[1].toFixed(6)},${ct[0].toFixed(6)}" target="_blank" rel="noopener">${ic('navigation')}Indicazioni</a>` : '<span></span>'}</div>
   ${contiVisibili() ? `<div class="mc-actions"><button class="btn sm" data-act="campoValuta" data-id="${c.id}" title="Valuta se conviene comprarlo o scrivi il prezzo d'acquisto">${ic('landmark')}Valuta o prezzo d'acquisto</button></div>` : ''}
@@ -678,7 +678,7 @@ export function layersPanel() {
     <h3>Colori dei campi</h3>
     <label class="lp-row slider"><span>Intensità dei colori<small>Più alta = campi più pieni, meno foto visibile</small></span><input type="range" name="intensita" min="10" max="90" step="5" value="${prefs.intensita || 30}"></label>
     <h3>Visualizza</h3>${sw('etichette', 'Nomi dei campi')}${sw('note', 'Note')}${sw('nomi', 'Strade e luoghi', 'Solo sull\'ortofoto')}
-    <h3>Mostra livelli su mappa</h3>${sw('ndvi', 'Vigore vegetativo (NDVI)', 'Dal satellite, solo sul campo toccato o sui campi scelti')}${sw('particelle', 'Catasto: particelle', 'Agenzia delle Entrate, visibili da vicino')}${sw('fogli', 'Catasto: fogli di mappa')}
+    <h3>Mostra livelli su mappa</h3>${sw('ndvi', 'Dati dal satellite', 'Vigore (NDVI), acqua, foto: solo sul campo toccato o sui campi scelti')}${sw('particelle', 'Catasto: particelle', 'Agenzia delle Entrate, visibili da vicino')}${sw('fogli', 'Catasto: fogli di mappa')}
     ${pannelloProp(sw)}
     ${pannelloPac(sw, soloLettura())}
     <button type="button" class="btn ok wide" data-act="mapApply">Applica</button></form>`);
@@ -693,7 +693,7 @@ export function ndviCampo() {
 // I campi fra la barra delle date (in alto) e la scheda (in basso), che altrimenti li coprono
 function inquadraNdvi(campi) {
   if (!campi.length) return;
-  const h = $('#map').clientHeight, su = Math.min(h * .42, innerWidth < 700 ? 260 : 190), giu = Math.min(h * .5, ($('#mapCard').offsetHeight || $('#mapBar').offsetHeight || 0) + 40);
+  const h = $('#map').clientHeight, su = Math.min(h * .45, innerWidth < 700 ? 290 : 245), giu = Math.min(h * .5, ($('#mapCard').offsetHeight || $('#mapBar').offsetHeight || 0) + 40);
   map.fitBounds(L.featureGroup(campi.map(c => L.geoJSON(c.geom))).getBounds(), { paddingTopLeft: [40, su], paddingBottomRight: [40, giu], maxZoom: 18 });
 }
 /** Da Conti → Valuta un terreno: accende le particelle (il tocco sulla mappa le cerca solo se sono accese) e dice cosa fare. */

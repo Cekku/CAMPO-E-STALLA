@@ -1,5 +1,5 @@
 // Service worker: app disponibile offline, mappe e meteo in copia locale
-const VERSION = 'ces-1.95.0';
+const VERSION = 'ces-1.96.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/state.js', './js/util.js', './js/icons.js', './js/geo.js', './js/confine-fvg.js', './js/pac.js', './js/pacmappa.js', './js/ndvimappa.js', './js/domain.js', './js/colture.js', './js/suolo.js', './js/taglio.js', './js/dividi.js', './js/store.js', './js/unione.js', './js/config.js', './js/ui.js', './js/forms.js', './js/elenchi.js', './js/map.js', './js/meteo.js', './js/install.js', './js/nativo.js', './js/esempi.js', './js/version.js', './js/checks.js', './js/fitodb.js', './js/fitoabbina.js', './js/registro.js', './js/pcg.js', './js/particelle.js', './js/nlp.js', './js/herd.js', './js/ndvi.js',
@@ -42,8 +42,6 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   // dati e autenticazione: sempre dalla rete
   if (url.hostname.endsWith('supabase.co') || url.hostname.includes('nominatim') || url.search.includes('GetFeatureInfo') || url.hostname.includes('anthropic.com')) return;
-  // indice di vegetazione: sempre dalla rete. Il servizio dà gli errori con 200: in copia resterebbero per 30 giorni
-  if (url.hostname.startsWith('sentinel.')) return;
   // ortofoto della Regione FVG: risponde senza CORS e con no-store, quindi non si può tenere in copia; passa diretta al browser
   if (url.hostname.endsWith('regione.fvg.it')) return;
   // ponte dell'archivio sul PC (porta 1236): mai dalla copia
