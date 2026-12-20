@@ -67,7 +67,11 @@ r = di('PROVA BETA');
 t('Beta: quota non indicata contata a parte', r.ignote === 1 && r.nIgn === 1 && r.nInt === 1 && r.nCom === 2 && uguale(r.haQuota, .35, 1e-6), r);
 r = di('PRÒVA GAMMA');   // 0,30 × 4/6 = 0,20; usufrutto senza ettari
 t('Gamma: quota 0,20 e un usufrutto senza ettari', uguale(r.haTot, .2, 1e-6) && r.nUso === 1, r);
-t('stesso gruppo di comproprietari = stesso colore, gruppi diversi = colori diversi', ix.per.get('Z999_|1|10').gruppo.colore !== ix.per.get('Z999_|1|11').gruppo.colore && ix.per.get('Z999_|2|7').gruppo.colore === P.SENZA && new Set(ix.gruppi.map(g => g.colore)).size === ix.gruppi.length);
+const col = k => ix.per.get(k).gruppo.colore, pers = n => [...ix.persone.values()].find(p => p.nome === n);   // pesi: Alfa 1,35, Beta 1,05 (0,20 con quota non letta), Gamma 0,20
+t('un colore per persona: i terreni in comune hanno quello di chi ha più terra', col('Z999_|1|10') === col('Z999_|1|11') && col('Z999_|1|10') === col('Z999_|2|5') && col('Z999_|2|6') === col('Z999A|3|8') && col('Z999_|1|10') !== col('Z999_|2|6') && col('Z999_|2|7') === P.SENZA, ix.gruppi);
+t('colore della persona, anche nell\'elenco; chi non è mai capofila ha quello del suo terreno più grande (usufrutto di Beta)', pers('PROVA ALFA').colore === col('Z999_|1|10') && di('PROVA BETA').colore === col('Z999_|2|6') && pers('PRÒVA GAMMA').colore === col('Z999A|3|8'));
+t('capofila per primo, l\'usufruttuario mai davanti al proprietario', ix.per.get('Z999_|2|5').gruppo.persone[0] === 'c:' + PA.cf && ix.per.get('Z999A|3|8').gruppo.persone[0] === 'c:' + PB.cf);
+t('solo suo: intero, nuda proprietà, unico con quota non letta; no in comune e usufrutto', ['Z999_|1|10|A|1', 'Z999_|1|11|A|0', 'Z999A|3|8|B|1', 'Z999_|2|6|B|1', 'Z999A|3|8|C|0'].every(x => { const p = x.split('|'), k = p.slice(0, 3).join('|'); return P.soloSuo(ix.per.get(k), p[3] === 'A' ? 'c:' + PA.cf : p[3] === 'B' ? 'c:' + PB.cf : 'n:PROVA GAMMA') === (p[4] === '1'); }));
 t("l'indice non si rifà se cambia un altro dato dei Conti", (S.econfig = [...S.econfig, { id: 'cfg' }], P.indice() === ix));
 
 sezione('5. Ricerca e filtri');

@@ -2257,6 +2257,10 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border-ra
 .prop-leg .pp-righe { overflow: auto; overscroll-behavior: contain; min-height: 70px; }
 .prop-leg .pp-r { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 3px 4px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .prop-leg .pp-r:hover { background: rgba(255, 255, 255, .12); } .prop-leg .pp-r[aria-pressed="true"] { background: rgba(255, 255, 255, .24); font-weight: 600; }
 .prop-leg .pp-r i { width: 14px; height: 14px; } .prop-leg .pp-r span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .prop-leg .pp-r b { font-family: var(--f-mono); font-size: 11.5px; font-weight: 500; }
+.prop-leg .pp-r small { display: block; font-size: 11.5px; font-weight: 400; opacity: .75; }
+.prop-leg .pl-tit .pl-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .prop-leg .pl-tit span { white-space: nowrap; }
+.prop-leg .pp-scelto { flex: none; margin-top: 6px; padding: 6px 8px; border-radius: 5px; background: rgba(255, 255, 255, .12); font-size: 12.5px; } .prop-leg .pp-scelto > div { display: flex; align-items: center; gap: 8px; min-height: 22px; } .prop-leg .pp-scelto i { width: 14px; height: 14px; border-radius: 3px; flex: none; }
+.prop-leg .pp-az button { min-height: 32px; padding: 0 12px 0 0; border: 0; background: none; color: #FFE08A; font: inherit; text-decoration: underline; cursor: pointer; }
 .prop-leg .pp-f { margin-bottom: 6px; color: #FFE08A; } .prop-leg .pp-f button { margin-left: 6px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; min-height: 28px; }
 /* mentre si disegna, si divide, si scelgono più campi o un punto, i tocchi vanno alla mappa e ai campi, non ai proprietari */
 .mapview.has-bar .leaflet-prop-pane .leaflet-interactive, .map-pick .leaflet-prop-pane .leaflet-interactive, .pac-scegli .leaflet-prop-pane .leaflet-interactive { pointer-events: none !important; }

@@ -31,7 +31,7 @@ export const togliFiltri = () => CHIAVI.forEach(k => { UI.f[k] = ''; });
 /* ---------------- livello ---------------- */
 let mappa = null, prefs = null, salvaPrefs = () => { };
 let gruppo = null, nomi = null, legenda = null, strati = new Map(), visto = null, firma = [], ammessi = [];
-let SEL = null;        // { tipo: 'g' gruppo di comproprietari | 'p' persona | 't' terreno toccato, k }
+let SEL = null;        // { tipo: 'p' persona | 't' terreno toccato, k, da: persona scelta prima di toccare il suo terreno }
 let attesa = null;     // scelta fatta nella pagina, da mostrare appena la mappa è pronta
 let aperta = typeof innerWidth === 'undefined' || innerWidth > 600, cercato = '', inVista = false, quanti = 60;
 
@@ -76,8 +76,8 @@ function disegna(ix, f) {
     if (!t.geom) continue;
     const l = L.polygon(L.GeoJSON.coordsToLatLngs(t.geom.coordinates, t.geom.type === 'Polygon' ? 1 : 2), Object.assign({ pane: 'prop', renderer: svg, pmIgnore: true, bubblingMouseEvents: false }, stile(t, acc)));
     l.bindPopup(() => fumetto(t), { maxWidth: Math.min(300, innerWidth - 110), maxHeight: 320, className: 'pr-pop', autoPanPaddingTopLeft: L.point(16, 70), autoPanPaddingBottomRight: L.point(72, 60) });
-    l.on('popupopen', () => scegli({ tipo: 't', k: t.k }));
-    l.on('popupclose', () => { if (SEL && SEL.tipo === 't' && SEL.k === t.k) scegli(null); });
+    l.on('popupopen', () => { const p = SEL && (SEL.tipo === 'p' ? SEL : SEL.da); scegli({ tipo: 't', k: t.k, da: p && t.quote.some(q => q.p === p.k) ? p : null }); });   // toccando un terreno della persona scelta i suoi restano in evidenza
+    l.on('popupclose', () => { if (SEL && SEL.tipo === 't' && SEL.k === t.k) scegli(SEL.da || null); });
     l.addTo(gruppo); strati.set(t.k, l);
   }
   // i campi dell'azienda restano riconoscibili: contorno giallo tratteggiato sopra ai colori, senza tocco
@@ -90,43 +90,52 @@ function disegna(ix, f) {
   gruppo.addTo(mappa); colora(); scriviNomi(); disegnaLegenda();
   if (aperto && strati.has(aperto)) { const l = strati.get(aperto), p = l.getPopup(); p.options.autoPan = false; l.openPopup(); p.options.autoPan = true; }
 }
-/** Terreni (fra quelli mostrati) di una scelta: gruppo, persona, o tutti quelli dei proprietari del terreno toccato. */
+/** La persona in evidenza, se c'è. */
+const scelta = () => SEL && (SEL.tipo === 'p' ? SEL.k : SEL.da ? SEL.da.k : '') || '';
+/** Terreni (fra quelli mostrati) di una scelta: persona, o tutti quelli dei proprietari del terreno toccato. */
 function bersagli(s) {
   if (!s) return [];
-  if (s.tipo === 'g') return ammessi.filter(t => t.gruppo.k === s.k);
   if (s.tipo === 'p') return ammessi.filter(t => t.quote.some(q => q.p === s.k));
+  if (s.da) return bersagli(s.da);
   const t = visto && visto.per.get(s.k); if (!t) return [];
   const ps = new Set(t.quote.map(q => q.p)); return ammessi.filter(x => x.k === t.k || x.quote.some(q => ps.has(q.p)));
 }
 const accesi = () => SEL ? new Set(bersagli(SEL).map(t => t.k)) : null;
 function stile(t, acc) {   // da lontano bordi sottili: con quelli normali i terreni piccoli sembravano tutti bianchi
-  const c = t.gruppo.colore, vicino = mappa.getZoom() >= 15, base = { color: '#14201A', weight: vicino ? 1 : .5, opacity: .8, fillColor: c, fillOpacity: .55 };
+  // con una persona scelta tutti i suoi terreni hanno il suo colore: pieno se è solo suo, a righe se è in comune con altri
+  const p = scelta(), suo = p && acc && acc.has(t.k), c = suo ? (P.soloSuo(t, p) ? visto.persone.get(p).colore : 'url(#prRighe)') : t.gruppo.colore, vicino = mappa.getZoom() >= 15, base = { color: '#14201A', weight: vicino ? 1 : .5, opacity: .8, fillColor: c, fillOpacity: .55 };
   if (SEL && SEL.tipo === 't' && SEL.k === t.k) return { color: '#FFFFFF', weight: 4, opacity: 1, fillColor: c, fillOpacity: .8 };
   if (acc) return acc.has(t.k) ? { color: '#FFFFFF', weight: vicino ? 2 : 1, opacity: 1, fillColor: c, fillOpacity: .8 } : Object.assign(base, { opacity: .35, fillOpacity: .13 });
   return base;
 }
 function colora() {
-  const acc = accesi(), su = [];
+  righeSvg(); const acc = accesi(), su = [];
   for (const [k, l] of strati) { l.setStyle(stile(visto.per.get(k), acc)); if (acc && acc.has(k)) su.push(l); }
   if (su.length < 400) su.forEach(l => l.bringToFront());   // il bordo bianco non resta sotto alle particelle vicine
   if (SEL && SEL.tipo === 't' && strati.has(SEL.k)) strati.get(SEL.k).bringToFront();
+}
+/** Il disegno a righe dei terreni in comune, nel colore della persona scelta. */
+function righeSvg() {
+  const p = scelta() && visto.persone.get(scelta()); if (!p) return;
+  let d = document.getElementById('prRigheSvg'); if (!d) { d = document.createElement('div'); d.id = 'prRigheSvg'; d.setAttribute('aria-hidden', 'true'); d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; mappa.getContainer().appendChild(d); }
+  d.innerHTML = `<svg width="0" height="0"><defs><pattern id="prRighe" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="${p.colore}" fill-opacity=".45"/><rect width="5" height="10" fill="${p.colore}"/></pattern></defs></svg>`;
 }
 const INTERNI = new WeakMap();
 const interno = g => { let p = INTERNI.get(g); if (!p) { p = insidePoint(g); INTERNI.set(g, p); } return p; };
 /** Da vicino, il nome del proprietario scritto sulle particelle abbastanza grandi da contenerlo. */
 function scriviNomi() {
-  nomi.clearLayers(); if (mappa.getZoom() < 16) return;
+  nomi.clearLayers(); if (mappa.getZoom() < 16) return; const s = scelta();
   const vista = mappa.getBounds(); let n = 0;
   for (const [k, l] of strati) {
     const b = l.getBounds(); if (!vista.intersects(b)) continue;
     const a = mappa.latLngToLayerPoint(b.getNorthWest()), z = mappa.latLngToLayerPoint(b.getSouthEast()); if (z.x - a.x < 70 || z.y - a.y < 26) continue;
     const t = visto.per.get(k), p = interno(t.geom); if (!p || !vista.contains([p[1], p[0]])) continue;
-    L.tooltip({ permanent: true, direction: 'center', className: 'pr-nome', pane: 'propNomi', interactive: false }).setLatLng([p[1], p[0]]).setContent(esc(P.nomeGruppo(visto, t.gruppo.persone))).addTo(nomi);
+    L.tooltip({ permanent: true, direction: 'center', className: 'pr-nome', pane: 'propNomi', interactive: false }).setLatLng([p[1], p[0]]).setContent(esc(P.nomeGruppo(visto, t.gruppo.persone.includes(s) ? [s, ...t.gruppo.persone.filter(k => k !== s)] : t.gruppo.persone))).addTo(nomi);
     if (++n >= 120) break;
   }
 }
 
-function scegli(s) { SEL = s; colora(); righeLegenda(); }
+function scegli(s) { SEL = s; colora(); scriviNomi(); righeLegenda(); }
 function vaiA(s) {
   mappa.closePopup(); scegli(s);
   if (mappa.getSize().x <= 600 && aperta) { aperta = false; disegnaLegenda(); }   // sul telefono l'elenco coprirebbe i terreni
@@ -136,17 +145,23 @@ function vaiA(s) {
   if (s && s.tipo === 't') mappa.once('moveend', () => { const l = strati.get(s.k); if (l) l.openPopup(); });
   mappa.fitBounds([[b[1], b[0]], [b[3], b[2]]], { animate: false, maxZoom: 17.5, paddingTopLeft: [sin, 70], paddingBottomRight: [70, 40] });
 }
+/** Dal fumetto di un terreno: tutti i terreni di quella persona, suoi e in comune. */
+export function mostraPersona(k) {
+  if (!gruppo || !visto.persone.has(k)) return;
+  if (conFiltri()) { togliFiltri(); aggiornaProp(); }   // come "Vedi sulla mappa" dalla scheda: si devono vedere tutti
+  vaiA({ tipo: 'p', k });
+}
 /** Dalla pagina: la mappa si apre con il livello acceso e questa scelta in evidenza (null = tutti i terreni filtrati). */
 export function mostra(sel) { attesa = { sel }; }
 
 function fumetto(t) {
-  const altri = bersagli({ tipo: 't', k: t.k }).filter(x => x.k !== t.k), d = document.createElement('div');
+  const s = scelta(), da = s && t.quote.some(q => q.p === s), altri = da ? [] : bersagli({ tipo: 't', k: t.k }).filter(x => x.k !== t.k), d = document.createElement('div');
   const et = Number(t.ha || 0).toLocaleString('it-IT', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
   d.innerHTML = `<b>Fg. ${esc(t.foglio)} part. ${esc(t.particella)} · ${t.ha ? et + ' ha' : 'superficie non indicata'}</b><div class="pr-sub">${esc(t.comune)}${t.sezione ? ' sez. ' + esc(t.sezione) : ''}${t.colture.length ? ' · ' + esc(t.colture.join(', ')) : ''}</div>
     ${t.campi.map(c => `<button type="button" class="pr-pt" data-act="open" data-type="campo" data-id="${esc(c.id)}"><span>Nel tuo campo <b>${esc(c.nome || '')}</b></span>${ic('chevron-right')}</button>`).join('')}
-    ${t.titolari.map(x => `<button type="button" class="pr-pt" data-act="c-prPers" data-k="${esc(P.chiavePersona(x))}"><i style="background:${t.gruppo.colore}"></i><span><b>${esc(x.nome)}</b><small>${esc(x.diritto || 'Titolare')} · ${esc(P.testoQuota(x.quota))}</small></span>${ic('chevron-right')}</button>`).join('') || '<div class="pr-sub">La visura non riporta i titolari.</div>'}
+    ${t.titolari.map(x => `<button type="button" class="pr-pt" data-act="c-prSu" data-k="${esc(P.chiavePersona(x))}" title="Mostra tutti i suoi terreni"><i style="background:${visto.persone.get(P.chiavePersona(x)).colore}"></i><span><b>${esc(x.nome)}</b><small>${esc(x.diritto || 'Titolare')} · ${esc(P.testoQuota(x.quota))}</small></span>${ic('chevron-right')}</button>`).join('') || '<div class="pr-sub">La visura non riporta i titolari.</div>'}
     ${altri.length ? `<div class="pr-sub">Altri ${plural(altri.length, 'terreno', 'terreni')} degli stessi proprietari, ${ha(altri.reduce((s, x) => s + x.ha, 0))}: bordo bianco sulla mappa.</div>` : ''}
-    <button type="button" class="btn sm" data-act="c-prTer" data-k="${esc(t.k)}">Scheda del terreno</button>`;
+    ${t.titolari.length ? '<div class="pr-sub">Tocca un nome per vedere tutti i suoi terreni.</div>' : ''}<button type="button" class="btn sm" data-act="c-prTer" data-k="${esc(t.k)}">Scheda del terreno</button>`;
   return d;
 }
 
@@ -156,9 +171,9 @@ function disegnaLegenda() {
     legenda = L.control({ position: 'bottomleft' });
     legenda.onAdd = () => {
       const d = L.DomUtil.create('div', 'pac-leg prop-leg'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); d.addEventListener('click', clic);
-      d.innerHTML = `<button type="button" class="pl-tit" data-pp="apri">${ic('users')}<b>Proprietari</b><span></span>${ic('chevron-down', 'pl-giu')}</button>
+      d.innerHTML = `<button type="button" class="pl-tit" data-pp="apri">${ic('users')}<b class="pl-nome">Proprietari</b><span></span>${ic('chevron-down', 'pl-giu')}</button>
         <div class="pl-corpo"><div class="pp-testa"></div><input type="search" placeholder="Cerca un nome" aria-label="Cerca un proprietario nell'elenco della mappa" autocomplete="off">
-        <div class="pp-vista" role="group" aria-label="Quali proprietari"><button type="button" data-pp="tutti">Tutti</button><button type="button" data-pp="vista">Solo in vista</button></div><div class="pp-righe"></div>
+        <div class="pp-scelto" hidden></div><div class="pp-vista" role="group" aria-label="Quali proprietari"><button type="button" data-pp="tutti">Tutti</button><button type="button" data-pp="vista">Solo in vista</button></div><div class="pp-righe"></div>
         <div class="pl-stato" hidden></div><button type="button" class="pl-vai" data-act="c-prPagina">${ic('clipboard-list')}Elenco completo e filtri</button><button type="button" class="pl-vai" data-pp="spegni">${ic('x')}Togli dalla mappa</button></div>`;
       const i = d.querySelector('input'); i.value = cercato; i.addEventListener('input', () => { cercato = i.value; quanti = 60; righeLegenda(); });
       return d;
@@ -170,23 +185,26 @@ function disegnaLegenda() {
 }
 const piatto = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 function righeLegenda() {
-  if (!legenda || !visto) return; const el = legenda.getContainer(), vista = inVista ? mappa.getBounds() : null, per = new Map();
+  if (!legenda || !visto) return; const el = legenda.getContainer(), vista = inVista ? mappa.getBounds() : null, per = new Map(), su = scelta();
+  // una riga per persona con tutti i suoi terreni, anche quelli in comune (che stanno nella riga di ogni comproprietario)
   for (const t of ammessi) {
-    const l = strati.get(t.k); if (!l || (vista && !vista.intersects(l.getBounds()))) continue;
-    let g = per.get(t.gruppo.k); if (!g) per.set(t.gruppo.k, g = { g: t.gruppo, ha: 0 }); g.ha += t.ha;
+    const l = strati.get(t.k); if (!l) continue; const inV = !vista || vista.intersects(l.getBounds());
+    for (const q of t.quote) { let r = per.get(q.p); if (!r) per.set(q.p, r = { k: q.p, p: visto.persone.get(q.p), ha: 0, n: 0, soli: 0, haSoli: 0, uso: 0, haUso: 0, vista: false }); r.ha += t.ha; r.n++; if (P.soloSuo(t, q.p)) { r.soli++; r.haSoli += t.ha; } else if (!q.prop) { r.uso++; r.haUso += t.ha; } if (inV) r.vista = true; }
   }
-  const parole = piatto(cercato).split(/\s+/).filter(Boolean), tutti = x => x.g.persone.map(k => (visto.persone.get(k) || {}).nome || '').join(', ');
-  const righe = [...per.values()].filter(x => { const n = piatto(tutti(x)); return parole.every(w => n.includes(w)); }).sort((a, b) => b.ha - a.ha);
-  // cercando un comproprietario si legge il suo nome, non quello del primo intestatario
-  const primo = x => { const k = parole.length && x.g.persone.find(p => { const n = piatto((visto.persone.get(p) || {}).nome || ''); return parole.every(w => n.includes(w)); }); return k ? [k, ...x.g.persone.filter(p => p !== k)] : x.g.persone; };
-  const scelta = x => !!SEL && (SEL.tipo === 'g' ? SEL.k === x.g.k : SEL.tipo === 'p' && x.g.persone.includes(SEL.k));
-  el.querySelector('.pl-tit span').textContent = String(righe.length);
+  const parole = piatto(cercato).split(/\s+/).filter(Boolean);
+  const righe = [...per.values()].filter(x => { const n = piatto(x.p.nome); return x.vista && parole.every(w => n.includes(w)); }).sort((a, b) => b.ha - a.ha || a.p.nome.localeCompare(b.p.nome, 'it'));
+  const comuni = x => x.n - x.soli - x.uso, conta = x => [x.soli ? `${x.soli} ${x.soli === 1 ? 'suo' : 'suoi'}` : '', comuni(x) ? `${comuni(x)} in comune` : '', x.uso ? `${x.uso} in usufrutto o uso` : ''].filter(Boolean).join(', ');
+  const righeCol = c => `repeating-linear-gradient(135deg, ${c} 0 3px, rgba(255, 255, 255, .35) 3px 6px)`;
+  const R = su && per.get(su); el.querySelector('.pl-nome').textContent = R ? R.p.nome : 'Proprietari';
+  el.querySelector('.pl-tit span').textContent = R ? `${nf(R.ha, 2)} ha` : String(righe.length);
+  const box1 = el.querySelector('.pp-scelto'); box1.hidden = !R;
+  box1.innerHTML = R ? `${R.soli ? `<div><i style="background:${R.p.colore}"></i>Solo suoi: ${R.soli}, ${ha(R.haSoli)}</div>` : ''}${comuni(R) ? `<div><i style="background:${righeCol(R.p.colore)}"></i>In comune: ${comuni(R)}, ${ha(R.ha - R.haSoli - R.haUso)}</div>` : ''}${R.uso ? `<div><i style="background:${righeCol(R.p.colore)}"></i>Solo usufrutto o uso: ${R.uso}, ${ha(R.haUso)}</div>` : ''}<div class="pp-az"><button type="button" data-act="c-prPers" data-k="${esc(R.k)}">Apri la scheda</button><button type="button" data-pp="tuttiP">Mostra tutti</button></div>` : '';
   el.querySelector('.pp-testa').innerHTML = conFiltri() ? `<div class="pp-f">Vedi solo i terreni filtrati (${nf(ammessi.length, 0)})<button type="button" data-act="c-prReset">Togli i filtri</button></div>` : '';
   el.querySelectorAll('.pp-vista button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.pp === 'vista') === inVista)));
-  const box = el.querySelector('.pp-righe'), su = box.scrollTop;
-  box.innerHTML = righe.length ? righe.slice(0, quanti).map(x => `<button type="button" class="pp-r" data-pp="gruppo" data-k="${esc(x.g.k)}" aria-pressed="${scelta(x)}" title="${esc(tutti(x))}"><i style="background:${x.g.colore}"></i><span>${esc(P.nomeGruppo(visto, primo(x)))}</span><b>${nf(x.ha, 2)}</b></button>`).join('')
+  const box = el.querySelector('.pp-righe'), alto = box.scrollTop;
+  box.innerHTML = righe.length ? righe.slice(0, quanti).map(x => `<button type="button" class="pp-r" data-pp="persona" data-k="${esc(x.k)}" aria-pressed="${x.k === su}"><i style="background:${x.p.colore}"></i><span>${esc(x.p.nome)}<small>${conta(x)}</small></span><b>${nf(x.ha, 2)}</b></button>`).join('')
     + (righe.length > quanti ? `<button type="button" class="pl-vai" data-pp="altri">Mostra altri (${righe.length - quanti})</button>` : '') : `<p>${inVista ? 'Nessun proprietario in questa zona.' : 'Nessun proprietario trovato sulla mappa.'}</p>`;
-  box.scrollTop = su;
+  box.scrollTop = alto;
 }
 function clic(e) {
   const b = e.target.closest('[data-pp]'); if (!b) return; const a = b.dataset.pp;
@@ -195,9 +213,10 @@ function clic(e) {
   if (a === 'tutti' || a === 'vista') { inVista = a === 'vista'; quanti = 60; righeLegenda(); }
   if (a === 'altri') { quanti += 100; righeLegenda(); }
   if (a === 'spegni') accendi(false);
-  if (a === 'gruppo') {
+  if (a === 'tuttiP') { mappa.closePopup(); scegli(null); }
+  if (a === 'persona') {
     if (b.getAttribute('aria-pressed') === 'true') { mappa.closePopup(); scegli(null); return; }
-    vaiA({ tipo: 'g', k: b.dataset.k });
+    vaiA({ tipo: 'p', k: b.dataset.k });
   }
 }
 /** Accende o spegne il livello (pulsante della mappa). Le superfici PAC si spengono: i colori si coprirebbero. */

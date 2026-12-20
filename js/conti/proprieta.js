@@ -132,12 +132,31 @@ export function indice() {
       gr.ha += t.ha; gr.n++; t.gruppo = gr;
     }
   }
-  const ord = [...gruppi.values()].sort((a, b) => b.ha - a.ha || a.k.localeCompare(b.k)); let i = 0;
-  for (const g of ord) g.colore = g.k === '-' ? SENZA : coloreN(i++);
+  const ord = [...gruppi.values()].sort((a, b) => b.ha - a.ha || a.k.localeCompare(b.k));
+  colora(terreni, persone, ord);
   terreni.sort(perPosto);
   const v = { terreni, per: new Map(terreni.map(t => [t.k, t])), persone, gruppi: ord };
   mem = { fonti, v }; return v;
 }
+/** Un colore per persona, non per combinazione di comproprietari: i terreni in comune prendono il colore del capofila, cioè del
+ *  comproprietario con più terra (interi + quote; una quota non nota vale in parti uguali), così stanno con quelli solo suoi.
+ *  Chi non è mai capofila ha il colore con cui si vede il suo terreno più grande. g.persone comincia dal capofila. */
+function colora(terreni, persone, gruppi) {
+  for (const p of persone.values()) { p.peso = 0; p.colore = ''; }
+  for (const t of terreni) { const n = t.quote.filter(q => q.prop).length; for (const q of t.quote) if (q.prop) persone.get(q.p).peso += t.ha * (q.q === null ? 1 / n : q.q); }
+  const prima = (a, b) => persone.get(b).peso - persone.get(a).peso || a.localeCompare(b), capi = new Set();
+  for (const g of gruppi) {
+    // chi ha solo l'usufrutto non fa da capofila se c'è un proprietario: basta che lo sia in un terreno del gruppo
+    const pr = new Set(); if (g.persone.length > 1) for (const t of terreni) if (t.gruppo === g) t.quote.forEach(q => { if (q.prop) pr.add(q.p); });
+    g.persone.sort((a, b) => Number(pr.has(b)) - Number(pr.has(a)) || prima(a, b)); if (g.persone.length) capi.add(g.persone[0]);
+  }
+  [...capi].sort(prima).forEach((k, i) => { persone.get(k).colore = coloreN(i); });
+  for (const g of gruppi) g.colore = g.persone.length ? persone.get(g.persone[0]).colore : SENZA;
+  for (const t of [...terreni].sort((a, b) => b.ha - a.ha)) for (const q of t.quote) { const p = persone.get(q.p); if (!p.colore) p.colore = t.gruppo.colore; }
+}
+/** Il terreno è solo di questa persona (per intero, o unico proprietario con la quota non letta); altrimenti è in comune o in usufrutto. */
+export const soloSuo = (t, k) => t.quote.some(q => q.p === k && (q.intera || (q.prop && t.stato === 'ignota')));
+
 const num = new Intl.Collator('it', { numeric: true });
 const perPosto = (a, b) => num.compare(a.comune, b.comune) || num.compare(a.sezione, b.sezione) || num.compare(a.foglio, b.foglio) || num.compare(a.particella, b.particella);
 
@@ -227,8 +246,8 @@ export function elenco(ix, { q = '', comune = '', foglio = '', tipo = '', coltur
     let preso = false;
     for (const o of t.quote) {
       const p = ix.persone.get(o.p); if (!cerca(p)) continue;
-      preso = true; let r = righe.get(o.p); if (!r) righe.set(o.p, r = { k: o.p, nome: p.nome, cf: p.cf, n: 0, nInt: 0, haInt: 0, nCom: 0, haCom: 0, haQuota: 0, haTot: 0, nUso: 0, nIgn: 0, haIgn: 0, ignote: 0, nMio: 0, haMio: 0, vic: '', comuni: new Map(), colori: new Map(), terreni: [] });
-      r.n++; r.terreni.push(t); r.comuni.set(t.comune, (r.comuni.get(t.comune) || 0) + 1); r.colori.set(t.gruppo.colore, (r.colori.get(t.gruppo.colore) || 0) + t.ha);
+      preso = true; let r = righe.get(o.p); if (!r) righe.set(o.p, r = { k: o.p, nome: p.nome, cf: p.cf, n: 0, nInt: 0, haInt: 0, nCom: 0, haCom: 0, haQuota: 0, haTot: 0, nUso: 0, nIgn: 0, haIgn: 0, ignote: 0, nMio: 0, haMio: 0, vic: '', comuni: new Map(), colore: p.colore, terreni: [] });
+      r.n++; r.terreni.push(t); r.comuni.set(t.comune, (r.comuni.get(t.comune) || 0) + 1);
       if (t.vic === 'mio') { r.nMio++; r.haMio += t.ha * t.parte; }
       if (t.vic && ORD_VIC[t.vic] < ORD_VIC[r.vic]) r.vic = t.vic;
       if (!o.prop) r.nUso++;
@@ -240,7 +259,7 @@ export function elenco(ix, { q = '', comune = '', foglio = '', tipo = '', coltur
     if (preso) dentro.push(t);
   }
   const out = [...righe.values()];
-  for (const r of out) { for (const k of ['haInt', 'haCom', 'haQuota', 'haIgn', 'haMio']) r[k] = r4(r[k]); r.haTot = r4(r.haInt + r.haQuota); r.colori = [...r.colori].sort((a, b) => b[1] - a[1]).map(x => x[0]); r.comuni = [...r.comuni].sort((a, b) => b[1] - a[1]).map(x => x[0]); }
+  for (const r of out) { for (const k of ['haInt', 'haCom', 'haQuota', 'haIgn', 'haMio']) r[k] = r4(r[k]); r.haTot = r4(r.haInt + r.haQuota); r.comuni = [...r.comuni].sort((a, b) => b[1] - a[1]).map(x => x[0]); }
   const nome = (a, b) => a.nome.localeCompare(b.nome, 'it');
   out.sort(ordine === 'nome' ? nome : ordine === 'n' ? (a, b) => b.n - a.n || nome(a, b) : (a, b) => b.haTot - a.haTot || b.haCom - a.haCom || nome(a, b));
   // totali generali sui terreni, non sulle persone: un terreno di sei fratelli conta una volta sola
