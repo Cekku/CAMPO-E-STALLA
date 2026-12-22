@@ -1,7 +1,34 @@
-# Sito di prova e uscite raggruppate (proposta del 26/11/2026, da attivare con Marco)
+# Sito di prova e uscite raggruppate
 
 Scopo: le novità si provano prima su un secondo indirizzo; il sito vero (quello che usano tutti, anche l'APK)
 cambia **una volta alla settimana**, e subito solo per le correzioni urgenti.
+
+## Com'è fatto (dal 22/12/2026)
+
+Marco ha creato l'account Cloudflare. **Il sito di prova usa solo dati finti** ed è staccato dal Supabase dell'azienda
+(la proposta di novembre, qui sotto, prevedeva gli stessi dati: superata). I dati di prova si caricano con
+"Prova con dati di esempio" nella prima pagina e restano nel browser che li ha caricati.
+
+- `prepara.mjs` copia i file del sito in `_sito-prova/` (fuori da git) e cambia solo la copia: `js/config.js` vuoto,
+  `cloudConfig()` sempre `null`, etichetta "SITO DI PROVA" con versione e commit, nome "Hub PROVA" per l'icona,
+  `VERSION` del service worker con il commit (una copia nuova a ogni invio), niente `./index.html` (Cloudflare lo rimanda a `/`).
+- Seconda barriera: `_headers` con la Content-Security-Policy. Pagina e service worker parlano solo con mappe, meteo,
+  satellite e catasto; Supabase, ponte (1236), LM Studio (1235) e Anthropic li blocca il browser. Un servizio pubblico
+  nuovo usato dall'app va aggiunto a `CONSENTITI`, altrimenti sul sito di prova non va.
+- Non si possono quindi provare lì: accesso, sincronizzazione fra dispositivi, avvisi, ponte dell'archivio, Chiedi con l'IA.
+- Se un punto da cambiare non si trova più (es. `cloudConfig` spostata) lo script esce con errore e non si pubblica niente:
+  va aggiornato lo script.
+- **Indirizzo: https://campo-e-stalla-prova.pages.dev**. Si pubblica **solo il ramo `prova`**, a ogni invio; `main` e gli altri
+  rami non arrivano a Cloudflare. Per provare una versione: unirla nel ramo `prova` (deve contenere questa cartella) e inviarlo.
+  L'etichetta rossa dice versione e commit che si stanno guardando.
+- Dopo ogni modifica a `prepara.mjs` ricontrollare la separazione: `cloudConfig()` nullo e richieste a Supabase e alla
+  porta 1236 bloccate da `connect-src` (fatto sul sito in linea il 22/12/2026).
+- Collegamento: app "Cloudflare Workers and Pages" di GitHub sull'account Cekku, limitata a questo repository (permessi
+  fissi, anche di scrittura). Si toglie da GitHub → Settings → Applications.
+- Cloudflare (progetto Pages `campo-e-stalla-prova`, piano gratuito): comando `node strumenti/sito-prova/prepara.mjs`, cartella `_sito-prova`. Il sito vero resta su GitHub Pages.
+- Prova sul PC: `node strumenti/sito-prova/prepara.mjs` e poi un server sulla cartella `_sito-prova`.
+
+## Uscite raggruppate: proposta del 26/11/2026, non attiva
 
 Niente di questa cartella è attivo: i file `.yml` sono bozze. Si attivano copiandoli in `.github/workflows/`
 dopo i passi di Marco qui sotto.
@@ -39,7 +66,7 @@ Regole per chi lavora (da mettere in CLAUDE.md all'attivazione):
 
 ## Il sito di prova usa gli stessi dati?
 
-Proposta consigliata: **sì, stesso progetto Supabase**, ma il sito di prova lo apre solo Marco (sul PC), e
+(Superata il 22/12/2026: solo dati finti, vedi sopra.) Proposta di novembre: **sì, stesso progetto Supabase**, ma il sito di prova lo apre solo Marco (sul PC), e
 mostra in alto una fascia "SITO DI PROVA" (`js/app.js`: se `location.hostname` finisce in `.pages.dev` o
 contiene `prova`). Il sito di prova ha un'origine sua: si rifà l'accesso una volta e i dati si scaricano dal
 cloud; quello che scrive arriva anche al sito vero (è il senso della prova: le novità sui dati veri).

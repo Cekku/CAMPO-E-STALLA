@@ -5,8 +5,9 @@
 // oppure numero di registrazione del fitofarmaco uguale a quello di un prodotto, oppure parole imparate (una sola
 // vincitrice, categoria della riga compatibile). Sul prodotto: codiciFatt ['Fimpronta|CODICE'], descrFatt ['Fimpronta|DESCRIZIONE'] (impronta del fornitore, non la P.IVA),
 // paroleFatt 'parole, altre parole', convFatt { 'unità fattura>unità prodotto': fattore }.
-import { N, okD } from './util.js';
+import { N, okD, maiuscolo as norm, paroleMaiuscole as parole, soloCifre as pivaN, numeroReg as regN } from './util.js';
 import { umNorm, convertiQ } from './conti/preventivi.js';
+import { leggiNumero, r2, r3 } from './numeri.js';
 
 export const NOTE = new Set(['TD04', 'TD08']);
 const DA_CLASS = 'Da classificare';
@@ -60,19 +61,13 @@ export const SERVIZIO = /\b(TRASPORT|CONTRIBUT|NOLO|NOLEGG|SPESE|SPESA|CAUZION|I
 export const SCONTO = /\b(SCONT|ABBUON|OMAGGI|PREMIO|BONUS|DIFF(ERENZA)?\.? ?(DI )?PREZZ|STORNO PREZZ|RIDUZIONE PREZZ|ADEGUAMENTO PREZZ)/;
 const RESO = /\bRES[OI]\b|\bRESTITUZ/;
 
-export const norm = s => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-const parole = s => norm(s).split(/[^A-Z0-9%]+/).filter(Boolean);
 const VUOTE = new Set(['DI', 'DA', 'DEL', 'DELLA', 'DELLO', 'DEI', 'DEGLI', 'E', 'ED', 'IN', 'PER', 'CON', 'AL', 'ALLA', 'IL', 'LA', 'LO', 'X']);
-const r3 = x => Math.round(x * 1000) / 1000;
-const r2 = x => Math.round(x * 100) / 100;
-const pivaN = s => String(s || '').replace(/\D/g, '');
 /** Fornitore: P.IVA (solo cifre) o, senza, il nome. */
 export const fornDi = f => pivaN(f && f.piva) || (f && f.controparte ? 'N:' + parole(f.controparte).join(' ') : '');
 /** Impronta del fornitore per le chiavi salvate sul prodotto (codiciFatt, descrFatt): la raccolta prodotti la vedono
  *  anche i collaboratori, e dalla P.IVA si risale al fornitore (nascosto dalla 1.59.1). FNV-1a a 32 bit, 'F' + 8 cifre esadecimali. */
 export const fornK = r => { const s = fornDi(r); if (!s) return ''; let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'F' + h.toString(16).padStart(8, '0'); };
 const numN = s => norm(s).replace(/[^A-Z0-9]/g, '').replace(/^0+(?=.)/, '');
-const regN = s => { const d = String(s || '').replace(/\D/g, ''); return d ? d.replace(/^0+/, '') || '0' : ''; };
 const fidDi = k => String(k).slice(0, String(k).lastIndexOf(':'));
 const addD = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
@@ -133,17 +128,16 @@ export const codChiave = r => { const c = norm(r.codice).replace(/\s+/g, ''); co
 export const descrK = r => { const d = descrChiave(r.descrizione); const f = fornK(r); const ws = d.split(' '); return f && d.length >= 3 && (specifiche(ws) >= 1 || ws.filter(vera).length >= 2) ? f + '|' + d : ''; };
 
 /* ---------------- quantità ---------------- */
-const numIt = s => { s = String(s); if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); return parseFloat(s.replace(',', '.')); };
 const UN = { KG: ['peso', 1], KGS: ['peso', 1], G: ['peso', 0.001], GR: ['peso', 0.001], L: ['vol', 1], LT: ['vol', 1], LITRI: ['vol', 1], LITRO: ['vol', 1], ML: ['vol', 0.001] };
 /** Peso o volume della confezione scritto nella descrizione ("SACCO 25 KG", "CONF. 4X5 LT", "KG 10").
  *  { fam: 'peso'|'vol', v (kg o litri), unica } — unica = una sola misura diversa trovata (altrimenti non è sicura). */
 export function confezione(desc) {
   const t = ' ' + descrChiave(desc) + ' '; const trov = [];
   for (const m of t.matchAll(/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:X\s*(\d+(?:[.,]\d+)?)\s*)?(KGS|KG|GR|G|ML|LT|LITRI|LITRO|L)\b/g)) {
-    const u = UN[m[3]]; const v = numIt(m[1]) * (m[2] ? numIt(m[2]) : 1) * u[1]; if (v > 0) trov.push([u[0], r3(v)]);
+    const u = UN[m[3]]; const v = leggiNumero(m[1]) * (m[2] ? leggiNumero(m[2]) : 1) * u[1]; if (v > 0) trov.push([u[0], r3(v)]);
     if (/^\s*X\s*\d/.test(t.slice(m.index + m[0].length))) trov.push(['?', 0]);   // "1 LT X 20": 20 bottiglie da 1 l o 1 l? non si sa
   }
-  for (const m of t.matchAll(/\b(KG|LT)\s+(\d+(?:[.,]\d+)?)\b(?!\s*(?:X|%|KG|LT|L)\b)/g)) { const u = UN[m[1]]; const v = numIt(m[2]); if (v > 0) trov.push([u[0], r3(v)]); }
+  for (const m of t.matchAll(/\b(KG|LT)\s+(\d+(?:[.,]\d+)?)\b(?!\s*(?:X|%|KG|LT|L)\b)/g)) { const u = UN[m[1]]; const v = leggiNumero(m[2]); if (v > 0) trov.push([u[0], r3(v)]); }
   if (!trov.length) return null;
   const div = new Set(trov.map(x => x.join(':')));
   return { fam: trov[0][0], v: trov[0][1], unica: div.size === 1 };

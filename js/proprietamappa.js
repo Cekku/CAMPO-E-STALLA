@@ -12,7 +12,7 @@ import * as P from './conti/proprieta.js';
 import { contiVisibili } from './views/conti.js';
 
 const L = /** @type {any} */ (globalThis).L;   // Leaflet, caricato da index.html prima dei moduli
-const ha = v => nf(v, 2) + ' ha';
+export const ha = v => nf(v, 2) + ' ha';
 
 /* ---------------- filtri, gli stessi per la pagina e per la mappa ---------------- */
 export const GRANDEZZE = { a: ['Fino a 0,2 ha', 0, .2], b: ['Da 0,2 a 0,5 ha', .2, .5], c: ['Da 0,5 a 1 ha', .5, 1], d: ['1 ha e oltre', 1, 0], e: ['2 ha e oltre', 2, 0] };

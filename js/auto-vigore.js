@@ -7,16 +7,14 @@
 import { S } from './state.js';
 import * as store from './store.js';
 import { registra, vai } from './automazioni.js';
-import { today, addDays, fd, nf } from './util.js';
+import { today, addDays, fd, nf, due as d2, senzaId } from './util.js';
 import { colturaAlla } from './domain.js';
 import { scene, valoriCampo } from './ndvi.js';
 import { improntaGeom } from './zone.js';
 import { valoreData, matura, inRiposo, cali, doveSceso, avvisoVivo } from './calo.js';
 
 const COL = 'satellite', GIRO = 'giro', INSIEME = 4;   // campi alla volta
-const d2 = v => v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const mappa = () => new Map(S[COL].map(x => [x.id, x]));
-const senzaId = r => { const { id, ...d } = r || {}; return d; };
 const seguiti = oggi => S.campi.filter(c => c.geom && !matura(colturaAlla(c, oggi), oggi));
 let prove = { giorno: '', n: 0 };   // giri di oggi con errori, su questo dispositivo
 const risparmio = () => !!(globalThis.navigator && navigator.connection && navigator.connection.saveData);

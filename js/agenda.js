@@ -1,6 +1,6 @@
 // Agenda dei prossimi giorni (campagna e stalla insieme) e controllo del registro dei trattamenti digitale
 import { S, get } from './state.js';
-import { esc, fd, fdPeriodo, fineDi, fdShort, weekday, today, addDays, diff, okD, N, nf, yearOf } from './util.js';
+import { esc, fd, fdPeriodo, fineDi, weekday, today, addDays, diff, okD, N, nf, yearOf } from './util.js';
 import { ic } from './icons.js';
 import { capoI, giac, campoInfo, cropOf, nomeCapoLungo } from './domain.js';
 import { righeTrattamenti } from './registro.js';

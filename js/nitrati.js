@@ -2,7 +2,8 @@
 // Valori di partenza indicativi (DM 25/02/2016 e regolamento regionale): l'utente li controlla con il tecnico e li cambia in Impostazioni.
 import { S, get } from './state.js';
 import { N, yearOf } from './util.js';
-import { cropOf, secondoOf, campoHa, capoI, COLTURE, coltureNote, prodottiOp } from './domain.js';
+import { cropOf, secondoOf, campoHa, capoI, coltureNote, prodottiOp } from './domain.js';
+import { r1 } from './numeri.js';
 
 // Limite di azoto da effluenti zootecnici, kg N per ettaro all'anno (media sulla superficie aziendale)
 export const LIMITI = { ZVN: 170, Ordinaria: 340 };
@@ -58,7 +59,6 @@ function nutrientiRiga(o, r) {
   return { n, nEff: n, nZoo: 0, p: kg * N(p.titP) / 100, k: kg * N(p.titK) / 100 };
 }
 
-const r1 = x => Math.round(x * 10) / 10;
 
 // Una riga per campo con coltura o con apporti nell'annata
 export function bilancioCampi(anno, cfg = nitConfig()) {

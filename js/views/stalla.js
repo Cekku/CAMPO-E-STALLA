@@ -1,9 +1,9 @@
 // Stalla: mandria, riproduzione, latte, razioni, sanitario, scheda del capo
 import { S, D, UI, get } from '../state.js';
 import { docsCard } from '../archivio-link.js';
-import { esc, nf, eur, fd, fdShort, sum, byDate, byName, yearOf, N, diff, today, eta, okD, plural, addDays } from '../util.js';
+import { esc, nf, eur, fd, fdShort, sum, byDate, byName, yearOf, N, diff, today, eta, okD, plural, addDays, MESI_NOMI as MESI_L, MESI as MESI_C } from '../util.js';
 import { ic } from '../icons.js';
-import { GEST, capoI, razioneInfo, giac, numCapo, nomeCapo, nomeCapoLungo } from '../domain.js';
+import { GEST, capoI, razioneInfo, numCapo, nomeCapo, nomeCapoLungo } from '../domain.js';
 import { tabs, empty, newBtn, fact, chip, exChip } from '../ui.js';
 import { latteChart, spark } from './charts.js';
 import { stalle, strutturaDetail, indiciView, capoMisure } from './stalle.js';
@@ -125,8 +125,6 @@ function latte() {
 }
 
 /* Mese per mese: litri consegnati dal registro; per il titolare anche litri, qualità e prezzo delle fatture del latte (1.66.0). */
-const MESI_C = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
-const MESI_L = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 function latteMesi(conf) {
   const y = UI.anno; const tit = contiVisibili();
   const L = D.latte.filter(l => yearOf(l.data) === y);

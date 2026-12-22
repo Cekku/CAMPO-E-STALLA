@@ -20,6 +20,7 @@ t('il nome della riga non si chiude mai', !ordineChiusura(fatt).includes(2));
 const c = col('Descrizione|Categoria|UM|Importo|', { Categoria: { comandi: true } });
 t('caselle e pulsanti restano in vista', !ordineChiusura(c).some(i => i === 1 || i === 4));
 t('una colonna vuota si chiude per prima', chiuse(col('Mese|Doc.|Costo', { Costo: { vuota: true } }), 1) === 'Costo');
+t('una colonna già tolta dalla pagina non si conta', (n => colonnaTitolo(n) === 1 && !ordineChiusura(n).includes(0))(col('Campo|Descrizione|Importo', { Campo: { nascosta: true } })));
 
 sezione('3. Celle unite');
 const g = griglia([[{ r: 2 }, {}, {}], [{}, {}], [{ c: 2 }, {}]]);

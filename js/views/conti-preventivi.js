@@ -1,10 +1,10 @@
 // Conti → Preventivi e contratti (dalla 1.36.0): confronti delle offerte di fornitura (mangimi, sementi, forniture varie)
 // fra più ditte, con il contratto in corso e con i prezzi pagati nelle fatture. Calcoli e lettura dei prezzi in conti/preventivi.js.
-import { S, UI } from '../state.js';
-import { esc, nf, fd, N, today, diff, okD } from '../util.js';
+import { UI } from '../state.js';
+import { esc, nf, fd, N, today, diff, okD, copia } from '../util.js';
 import { ic } from '../icons.js';
-import { toast, arm, openSheet, closeSheet, openForm, setUnit } from '../ui.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
+import { toast, arm, openSheet, closeSheet, openForm, setUnit, chip } from '../ui.js';
+import { tabella, bottoniExport, fmtVal, kpi, e0 } from '../conti/tabelle.js';
 import { fatture } from '../conti/dati.js';
 import * as P from '../conti/preventivi.js';
 import { btnOrig } from './conti-documenti.js';
@@ -12,14 +12,11 @@ import * as AD from './archivio-dati.js';
 
 const ST = { pc: false, sug: { q: '', sel: new Set(), L: [] } };
 const STATI = { aperto: ['Aperto', 'info'], deciso: ['Deciso', 'ok'], chiuso: ['Chiuso', ''] };
-const e2 = v => fmtVal(v, 'eur2'), e0 = v => fmtVal(v, 'eur');
+const e2 = v => fmtVal(v, 'eur2');
 const prz = (v, um) => v === null || v === undefined ? '—' : Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: v < 10 ? 3 : 2 }) + ' €/' + um;
-const kpi = (l, v, s, cls = '') => `<div class="kpi static"><span class="k-l">${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`;
-const chip = (t, lv = '') => `<span class="chip ${lv}">${esc(t)}</span>`;
 const dmy = s => (okD(s) ? fd(s) : '—');
 const segno = v => (v > 0 ? 't-ok' : v < 0 ? 't-bad' : '');
 const corrente = () => (UI.f.pv_id && P.confronto(UI.f.pv_id)) || null;
-const copia = c => JSON.parse(JSON.stringify(c));
 const ditte = () => [...new Set(fatture().filter(f => f.tipo === 'Acquisto' && f.controparte).map(f => f.controparte))].sort((a, b) => a.localeCompare(b, 'it')).slice(0, 400);
 
 export function vPreventivi() { const c = corrente(); return c ? dettaglio(c) : elenco(); }

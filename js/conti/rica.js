@@ -8,12 +8,12 @@
 // Il confronto mostra per voce: quanto dice il bilancino (CE calcolato, con i conti che ci sono finiti) e quanto dicono
 // le fatture (righe per categoria). Le scelte del titolare: categoria → voce in cfg.ricaCat ('<tipo>|<categoria>'),
 // conto del bilancino → riga del CE in cfg.contiUtente (come la tabella "Conti del bilancino").
-import { S } from '../state.js';
 import { N } from '../util.js';
 import { righe, bilancio, calc, cfg } from './dati.js';
 import { calcolaCe } from './bilancino-parse.js';
 import { centroCategoria } from './centri.js';
 import { CE } from './schema.js';
+import { r2 } from '../numeri.js';
 
 // gruppi dello schema, nell'ordine del conto economico RICA
 export const GRUPPI = [
@@ -73,7 +73,6 @@ const ORDINE_ACQ = ['bestiame', 'affitti', 'contoterzi', 'assicuraz', 'sementi',
 const ORDINE_VEN = ['latte', 'animali', 'vegetali', 'pac', 'contoterziAtt', 'connesse', 'altriProd'];
 const NOME_RIGA = Object.fromEntries(CE.filter(x => x.row).map(x => [x.row, x.l]));
 export const nomeRiga = r => NOME_RIGA[r] || ('riga ' + r);
-const r2 = v => Math.round(v * 100) / 100;
 
 /** Voce RICA di una riga del CE (con il segno con cui conta: + ricavi, − costi). */
 export function voceDiRiga(r) {
@@ -184,4 +183,3 @@ export function differenze(R, soglia = 2000) {
   return out.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
 }
 const eur = v => Math.round(v).toLocaleString('it-IT') + ' €';
-export const anniConfronto = () => [...new Set(S.bilanci.map(b => +b.id).filter(Boolean))].sort();

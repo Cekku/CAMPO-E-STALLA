@@ -3,13 +3,12 @@
 import { esc, nf } from '../util.js';
 import { ic } from '../icons.js';
 import { toast, arm } from '../ui.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
+import { tabella, bottoniExport, fmtVal, kpi } from '../conti/tabelle.js';
 import { datalistCat } from './conti-fatture.js';
 import { proposte, applica, CAT_ANIMALI } from '../conti/sistema.js';
 
 // scelte della pagina (solo in memoria): chiavi tolte dalla selezione e categorie cambiate a mano
 const SD = { no: new Set(), dopo: {} };
-const kpi = (l, v, s, cls = '') => `<div class="kpi static"><span class="k-l">${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`;
 const spunta = k => `<input type="checkbox" data-act="c-sdSel" data-k="${esc(k)}"${SD.no.has(k) ? '' : ' checked'} aria-label="Cambia questa">`;
 
 /** Numero di proposte, per "Da sistemare" in Panoramica. */

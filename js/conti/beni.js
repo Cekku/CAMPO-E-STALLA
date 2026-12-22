@@ -13,6 +13,7 @@ import { N, okD, yearOf, today, uid } from '../util.js';
 import * as store from '../store.js';
 import { righe, fatture } from './dati.js';
 import { centroCategoria } from './centri.js';
+import { r2 } from '../numeri.js';
 
 export const CATEGORIE = {
   fabbricati: { nome: 'Fabbricati e costruzioni', esempi: 'stalle, capannoni, tettoie, vasche, concimaie', cesp: 14, ce: 64, anni: 33 },
@@ -33,7 +34,6 @@ export const DURATE = [
   ['bestiame', 'Vacche da latte comprate', 5],
 ];
 
-const r2 = v => Math.round(v * 100) / 100;
 export const beni = () => S.econfig.filter(x => x.tipo === 'bene');
 export const bene = id => S.econfig.find(x => x.id === id && x.tipo === 'bene') || null;
 export const nuovoId = () => 'be-' + uid();

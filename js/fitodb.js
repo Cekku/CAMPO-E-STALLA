@@ -2,7 +2,7 @@
 // con il numero dell'ultima etichetta) oppure da un file open data CSV caricato dall'utente.
 // Resta solo su questo dispositivo: serve a compilare le schede prodotto e a segnalare prodotti revocati o scaduti.
 import { bus } from './state.js';
-import { today } from './util.js';
+import { today, numeroReg as normReg, attendi as req } from './util.js';
 
 const DBN = 'ces-fito';
 let db = null; const mem = new Map(); export const fitoMeta = { n: 0, at: null, ready: false };
@@ -10,7 +10,6 @@ let db = null; const mem = new Map(); export const fitoMeta = { n: 0, at: null, 
 function open() {
   return new Promise((res, rej) => { const r = indexedDB.open(DBN, 1); r.onupgradeneeded = () => { r.result.createObjectStore('p', { keyPath: 'nReg' }); r.result.createObjectStore('meta'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 }
-const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
 export async function initFito() {
   try {
@@ -57,7 +56,6 @@ async function salva(list, versione) {
 // Ultima etichetta autorizzata sul sito del Ministero (PDF)
 export const etichettaUrl = x => x && x.etichetta && x.etichetta.id ? 'https://www.fitosanitari.salute.gov.it/fitosanitariws_new/EtichettaServlet?id=' + encodeURIComponent(x.etichetta.id) : '';
 
-const normReg = s => { const d = String(s || '').replace(/\D/g, ''); return d ? d.replace(/^0+/, '') || '0' : ''; };
 export function fitoLookup(nReg) { const k = normReg(nReg); return k ? mem.get(k) || null : null; }
 export function fitoSearch(q, max = 30) {
   const n = String(q || '').toLowerCase().trim(); if (n.length < 2) return [];

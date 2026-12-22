@@ -1,19 +1,15 @@
 // Conti → Grafici (dalla 1.33.0): PLV, spese varie e reddito lordo standard negli anni, da dove viene la PLV,
 // spese per categoria, latte mese per mese, mandria dai controlli AIA e confronto con le altre stalle (percentili).
 import { S, UI } from '../state.js';
-import { esc, nf, N } from '../util.js';
+import { esc, nf, N, MESI_ABBR as MESI } from '../util.js';
 import { ic } from '../icons.js';
 import { righe, anniFatture, parametri, datiTecnici, calc, plvAnno, litriRiga, CAT_LATTE, CAT_PREMI } from '../conti/dati.js';
 import { rls } from '../conti/rls.js';
 import { PARAMETRI } from '../conti/analisi.js';
 import { RIF, FONTI, rifAnno, confronta } from '../conti/riferimenti.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
+import { tabella, bottoniExport, fmtVal, kpi, card, nota } from '../conti/tabelle.js';
 import { colonne, linee, barre, torta, fasce, PALETTE, COL, compatto } from '../conti/grafici.js';
 
-const MESI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
-const kpi = (l, v, s, cls = '') => `<div class="kpi static"><span class="k-l">${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`;
-const card = (titolo, icona, corpo, extra = '') => `<section class="card"><div class="card-h"><h2>${ic(icona)}${esc(titolo)}</h2>${extra}</div>${corpo}</section>`;
-const nota = t => `<p class="muted small pad-x">${t}</p>`;
 // voci del confronto con le altre stalle, nell'ordine in cui si leggono
 const CONFRONTO = ['plv_v', 'l_vacca', 'iofc_tot_vg', 'alim_plv', 'camp_plv', 'sau_v', 'utile_v', 'pareggio_contr', 'amm_int_plv', 'debito_plv', 'pfn_v'];
 const FMT = Object.fromEntries(PARAMETRI.flatMap(([, v]) => v.map(([k, l, , f]) => [k, { l, f }])));

@@ -1,6 +1,7 @@
 // Lettura dei bilancini in PDF "disegnati" (ogni lettera è una forma vettoriale, senza testo):
 // si trovano le forme, si disegna la pagina e si confronta ogni lettera con l'alfabeto di riferimento.
 import { pdfLibrary } from './pdftext.js';
+import { mediana as median } from '../numeri.js';
 
 const SCALA = 6, GW = 10, GH = 14, MARGINE_DX = 581;
 let TPL = null;
@@ -78,7 +79,6 @@ function ridimensiona(src, w, h, W2, H2) {
   for (let y = 0; y < H2; y++) { const [y0, k] = cy[y]; for (let x = 0; x < W2; x++) { let s = 0; for (let i = 0; i < k.length; i++) s += tmp[(y0 + i) * W2 + x] * k[i]; out[y * W2 + x] = clip(s); } }
   return out;
 }
-const median = a => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 
 /** Righe di segmenti di testo (come leggi_pdf di estrai_bilancino per i PDF senza testo). */
 export async function righeVettoriali(bytes) {

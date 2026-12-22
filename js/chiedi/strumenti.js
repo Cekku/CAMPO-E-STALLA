@@ -2,11 +2,10 @@
 // Ogni strumento usa i calcoli che l'app ha già (conto economico, centri, salute, stalla, agenda…) e restituisce
 // solo un riassunto in JSON. Tutti in sola lettura. Quelli con conti: true esistono solo per il titolare (contiVisibili).
 import { S, D, UI, get, azienda } from '../state.js';
-import { N, today, yearOf, addDays, okD } from '../util.js';
+import { N, today, yearOf, addDays, okD, minuscolo as norm } from '../util.js';
 import { campoHa, cropOf, capoI, giac, mezzoOre, mezzoTagliando, opCosto, allAlerts } from '../domain.js';
 import { agenda } from '../agenda.js';
 
-const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const ha = (testo, cerca) => !cerca || norm(testo).includes(norm(cerca));
 const r2 = v => Math.round(N(v) * 100) / 100;
 const annoDi = a => (+a > 1990 && +a < 2100 ? +a : UI.anno);

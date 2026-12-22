@@ -1,13 +1,13 @@
 // Personale: cedolini, bilancini paghe e pagamenti; quanto è dovuto a ogni dipendente, verifica dei pagamenti e controlli
 import { S } from '../state.js';
 import * as store from '../store.js';
-import { N, okD, today, addDays, diff } from '../util.js';
-import { MESI_NOMI, verificaCedolino } from './paghe-parse.js';
+import { N, today, addDays, diff, mesePrima as mesePrec, MESI_NOMI } from '../util.js';
+import { verificaCedolino } from './paghe-parse.js';
 import { candidateFatture } from './banca.js';
 import { competenzaDaCausale, competenzeDaCausale } from './bonifici-parse.js';
 import { scartato } from './scarti.js';
+import { leggiNumero, r2 } from '../numeri.js';
 
-const r2 = v => Math.round(v * 100) / 100;
 export const periodo = (anno, mese) => `${anno}-${String(mese).padStart(2, '0')}`;
 export const nomeMese = p => { const [y, m] = p.split('-').map(Number); return (m === 13 ? 'Tredicesima' : m === 14 ? 'Quattordicesima' : MESI_NOMI[m - 1]) + ' ' + y; };
 export const meseCorto = p => { const [y, m] = p.split('-').map(Number); return (m > 12 ? (m === 13 ? '13ª' : '14ª') : MESI_NOMI[m - 1].slice(0, 3)) + ' ' + String(y).slice(2); };
@@ -19,7 +19,6 @@ const inizioPeriodo = p => { const [y, m] = p.split('-').map(Number); const mm =
 // mese reale di pagamento: tredicesima a dicembre, quattordicesima a giugno
 const meseRif = p => { const [y, m] = p.split('-').map(Number); return m === 13 ? `${y}-12` : m === 14 ? `${y}-06` : p; };
 const meseSucc = p => { const [y, m] = p.split('-').map(Number); return m >= 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; };
-const mesePrec = p => { const [y, m] = p.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
 
 export const TIPI_PAG = { stipendio: 'Stipendio', anticipo: 'Anticipo sullo stipendio', prestito: 'Prestito al dipendente', rimborso: 'Restituzione di un prestito', f24: 'F24 (ritenute IRPEF)', contributi: 'Contributi INPS agricoli', fondo: 'Fondo pensione (TFR)', altro: 'Altro' };
 export const CON_DIP = new Set(['stipendio', 'anticipo', 'prestito', 'rimborso']);
@@ -57,7 +56,6 @@ export const pagamenti = () => dati().pag;
 export const prestiti = () => dati().pre;
 /** Pagamenti abbinati agli stipendi in modo non sicuro (eccedenza, mese pagato in parte, mese della causale ambiguo). */
 export const dubbiAbbinamento = () => dati().dab;
-export const anniPaghe = () => [...new Set(dati().per.map(p => +p.slice(0, 4)))].sort();
 
 // nome confrontabile: parole maiuscole in ordine alfabetico ("Rossi Mario" = "MARIO ROSSI")
 export const nomeChiave = n => String(n || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' ');
@@ -512,7 +510,7 @@ export async function salvaBilancinoPaghe(x) {
 }
 
 /* ---------------- movimenti bancari (CSV o Excel della banca) ---------------- */
-const parseImp = s => { if (typeof s === 'number') return s; s = String(s ?? '').trim().replace(/\s|€|EUR/gi, ''); if (!s) return null; let neg = false; if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); } if (/-$/.test(s)) { neg = true; s = s.slice(0, -1); } if (/^[+-]/.test(s)) { neg = s[0] === '-'; s = s.slice(1); } if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, ''); else if (s.includes(',')) s = s.replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); const v = parseFloat(s); return isFinite(v) ? (neg ? -v : v) : null; };
+const parseImp = s => leggiNumero(s, { resto: true });
 const parseData = v => {
   if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5).toISOString().slice(0, 10);
   const s = String(v ?? '').trim(); let m;

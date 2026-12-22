@@ -4,14 +4,13 @@
 //  - gasolio-mezzi: scarico del gasolio dei lavori con le ore, dal consumo l/h imparato dai rifornimenti o scritto nel libretto.
 import { S } from './state.js';
 import * as store from './store.js';
-import { fd, nf, uid, today, plural } from './util.js';
+import { fd, nf, uid, today, plural, senzaId } from './util.js';
 import { registra, controllaPonte } from './automazioni.js';
 import { capoI } from './domain.js';
 import { contiVisibili } from './views/conti.js';
 import * as SA from './siallevauto.js';
 import * as G from './gasolio.js';
 
-const senzaId = r => { const { id, ...d } = r || {}; return d; };
 const cfgDi = id => S.config.find(c => c.id === id) || null;
 const nomeCapo = c => (c ? c.nome || (c.numero ? 'n. ' + c.numero : '') || c.matricola || 'capo' : 'capo');
 // apre una scheda dell'app come un tocco (data-act open/edit), senza dipendere da app.js

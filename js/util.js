@@ -23,7 +23,7 @@ export const fd = s => { if (!okD(s)) return '—'; const [y, m, d] = s.split('-
 // Attività su più giorni (1.48.0): `dataFine` facoltativa; fineDi = ultimo giorno, fdPeriodo = "12/10–15/10/26"
 export const fineDi = o => o && okD(o.dataFine) && o.dataFine > o.data ? o.dataFine : (o ? o.data : null);
 export const fdPeriodo = o => { const f = fineDi(o); if (!o || f === o.data) return fd(o && o.data); return (f.slice(0, 4) === o.data.slice(0, 4) ? fd(o.data).slice(0, 5) : fd(o.data)) + '–' + fd(f); };
-const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+export const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 const GIORNI = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
 export const fdLong = s => { if (!okD(s)) return '—'; const [y, m, d] = s.split('-').map(Number); return d + ' ' + MESI[m - 1] + ' ' + y; };
 export const fdShort = s => { if (!okD(s)) return '—'; const [, m, d] = s.split('-').map(Number); return d + ' ' + MESI[m - 1]; };
@@ -38,3 +38,41 @@ export const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t);
 export const lsGet = (k, d = null) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
 export const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
 export const plural = (n, s, p) => n + ' ' + (n === 1 ? s : p);
+
+/* ---------- testi: confronti senza accenti, mesi, piccole cose usate in più file (1.98.3, prima copiate in ognuno) ---------- */
+const senzaAccenti = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** "Però Sì" → "pero si" */
+export const minuscolo = s => senzaAccenti(s).toLowerCase();
+/** "Però Sì" → "PERO SI" */
+export const maiuscolo = s => senzaAccenti(s).toUpperCase();
+/** Solo parole e numeri separati da uno spazio: "Soc. Agr. Però" → "soc agr pero" */
+export const soloParole = s => minuscolo(s).replace(/[^a-z0-9]+/g, ' ').trim();
+/** Come soloParole, tutto attaccato. */
+export const compatto = s => soloParole(s).replace(/ /g, '');
+/** Parole maiuscole, anche con cifre e %: "Urea 46%" → ["UREA", "46%"] */
+export const paroleMaiuscole = s => maiuscolo(s).split(/[^A-Z0-9%]+/).filter(Boolean);
+export const soloCifre = s => String(s || '').replace(/\D/g, '');
+/** Numero di registrazione senza zeri davanti ("" se manca). */
+export const numeroReg = s => { const d = soloCifre(s); return d ? d.replace(/^0+/, '') || '0' : ''; };
+export const MESI_MIN = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+export const MESI_NOMI = MESI_MIN.map(m => m[0].toUpperCase() + m.slice(1));
+export const MESI_ABBR = MESI.map(m => m[0].toUpperCase() + m.slice(1));
+/** "2026-01" → "2025-12" */
+export const mesePrima = m => { const [y, k] = m.split('-').map(Number); return k === 1 ? `${y - 1}-12` : `${y}-${String(k - 1).padStart(2, '0')}`; };
+/** "2026-12-22" → "22/12/2026" */
+export const dataIntera = d => String(d || '').split('-').reverse().join('/');
+/** "2026-12-22T10:54…" → "22/12/26 alle 11:54" */
+export const dataOra = iso => { const d = new Date(iso); return isNaN(d) ? '' : fd(iso.slice(0, 10)) + ' alle ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
+/** Numero con sempre due decimali ("1.234,50"). */
+export const due = v => v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Come due, con €; "—" se manca. */
+export const euroDue = v => (v == null ? '—' : due(Number(v)) + ' €');
+/** Impronta breve di un testo (FNV-1a), per gli id: non cambiarla, gli id già salvati ne dipendono. */
+export const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
+export const copia = c => JSON.parse(JSON.stringify(c));
+export const senzaId = r => { const { id, ...d } = r || {}; return d; };
+export const base64 = b => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+/** Risposta di IndexedDB come promessa. */
+export const attendi = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+export const valoreDi = id => (document.getElementById(id) || {}).value || '';
+export const ordineNumeri = new Intl.Collator('it', { numeric: true });

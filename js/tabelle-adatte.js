@@ -1,4 +1,4 @@
-// Tabelle che stanno nello schermo senza scorrere di lato (1.99.0, chiesto da Marco il 22/12/2026).
+// Tabelle che stanno nello schermo senza scorrere di lato (1.99.1, chiesto da Marco il 22/12/2026).
 // Vale per ogni .tablewrap / .ch-tab, anche nelle finestre, e solo se la tabella è più larga del suo riquadro:
 //   1. si stringe: intestazioni e testi a capo, meno margini (.tw-stretta), intestazione ferma in alto;
 //   2. sul computer, se non basta, le colonne meno importanti si chiudono: la freccia sulla riga le apre sotto;
@@ -20,8 +20,8 @@ const pulito = s => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /** Colonna che dà il nome alla riga. cols: [{ h, vuota, comandi, periodo }] */
 export function colonnaTitolo(cols) {
-  for (const re of TITOLI) { const i = cols.findIndex(c => !c.vuota && !c.comandi && re.test(pulito(c.h))); if (i >= 0) return i; }
-  return Math.max(0, cols.findIndex(c => pulito(c.h) && !c.vuota));
+  for (const re of TITOLI) { const i = cols.findIndex(c => !c.nascosta && !c.vuota && !c.comandi && re.test(pulito(c.h))); if (i >= 0) return i; }
+  return Math.max(0, cols.findIndex(c => pulito(c.h) && !c.vuota && !c.nascosta));
 }
 /** Colonne che si possono chiudere, dalla meno importante. Mai il titolo né quelle con caselle o pulsanti senza nome. */
 export function ordineChiusura(cols, titolo = colonnaTitolo(cols)) {
@@ -30,7 +30,7 @@ export function ordineChiusura(cols, titolo = colonnaTitolo(cols)) {
     const h = pulito(c.h), s = SECONDARIE.findIndex(re => re.test(h)); if (s >= 0) return s;
     return (IMPORTANTI.test(h) ? 2000 : c.periodo ? 1500 : 1000) - i;   // a parità, prima quelle a destra
   };
-  return cols.map((c, i) => ({ i, c })).filter(({ i, c }) => i !== titolo && !c.comandi && (c.vuota || pulito(c.h))).map(x => ({ i: x.i, p: peso(x.c, x.i) })).sort((a, b) => a.p - b.p).map(x => x.i);
+  return cols.map((c, i) => ({ i, c })).filter(({ i, c }) => i !== titolo && !c.comandi && !c.nascosta && (c.vuota || pulito(c.h))).map(x => ({ i: x.i, p: peso(x.c, x.i) })).sort((a, b) => a.p - b.p).map(x => x.i);
 }
 /** Colonna di ogni cella, contando celle unite (rowspan, colspan). righe: [[{ r, c }]] → [[colonna]] */
 export function griglia(righe) {
@@ -55,7 +55,7 @@ const nomeCol = th => (th.textContent || '').replace(/\s+/g, ' ').trim();
 
 function leggi(t) {
   const testa = t.tHead && t.tHead.rows[t.tHead.rows.length - 1]; if (!testa || [...testa.cells].some(c => c.colSpan > 1 || c.rowSpan > 1)) return null;
-  const cols = [...testa.cells].map(th => ({ th, h: nomeCol(th), celle: [], vuota: true, comandi: false, lungo: 0 }));
+  const cols = [...testa.cells].map(th => ({ th, h: nomeCol(th), celle: [], vuota: true, comandi: false, lungo: 0, nascosta: getComputedStyle(th).display === 'none' }));   // nascosta: tolta dalla pagina (Proprietari), non da noi
   const righe = [];
   for (const b of [...t.tBodies, ...(t.tFoot ? [t.tFoot] : [])]) {
     const trs = [...b.rows], g = griglia(trs.map(tr => [...tr.cells].map(c => ({ r: c.rowSpan, c: c.colSpan }))));
@@ -76,6 +76,7 @@ function leggi(t) {
   if (!righe.length) return null;
   const niente = !cols.some(c => c.celle.length);   // solo "Nessun dato": le colonne non sono da chiudere
   cols.forEach(c => { c.periodo = MESE.test(c.h); if (niente) c.vuota = false; });
+  righe.forEach(r => { if (!r.unica) r.celle.forEach(c => { if (cols[c.i].nascosta) c.td.classList.add('tw-via'); }); });
   return { cols, righe, unite: righe.some(r => r.celle.some(x => x.td.rowSpan > 1)) };
 }
 
@@ -84,7 +85,7 @@ function pulisci(w, t) {
   w.querySelectorAll('.tw-det').forEach(tr => chiudi(tr.previousElementSibling, tr));
   w.querySelectorAll('.tw-piu, .tw-bar').forEach(x => x.remove());
   if (t) t.querySelectorAll('[data-cs]').forEach(td => { td.colSpan = +td.dataset.cs; delete td.dataset.cs; });
-  if (t) t.querySelectorAll('.tw-no, .tw-lungo, .tw-corto, .tw-tit, .tw-vuota').forEach(x => x.classList.remove('tw-no', 'tw-lungo', 'tw-corto', 'tw-tit', 'tw-vuota'));
+  if (t) t.querySelectorAll('.tw-no, .tw-lungo, .tw-corto, .tw-tit, .tw-vuota, .tw-via, .tw-posto, .tw-aperta').forEach(x => x.classList.remove('tw-no', 'tw-lungo', 'tw-corto', 'tw-tit', 'tw-vuota', 'tw-via', 'tw-posto', 'tw-aperta'));
 }
 
 function barra(w, t, chiuse, cols, schede, intera) {
@@ -112,7 +113,7 @@ function barra(w, t, chiuse, cols, schede, intera) {
 function piu(r, titolo, chiuse, schede) {
   if (r.unica) return;
   const nascoste = r.celle.filter(x => chiuse.has(x.i) && !x.td.classList.contains('tw-vuota')); if (!nascoste.length) return;
-  const dove = r.celle.find(x => x.i === titolo && x.td.rowSpan === 1) || r.celle.find(x => !chiuse.has(x.i) && x.td.rowSpan === 1); if (!dove) return;
+  const buona = x => x.td.rowSpan === 1 && !chiuse.has(x.i) && !/tw-(vuota|via)/.test(x.td.className), dove = r.celle.find(x => x.i === titolo && buona(x)) || r.celle.find(buona); if (!dove) return;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'tw-piu'; b.setAttribute('aria-expanded', 'false');
   const n = schede ? 'Altri dati della riga' : 'Vedi le altre colonne'; b.setAttribute('aria-label', n); b.title = n; b.innerHTML = ic('chevron-down');
   dove.td.prepend(b);
@@ -143,22 +144,23 @@ function adatta(w, st) {
   Object.assign(st, x);
   for (const c of x.cols) { if (c.lungo > 26 && !c.comandi) c.celle.forEach(td => td.classList.add('tw-lungo')); c.th.classList.toggle('tw-lungo', c.lungo > 26 && !c.comandi); }
   if (x.cols[0].lungo <= 16) x.cols[0].celle.forEach(td => td.classList.add('tw-corto'));   // mesi e date su una riga
-  if (!larga(w) && !x.cols.some(c => c.vuota && c.h)) return;
+  if (!larga(w) && !x.cols.some(c => c.vuota && c.h && !c.nascosta)) return;
   st.firma = x.cols.map(c => c.periodo ? '#' : c.h).join('|').slice(0, 200);
   if (intere().has(st.firma)) { w.classList.add('tw-largo'); if (!x.unite) w.classList.add('tw-ferma'); barra(w, t, [], x.cols, false, true); return; }
   const titolo = colonnaTitolo(x.cols), ordine = ordineChiusura(x.cols, titolo);
   const larghe = x.righe.flatMap(r => r.celle.filter(c => c.td.colSpan > 1).map(c => ({ td: c.td, da: c.i, a: c.i + c.td.colSpan })));   // totali e titoli di sezione
   const metti = i => {
+    if (!stretto && !x.cols[i].vuota) x.cols[titolo].celle.forEach(td => td.classList.add('tw-posto'));   // posto per la freccia, prima di misurare
     st.chiuse.push(i); x.cols[i].th.classList.add('tw-no'); x.righe.forEach(r => r.celle.forEach(c => { if (c.i === i && c.td.colSpan === 1 && !c.td.dataset.cs) c.td.classList.add('tw-no'); }));
     // le celle larghe coprono solo le colonne aperte: sennò resta lo spazio di quelle chiuse
     if (!stretto) for (const c of larghe) if (i >= c.da && i < c.a && c.td.colSpan > 1) { c.td.dataset.cs = c.td.dataset.cs || c.td.colSpan; c.td.colSpan--; }
   };
   x.righe.forEach(r => r.celle.forEach(({ td }) => { if (!td.textContent.trim() && !td.querySelector('input, select, textarea, button, a, svg')) td.classList.add('tw-vuota'); }));
   if (stretto) {
-    const periodi = x.cols.filter(c => c.periodo).length; let vis = x.cols.filter((c, i) => i !== titolo && !c.periodo && !c.comandi).length;
+    const periodi = x.cols.filter(c => c.periodo).length; let vis = x.cols.filter((c, i) => i !== titolo && !c.periodo && !c.comandi && !c.nascosta).length;
     for (const i of ordine) { if (x.cols[i].vuota) { metti(i); if (!x.cols[i].periodo) vis--; continue; } if (vis <= MAX_SCHEDA || x.cols[i].periodo) continue; metti(i); vis--; }
     w.classList.add('tw-schede'); if (periodi > 3) w.classList.add('tw-periodi');
-    x.righe.forEach(r => { r.celle.forEach(({ td, i }) => { if (td.colSpan === 1) td.dataset.l = x.cols[i].h; }); const q = r.celle.find(c => c.i === titolo) || r.celle.find(c => c.td.classList.contains('tw-lungo')) || r.celle[0]; if (q && !r.unica) q.td.classList.add('tw-tit'); });
+    x.righe.forEach(r => { r.celle.forEach(({ td, i }) => { if (td.colSpan === 1) td.dataset.l = x.cols[i].h; }); const piene = r.celle.filter(c => !/tw-(vuota|via|no)/.test(c.td.className)), q = piene.find(c => c.i === titolo) || piene.find(c => c.td.classList.contains('tw-lungo')) || piene[0]; if (q && !r.unica) q.td.classList.add('tw-tit'); });
   } else {
     for (const i of ordine) { if (!x.cols[i].vuota && !larga(w)) break; metti(i); }   // le vuote sempre: lasciano spazio alle altre
     scorre();
@@ -166,6 +168,7 @@ function adatta(w, st) {
   st.chiuse.sort((a, b) => a - b); const chiuse = new Set(st.chiuse);
   if (chiuse.size) x.righe.forEach(r => piu(r, titolo, chiuse, stretto));
   barra(w, t, st.chiuse, x.cols, stretto, false);
+  scorre();   // qualcosa che non va a capo, o lo spazio preso dalle frecce
 }
 
 const righeDi = t => t.querySelectorAll('tr:not(.tw-det)').length;
@@ -177,9 +180,11 @@ export function tabelleAdatte(dopo) {
     const t = w.querySelector('table'); if (!t || !w.clientWidth) continue;   // riquadro chiuso: quando si apre lo dice il ResizeObserver
     let st = stato.get(w); const n = righeDi(t);
     // 24 px: la barra di scorrimento che compare o sparisce non deve far rifare la tabella all'infinito
-    if (st && st.t === t && st.n === n && Math.abs(st.w - w.clientWidth) < 24 && (!larga(w) || w.classList.contains('tw-largo'))) continue;
+    if (st && st.t === t && st.n === n && Math.abs(st.w - w.clientWidth) < 24 && (st.giri > 2 || !larga(w) || w.classList.contains('tw-largo'))) continue;
     if (!st) { st = {}; stato.set(w, st); if (oss) oss.observe(w); }
-    Object.assign(st, { t, n, w: w.clientWidth }); adatta(w, st);
+    // stessa tabella ancora larga (caratteri arrivati dopo): si riprova due volte e poi basta, sennò il giro non finisce più
+    const uguale = st.t === t && st.n === n && Math.abs(st.w - w.clientWidth) < 24;
+    Object.assign(st, { t, n, w: w.clientWidth, giri: uguale ? st.giri + 1 : 0 }); adatta(w, st);
   }
 }
 

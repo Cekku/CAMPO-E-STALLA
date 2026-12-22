@@ -7,11 +7,8 @@ import { mezzoOre, mezzoTagliando } from '../domain.js';
 import { empty, newBtn, fact, chip, exChip } from '../ui.js';
 import { opRow } from './oggi.js';
 import { isTrattore, riepilogo } from '../trattori.js';
-import { detail as libretto } from './libretto.js';
-import { consumoTesto } from '../gasolio.js';
+import { detail as libretto, consumoFact } from './libretto.js';
 
-/** Consumo di gasolio del mezzo (scritto nella scheda o imparato dai rifornimenti). */
-export const consumoFact = m => { const c = consumoTesto(S, m); return fact('Consumo gasolio', c ? `<span class="num">${nf(c.lh, 1)} l/h</span> <small>${esc(c.nota)}</small>` : '—'); };
 
 const costoAnno = m => sum(S.manutenzioni.filter(x => x.mezzoId === m.id && yearOf(x.data) === UI.anno), x => x.costo);
 const oreAnno = m => sum(S.operazioni.filter(o => (o.mezzoId === m.id || o.attrezzoId === m.id) && yearOf(o.data) === UI.anno), o => o.ore);

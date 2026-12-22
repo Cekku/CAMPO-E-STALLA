@@ -9,11 +9,11 @@
 import { S } from './state.js';
 import { cropColorName } from './domain.js';
 import { particelleDi } from './particelle.js';
+import { leggiNumero, r4 } from './numeri.js';
+import { soloParole as norm } from './util.js';
 
-const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const num = v => { if (typeof v === 'number') return isFinite(v) ? v : null; const s = String(v ?? '').trim().replace(/\s/g, ''); if (!s) return null; const n = Number(/,/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s); return isFinite(n) ? n : null; };
+const num = v => leggiNumero(v, { decimali: true });   // ettari
 const testo = v => v == null ? '' : String(v).trim();
-const r4 = n => Math.round(n * 1e4) / 1e4;
 /** Data dal brogliaccio ("15/05/2024" o numero di Excel) in AAAA-MM-GG. */
 export function dataIso(v) {
   if (typeof v === 'number' && v > 0 && v < 2958466) return new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5).toISOString().slice(0, 10);
