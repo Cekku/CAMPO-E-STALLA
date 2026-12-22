@@ -62,6 +62,7 @@ Le note lunghe di ogni area sono in `.claude/rules/`: ognuna si carica da sola q
 | Programma per il PC | `app-pc.md` | eseguibile Electron "Cecutti Hub" |
 | App Android | `app-android.md` | APK con Capacitor, firma, Release |
 | Prove automatiche | `prove.md` | `npm test`, giro delle pagine, controllo prima del commit |
+| Sito di prova | `strumenti/sito-prova/LEGGIMI.md` | copia dell'app con dati finti su Cloudflare (https://campo-e-stalla-prova.pages.dev), dal ramo `prova`; non prova accesso, sincronizzazione, avvisi, archivio |
 | Organizzazione | `organizzazione.md` | chi fa cosa fra i modelli (sempre caricata) |
 
 Quando aggiungi una funzione nuova: le note vanno nel file della sua area (e i file nuovi nei suoi `paths:`); qui solo se cambia qualcosa che vale per tutto il progetto. **E aggiorna sempre la Guida** (`js/guida.js`, chiesto da Marco il 17/11/2026): una scheda nuova per una pagina nuova, i passi cambiati per una funzione nuova o cambiata, parole chiave per la ricerca. Un'area nuova = un file nuovo in `.claude/rules/` e una riga in questa tabella.
