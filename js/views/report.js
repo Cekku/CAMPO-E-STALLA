@@ -2,12 +2,12 @@
 // istantanea salvata (non cambia più) o dati di adesso, esportazione in Excel, CSV e stampa/PDF. reportCard() = riquadro
 // della dashboard con l'ultimo report. Azioni rp-* (rpAct, chiamata da app.js).
 import { S, UI, COLS, bus } from '../state.js';
-import { esc, nf, fd, today } from '../util.js';
+import { esc, nf, fd, today, dataOra as ora } from '../util.js';
 import { ic } from '../icons.js';
 import { toast, arm } from '../ui.js';
 import * as store from '../store.js';
 import * as R from '../report.js';
-import { tabella, registro, esporta, stampa, fmtVal } from '../conti/tabelle.js';
+import { tabella, registro, esporta, stampa, fmtVal, isNumF as num } from '../conti/tabelle.js';
 import { contiVisibili } from './conti.js';
 import { vai, numeroDubbi } from '../automazioni.js';
 
@@ -15,7 +15,6 @@ const meseOra = () => today().slice(0, 7);
 const mese = () => { const m = UI.f.rp_m; return R.okM(m) && m <= meseOra() ? m : R.meseChiuso(); };
 const conConti = () => contiVisibili() && !UI.f.rp_senzaConti;
 const Maiusc = s => s.charAt(0).toUpperCase() + s.slice(1);
-const ora = iso => { const d = new Date(iso); return isNaN(d) ? '' : fd(iso.slice(0, 10)) + ' alle ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
 
 // il report di adesso si ricalcola solo quando cambiano i dati, il mese o la scelta dei Conti
 let cache = null;
@@ -35,7 +34,6 @@ function scelto() {
 }
 
 /* ---------------- pezzi ---------------- */
-const num = f => f && f !== 'text' && f !== 'date';
 function valore(k) {
   if (k.v === null || k.v === undefined || k.v === '') return k.testo ? `<span class="k-t">${esc(k.testo)}</span>` : '—';
   if (typeof k.v !== 'number') return esc(k.v);

@@ -2,7 +2,7 @@
 import { S } from '../state.js';
 import { esc, nf, fd, uid, plural, diff, today, okD } from '../util.js';
 import { ic } from '../icons.js';
-import { openSheet, closeSheet, toast, chip } from '../ui.js';
+import { openSheet, closeSheet, toast } from '../ui.js';
 import { spark } from './charts.js';
 import { tabella, bottoniExport } from '../conti/tabelle.js';
 import * as store from '../store.js';

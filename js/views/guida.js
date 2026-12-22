@@ -1,12 +1,11 @@
 // Guida d'uso: una scheda per pagina (testi in js/guida.js), barra di ricerca e scelta dell'area.
 // La ricerca ignora maiuscole e accenti e guarda titolo, testi e parole chiave; con una ricerca le schede si aprono da sole.
 import { UI } from '../state.js';
-import { esc } from '../util.js';
+import { esc, minuscolo as norm } from '../util.js';
 import { ic } from '../icons.js';
 import { GUIDA, AREE_GUIDA } from '../guida.js';
 import { contiVisibili } from './conti.js';
 
-const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 // La scheda che spiega la pagina aperta (pulsante ? in alto): prima quella della stessa sottopagina, poi quella della pagina nell'area giusta
 export function schedaDi(tab, sub, area) {
   const c = GUIDA.filter(g => g.vai && g.vai[0] === tab && (contiVisibili() || (g.area !== 'conti' && g.area !== 'archivio' && !g.titolare)));

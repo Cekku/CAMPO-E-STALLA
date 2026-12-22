@@ -4,12 +4,12 @@ import { esc, nf, fd, N, $, $$ } from '../util.js';
 import { ic } from '../icons.js';
 import * as store from '../store.js';
 import { sync } from '../store.js';
-import { toast, closeSheet, arm, empty, tabs, openSheet } from '../ui.js';
-import { fatture, righe, regole, cfg, pivaPropria, anniFatture, anniBilancio, calc, ind, parametri, bilancio, DA_CLASSIFICARE } from '../conti/dati.js';
+import { toast, closeSheet, arm, tabs, openSheet } from '../ui.js';
+import { fatture, righe, regole, cfg, pivaPropria, anniFatture, anniBilancio, calc, ind, parametri, bilancio, DA_CLASSIFICARE, salvaCfg, letturaOk as ok } from '../conti/dati.js';
 import { REGOLE_PREDEFINITE } from '../conti/regole.js';
 import { tabella, ordina, esporta, fmtVal } from '../conti/tabelle.js';
-import { colonne, linee, barre, torta, PALETTE, COL } from '../conti/grafici.js';
-import { vFatture, vControparti, vProdotti, vCategorie, vMensile, vLatte, schedaFattura, schedaProdotto, mensili, MESI, ok, miniTabs, datalistCat, IA, daConfermare } from './conti-fatture.js';
+import { colonne, barre, torta, PALETTE, COL } from '../conti/grafici.js';
+import { vFatture, vControparti, vProdotti, vCategorie, vMensile, vLatte, schedaFattura, schedaProdotto, mensili, MESI, datalistCat, IA, daConfermare } from './conti-fatture.js';
 import { vCE, vSP, vCespiti, vIndici, vAnalisi, vIva, vControlli } from './conti-bilancio.js';
 import { vPersonale, vDipendenti, vCedolini, vPagamenti, vVerifica, vPrestiti, personaleAct, personaleChange, tabellaMovimenti, modificaRiga } from './conti-personale.js';
 import { anomalie as anomaliePaghe } from '../conti/paghe.js';
@@ -56,7 +56,6 @@ export function render() {
 }
 
 /* ---------------- panoramica ---------------- */
-function delta(a, b) { if (!a || b == null) return ''; const d = (b - a) / Math.abs(a); return `<span class="k-delta ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${nf(d * 100, 1)}% sul ${''}</span>`; }
 function kpi(l, v, s, icn = '', cls = '') { return `<div class="kpi static"><span class="k-l">${icn ? ic(icn) : ''}${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`; }
 function panoramica() {
   const y = UI.anno; const fs = fatture();
@@ -210,7 +209,6 @@ function vRegole() {
   <section class="card"><div class="card-h"><h2>Categorie usate</h2></div>${tabella('catuse', { title: 'Categorie usate', cols: [{ k: 'c', h: 'Categoria' }, { k: 'n', h: 'Righe', fmt: 'int' }], rows: [...nc.entries()].map(([c, n]) => ({ c, n })).sort((a, b) => b.n - a.n) })}</section>${datalistCat()}`;
 }
 function leggiRegole() { return $$('#regForm tbody tr').map(tr => [tr.querySelector('[name=kw]').value.trim(), tr.querySelector('[name=fo]').value.trim(), tr.querySelector('[name=cat]').value.trim(), tr.querySelector('[name=tp]').value]).filter(r => r[2] && (r[0] || r[1])); }
-async function salvaCfg(patch) { await store.put('econfig', 'cfg', Object.assign({}, cfg(), patch)); }
 
 /* ---------------- esportazione completa ---------------- */
 export async function esportaTutto(y) {
@@ -226,12 +224,13 @@ export async function esportaTutto(y) {
   } finally { UI.anno = salva; Object.keys(UI.f).forEach(k => delete UI.f[k]); Object.assign(UI.f, f0); }
 }
 import { registro } from '../conti/tabelle.js';
+import { leggiNumero } from '../numeri.js';
 const registroHas = id => registro.has(id);
 
 /* ---------------- azioni ---------------- */
 let rerender = () => { };
 export function setRerender(fn) { rerender = fn; }
-const parseIt = s => { s = String(s || '').trim().replace(/\s|€/g, ''); if (!s) return null; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); const v = parseFloat(s); return isFinite(v) ? v : null; };
+const parseIt = s => leggiNumero(s, { resto: true });
 
 async function salvaCategoria(fid, i, cat, el) {
   const f = S.fatture.find(x => x.id === fid); if (!f || !cat) return;

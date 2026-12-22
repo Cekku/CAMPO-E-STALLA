@@ -11,8 +11,9 @@
 // Niente nomi di ditte o prodotti nel codice: tutto viene dai dati di chi usa l'app.
 import { S } from '../state.js';
 import * as store from '../store.js';
-import { N, today, addDays, okD, uid, diff } from '../util.js';
+import { N, today, addDays, okD, uid, diff, maiuscolo as norm } from '../util.js';
 import { righe } from './dati.js';
+import { leggiNumero } from '../numeri.js';
 
 export const PRE = 'pv-';
 export const GENERI = {
@@ -63,7 +64,6 @@ export const convertiQ = (q, umDa, umA, v) => { const f = converti(1, umA, umDa,
 export const kgDi = (um, v) => { const b = base(um, v); return b && b[0] === 'peso' ? b[1] : null; };
 
 /* ---------------- prezzi pagati: righe delle fatture di acquisto ---------------- */
-const norm = s => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 /** Parole di ricerca della voce: alternative separate da virgola, dentro un'alternativa tutte le parole (anche come inizio di parola). */
 export function cerca(v) {
   const alt = String(v.parole || v.nome || '').split(/[,;]/).map(a => norm(a).split(/[^A-Z0-9%]+/).filter(w => w.length >= 2)).filter(a => a.length);
@@ -221,7 +221,7 @@ export function vociAgenda(T, fine) {
 
 /* ---------------- lettura dei prezzi dal testo di un preventivo ---------------- */
 const NUM = /(?:€\s*)?(\d{1,3}(?:\.\d{3})+,\d{1,4}|\d+,\d{1,4}|\d+\.\d{2,4}|\d+)(?:\s*(?:€|euro|eur)\b)?/gi;
-const num = s => { s = String(s); if (/,/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); return parseFloat(s); };
+const num = s => leggiNumero(s, { decimali: true });   // prezzi per unità: "1.250" al litro è 1,25
 const UM_RE = /(?:€|euro|eur)?\s*(?:\/|al|alla|per|a)\s*(q\.?\s?l[ie]?\.?|qli|quintale|q|t|ton\w*|tn|kg|lt|l|litr\w*|dos[ei]|sacc\w*|conf\w*|pz|cad\w*|balla|rotol\w*|bancale|ha|ettar\w*|m2|mq|m3|mc)\b/i;
 const DATA_RE = /(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/;
 const isoDa = m => { if (!m) return null; let y = +m[3]; if (y < 100) y += 2000; const mm = String(+m[2]).padStart(2, '0'), dd = String(+m[1]).padStart(2, '0'); const s = `${y}-${mm}-${dd}`; return okD(s) && +mm <= 12 && +dd <= 31 ? s : null; };

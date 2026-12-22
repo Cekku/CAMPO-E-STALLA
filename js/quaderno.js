@@ -6,7 +6,7 @@ import { S, get } from './state.js';
 import * as store from './store.js';
 import { fd, nf, N, today, addDays, okD, yearOf } from './util.js';
 import { registra } from './automazioni.js';
-import { colturaAlla, prodottiOp } from './domain.js';
+import { colturaAlla, prodottiOp, isFatto as fatto } from './domain.js';
 import { isFitoOp, FITO, operatoreDi, controlliOp } from './checks.js';
 import { meteoAlMomento, farmPosition } from './meteo.js';
 import { haTrattati, eppoDi } from './registro.js';
@@ -17,7 +17,6 @@ const prodOf = o => get('prodotti', o.prodottoId);
 export const isTrattamento = o => isFitoOp(o.tipo) || !!(prodOf(o) && FITO.includes(prodOf(o).categoria));
 // trattamenti degli ultimi 400 giorni (l'annata in corso e quella prima, che si conserva)
 const recenti = () => { const da = addDays(today(), -400); return S.operazioni.filter(o => okD(o.data) && o.data >= da && isTrattamento(o)); };
-const fatto = o => o.stato !== 'Pianificata';
 const colturaDi = o => (colturaAlla(get('campi', o.campoId) || {}, o.data) || {}).coltura || '';
 const nomeOp = o => `${(get('campi', o.campoId) || {}).nome || 'campo'} il ${fd(o.data)}${prodOf(o) ? ' (' + prodOf(o).nome + ')' : ''}`;
 const premi = (form, id) => () => {

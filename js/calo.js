@@ -4,7 +4,7 @@
 import { S } from './state.js';
 import { okD, addDays, diff, fineDi } from './util.js';
 import { colturaAlla } from './domain.js';
-import { indice, riassunto } from './ndvi.js';
+import { indice } from './ndvi.js';
 import { interni, haPunti, macchie, neve, metriPunto } from './zone.js';
 
 export const SOGLIE = {

@@ -1,7 +1,7 @@
 // Campi: i tuoi campi raggruppati per conduzione, colture per annata, costi e margini, scheda del campo
 import { S, UI, get, azienda } from '../state.js';
 import { docsCard } from '../archivio-link.js';
-import { esc, nf, eur, fd, sum, byDate, byName, yearOf, N, addDays, plural, testoSu } from '../util.js';
+import { esc, nf, eur, fd, sum, byDate, byName, yearOf, N, plural, testoSu, minuscolo as norm } from '../util.js';
 import { ic } from '../icons.js';
 import { campoInfo, campoHa, cropColor, cropColorName, cropOf, cropOra, cropColorOra, raccoltaFatta, colturaOf, secondoOf, storicoColture, rotazione } from '../domain.js';
 import { thumb, perimeterM, satSvg } from '../geo.js';
@@ -41,7 +41,6 @@ const RAGG = {
   nessuno: { l: 'Nessuno', k: () => 'Tutti i campi' },
 };
 const ORD = { nome: ['Nome', byName], ha_d: ['Più grandi prima', (a, b) => campoHa(b) - campoHa(a)], ha_c: ['Più piccoli prima', (a, b) => campoHa(a) - campoHa(b)] };
-const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const cerca = (c, q) => [c.nome, c.comune, c.gruppo, c.catasto, cropOf(c), c.conduzione].some(v => norm(v).includes(q));
 
 function elenco() {

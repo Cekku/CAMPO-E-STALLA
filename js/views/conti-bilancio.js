@@ -10,12 +10,11 @@ import { RIF, FONTI, confronta, rifAnno } from '../conti/riferimenti.js';
 import { calcolaCe } from '../conti/bilancino-parse.js';
 import { costiAnno } from '../conti/paghe.js';
 import { bilancio, calc, ind, parametri, datiTecnici, anniProspetto, fatture, cfg } from '../conti/dati.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
+import { tabella, bottoniExport, fmtVal, num2 } from '../conti/tabelle.js';
 import { btnOrig } from './conti-documenti.js';
-import { colonne, linee, COL, coloreAnno } from '../conti/grafici.js';
+import { colonne, linee, COL } from '../conti/grafici.js';
 import { vBeni } from './conti-beni.js';
 
-const num2 = v => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('it-IT', { maximumFractionDigits: 2 }));
 const inCell = (col, y, row, v, extra = '') => `<input class="cell-in" inputmode="decimal" data-act="c-val" data-col="${col}" data-y="${y}" data-row="${row}" value="${esc(num2(v))}" aria-label="Importo ${y}"${extra}>`;
 const varPct = (a, b) => (a && b != null ? (b - a) / Math.abs(a) : null);
 const fonteDot = f => (f === 'bilancino' ? '<i class="src bil" title="Dal bilancino"></i>' : f === 'excel' ? '<i class="src xls" title="Dal file Excel"></i>' : f === 'manuale' ? '<i class="src man" title="Inserito a mano"></i>' : '');

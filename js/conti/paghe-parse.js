@@ -2,21 +2,15 @@
 // e bilancino contabile del mese. Il modulo è quello a moduli fissi dei programmi paghe (es. Data Services):
 // le etichette sono stampate sul modulo, nel testo del PDF ci sono solo i valori, quindi si leggono per posizione.
 import { leggiPdf, parole } from './pdftext.js';
+import { leggiNumero, r2 } from '../numeri.js';
+import { MESI_NOMI } from '../util.js';
 
-export const MESI_NOMI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const MESE_RE = /^(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|tredicesima|quattordicesima|1[34](?:a|ª|°|\^|-?esima|-?ma)|13ma|14ma)$/i;
 const meseNum = s => { s = s.toLowerCase(); const i = MESI_NOMI.findIndex(m => m.toLowerCase() === s); if (i >= 0) return i + 1; if (/^(tredicesima|13)/.test(s)) return 13; if (/^(quattordicesima|14)/.test(s)) return 14; return null; };
 const pulisci = s => String(s || '').replace(/[\u0000-\u001f]/g, '').trim();
-const r2 = v => Math.round(v * 100) / 100;
 
 /** Numero all'italiana: "1.623,00", "12786,00", ",70", "1.177,16-" (meno in coda). */
-export function numIt(s) {
-  s = pulisci(s); if (!s) return null;
-  const neg = /-$/.test(s) || /^-/.test(s); s = s.replace(/-/g, '');
-  if (!/^[\d.]*,\d+$|^\d[\d.]*$/.test(s)) return null;
-  const v = parseFloat(s.replace(/\./g, '').replace(',', '.'));
-  return isFinite(v) ? (neg ? -v : v) : null;
-}
+export const numIt = s => leggiNumero(pulisci(s));
 const isNum = s => /^-?[\d.]*,\d{2,5}-?$/.test(pulisci(s));
 const data = s => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(pulisci(s)); if (!m || m[3] === '1900') return null; return `${m[3]}-${m[2]}-${m[1]}`; };
 

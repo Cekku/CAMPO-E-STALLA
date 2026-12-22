@@ -3,7 +3,7 @@
 // e le fatture nuove entrano da sole. Raccolta `tracciabilita` (non riservata: niente prezzi né importi).
 import { S, get, azienda } from './state.js';
 import * as store from './store.js';
-import { N, okD, addDays, uid, yearOf, esc, nf, today, fineDi } from './util.js';
+import { N, okD, addDays, uid, yearOf, esc, nf, today, fineDi, maiuscolo as norm, paroleMaiuscole as parole, copia } from './util.js';
 import { colturaAlla } from './domain.js';
 import { righe } from './conti/dati.js';
 import { umNorm, convertiQ } from './conti/preventivi.js';
@@ -11,6 +11,7 @@ import { scriviGriglia, leggiXlsx, serialeAData } from './conti/xlsx.js';
 import { scarica } from './conti/tabelle.js';
 import { nativa, stampaHtml } from './nativo.js';
 import { contiVisibili } from './views/conti.js';
+import { leggiNumero } from './numeri.js';
 
 let _ridisegna = () => {};
 /** L'app passa qui la sua funzione di ridisegno (per i cambi che toccano solo `UI`). */
@@ -22,17 +23,11 @@ export const ID_AUTO = 'tr-autoprodotti';
 const MANGIMI = /mangim|materie prime|integrat|forag|alimenti/i;
 const VUOTE = new Set(['DI', 'DA', 'DEL', 'DELLA', 'DELLO', 'DEI', 'DEGLI', 'E', 'ED', 'IN', 'PER', 'CON', 'AL', 'ALLA', 'IL', 'LA', 'LO']);
 
-const norm = s => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-const parole = s => norm(s).split(/[^A-Z0-9%]+/).filter(Boolean);
 const paroleCerca = s => parole(s).filter(w => !VUOTE.has(w));
 /** Parole di ricerca proposte dal nome del prodotto ("FARINA DI SOIA" → "FARINA SOIA"). */
 export const paroleNome = nome => paroleCerca(nome).join(' ');
 /** Numero scritto all'italiana ("6.140", "12,5") → numero, null se vuoto o non valido. */
-export function numIt(s) {
-  s = String(s ?? '').trim().replace(/\s|kg/gi, ''); if (!s) return null;
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
-  const v = parseFloat(s); return isFinite(v) ? v : null;
-}
+export const numIt = s => leggiNumero(String(s ?? '').replace(/kg/gi, ''), { resto: true });
 /** Data per la stampa: gg/mm/aaaa. */
 export const dataL = s => okD(s) ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
 
@@ -42,7 +37,6 @@ export const prodotto = id => S[COL].find(x => x.id === id && x.tipo === 'prodot
 export const impostazioni = () => Object.assign({ programma: 'Milk Collection' }, S[COL].find(x => x.id === ID_IMP) || {});
 export async function salvaImpostazioni(d) { await store.put(COL, ID_IMP, Object.assign({}, impostazioni(), d, { tipo: 'impostazioni' })); }
 async function salva(p) { const { id, ...d } = p; await store.put(COL, id, JSON.parse(JSON.stringify(d))); }
-const copia = p => JSON.parse(JSON.stringify(p));
 
 /** Nuovo prodotto (o aggiornamento di nome, parole di ricerca, silos). Ritorna l'id. */
 export async function salvaProdotto({ id, nome, parole: pr, silos }) {

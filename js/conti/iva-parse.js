@@ -1,5 +1,6 @@
 // Lettura della dichiarazione IVA annuale: file telematico (.txt/.iva) o PDF del modello
 import { leggiPdf, parole, testoPagina } from './pdftext.js';
+import { leggiNumero, mediana as median } from '../numeri.js';
 
 const righi = (p, da, a, col = 1) => { const o = []; for (let n = da; n <= a; n++) o.push([1, `${p}${n}:${col}`]); return o; };
 const ACQ_IMP = [...righi('VF', 1, 13), [1, 'VF21:1'], [1, 'VF22:1'], [1, 'VF23:1'], [-1, 'VF24:1']];
@@ -32,13 +33,9 @@ const CONTROLLI = [
 const ESSENZIALI = ['VE50:1', 'VL1:1', 'VL2:1'];
 
 export function num(s) {
-  s = String(s).trim().replace(/ /g, ''); if (!s) return null;
-  const neg = s.startsWith('-') || s.endsWith('-'); s = s.replace(/^-+|-+$/g, '');
-  let v;
-  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s) || /^\d+(,\d{1,2})?$/.test(s)) v = parseFloat(s.replace(/\./g, '').replace(',', '.'));
-  else if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s)) v = parseFloat(s.replace(/,/g, ''));
-  else return null;
-  v = neg ? -v : v; return Number.isInteger(v) ? v : Math.round(v * 100) / 100;
+  s = String(s).replace(/\s/g, '');
+  if (/^-*\d{1,3}(,\d{3})+(\.\d{1,2})?-*$/.test(s)) return leggiNumero(s.replace(/,/g, ''));   // all'inglese, anche "1,234" (qui i decimali sono al massimo due)
+  return /^-*(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?-*$/.test(s) ? leggiNumero(s) : null;
 }
 
 export function leggiTelematico(text) {
@@ -77,7 +74,6 @@ function annoDaTesto(t) {
   m = /\bIVA\s*\/?\s*(20\d\d)\b/.exec(t); if (m) return parseInt(m[1]) - 1;
   return null;
 }
-const median = a => { const s = [...a].sort((x, y) => x - y); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 
 export async function leggiIvaPdf(bytes) {
   const pagine = await leggiPdf(bytes);

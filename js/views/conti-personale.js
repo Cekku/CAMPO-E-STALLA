@@ -1,6 +1,6 @@
 // Conti → Personale: riepilogo, dipendenti, cedolini, pagamenti, verifica dei pagamenti e irregolarità
 import { S, UI } from '../state.js';
-import { esc, nf, fd, N, $, $$, today, addDays, diff } from '../util.js';
+import { esc, nf, fd, N, $, $$, today, addDays, diff, mesePrima } from '../util.js';
 import { ic } from '../icons.js';
 import * as store from '../store.js';
 import { toast, openSheet, closeSheet, arm, empty } from '../ui.js';
@@ -11,10 +11,10 @@ import * as P from '../conti/paghe.js';
 import * as PA from '../conti/personale-auto.js';
 import * as B from '../conti/banca.js';
 import { btnOrig } from './conti-documenti.js';
+import { leggiNumero, r2 } from '../numeri.js';
+import { cfg, salvaCfg } from '../conti/dati.js';
 
-const r2 = v => Math.round(v * 100) / 100;
 const eu = v => fmtVal(v, 'eur2') || '0,00 €';
-const cfg = () => S.econfig.find(x => x.id === 'cfg') || {};
 const ignorate = () => new Set(cfg().pagheIgnora || []);
 const anomalieAttive = () => { const ig = ignorate(); return P.anomalie().filter(a => !ig.has(a.testo)); };
 const nomeDip = k => (k ? P.nomeDi(k) : '');
@@ -377,15 +377,13 @@ function schedaMese(p) {
 }
 
 /* ---------------- azioni ---------------- */
-async function salvaCfg(patch) { await store.put('econfig', 'cfg', Object.assign({}, cfg(), patch)); }
-const parseIt = s => { s = String(s || '').trim().replace(/\s|€/g, ''); if (!s) return null; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const v = parseFloat(s); return isFinite(v) ? v : null; };
+const parseIt = s => leggiNumero(s, { resto: true });
 /* ---------------- estratti conto e contabili dall'archivio del PC (dalla 1.39.0) ---------------- */
 // Il ponte dell'archivio elenca i documenti della banca dell'anno (area 04: estratti conto, bonifici e contabili, distinte)
 // e passa il file all'app (GET /file): la lettura è la stessa del pulsante "Estratto conto o bonifici".
 const ARCH = { L: null, err: '', anno: null };
 const LEGGIBILI = /\.(pdf|csv|txt|xlsx|xls)$/i;
 const BANCA_TIPI = /^(estratto|bonifico|distinta|contabile|movimento)/i;
-const mesePrima = m => { const [y, mm] = m.split('-').map(Number); return mm === 1 ? `${y - 1}-12` : `${y}-${String(mm - 1).padStart(2, '0')}`; };
 /** Impronte dei documenti già letti dall'app (originali conservati o collegati, pagamenti, movimenti della banca). */
 function giaLetti() {
   const s = new Set();

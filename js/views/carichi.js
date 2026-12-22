@@ -5,8 +5,8 @@ import { ic } from '../icons.js';
 import { campoHa, colturaAlla } from '../domain.js';
 import { tabella, bottoniExport } from '../conti/tabelle.js';
 import { empty, newBtn } from '../ui.js';
+import { r1 } from '../numeri.js';
 
-const r1 = x => Math.round(x * 10) / 10;
 const dove = c => { const s = get('silos', c.siloId); return s ? s.nome : (c.destinazione || ''); };
 
 export function render() {

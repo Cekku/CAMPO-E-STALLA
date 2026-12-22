@@ -2,7 +2,7 @@
 // il loro funzionamento dentro non cambia. Le sessioni nuove aggiungono qui (o in un loro file) le loro registra().
 import { S } from './state.js';
 import * as store from './store.js';
-import { nf, fd, okD } from './util.js';
+import { fd, okD } from './util.js';
 import { registra, controllaPonte, vai } from './automazioni.js';
 import { contiVisibili } from './views/conti.js';
 import * as AU from './conti/automatico.js';

@@ -1,14 +1,14 @@
 // Conti: valuta un terreno in zona (comprare o prendere in affitto conviene?) — calcolo in js/conti/terreni.js (dalla 1.49.0)
 import { UI } from '../state.js';
-import { esc, nf, N, uid, today, fd } from '../util.js';
+import { esc, nf, N, uid, today } from '../util.js';
 import { ic } from '../icons.js';
 import { empty, toast, arm } from '../ui.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
+import { tabella, bottoniExport, fmtVal, kpi } from '../conti/tabelle.js';
 import * as T from '../conti/terreni.js';
+import { leggiNumero } from '../numeri.js';
 
-const numIt = v => { const t = String(v ?? '').trim().replace(/\s|€/g, ''); if (!t) return ''; if (t.includes(',')) return N(t.replace(/\./g, '').replace(',', '.')); if (/^\d{1,3}(\.\d{3})+$/.test(t)) return N(t.replace(/\./g, '')); return N(t); };
+const numIt = v => leggiNumero(v, { resto: true }) ?? '';
 const eu = v => v === null || v === undefined ? '—' : (Math.abs(v) < 0.5 ? '0 €' : fmtVal(v, 'eur'));
-const kpi = (l, v, s, cls = '', icn = '') => `<div class="kpi static"><span class="k-l">${icn ? ic(icn) : ''}${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`;
 const SEM = { verde: ['ok', 'circle-check', 'Conviene'], giallo: ['warn', 'circle-alert', 'Da pensarci'], rosso: ['bad', 'circle-x', 'Non conviene'], manca: ['', 'circle-help', 'Mancano dati'] };
 const semaforo = e => { const [c, i, t] = SEM[e] || SEM.manca; return `<span class="chip ${c}">${ic(i)} ${t}</span>`; };
 const corrente = () => (UI.f.vt_id && T.valutazione(UI.f.vt_id)) || null;

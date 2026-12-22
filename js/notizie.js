@@ -62,7 +62,6 @@ export async function aggiornaAdesso() {
   return j;
 }
 
-export const pcConfigurato = () => !!lsGet('ces.llm', null);
 
 /**
  * Riassunto della pagina del giorno con l'IA del PC (LM Studio tramite il ponte, come la chat Chiedi).

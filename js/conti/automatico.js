@@ -17,6 +17,7 @@
 import { S, bus } from '../state.js';
 import * as store from '../store.js';
 import { today } from '../util.js';
+import { r2 } from '../numeri.js';
 
 export const PRE = 'au-';
 export const record = imp => S.econfig.find(x => x.id === PRE + imp) || null;
@@ -27,7 +28,6 @@ const cfgAuto = () => (S.econfig.find(x => x.id === 'cfg') || {}).auto || {};
 const TIPI = /^(Fattura(-elettronica|-acconto)?|Nota-di-credito|Nota-di-addebito|Busta-paga|Bilancino-paghe|Estratto-conto|Bonifico|Distinta-bonifici|Dichiarazione-IVA|Bilancio|Elenco-fatture(-passive|-attive)?)$/;
 const EST = /^\.?(pdf|xml|p7m|zip|xlsx)$/i; // il catalogo scrive l'estensione con il punto (".pdf")
 const ORDINE = t => /^Estratto-conto$/.test(t) ? 0 : /^(Fattura|Nota)/.test(t) ? 1 : /^(Busta-paga|Bilancino-paghe)$/.test(t) ? 2 : /^(Bonifico|Distinta-bonifici)$/.test(t) ? 3 : 4;
-const r2 = v => Math.round(v * 100) / 100;
 const giorni = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
 
 /** Da quando prendere i documenti: impostazione, altrimenti il primo anno con le fatture. */

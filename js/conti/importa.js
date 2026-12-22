@@ -6,20 +6,20 @@ import { leggiFileFattura, controlloTotale } from './fatture-parse.js';
 import { leggiDichiarazioneIva, riepilogoIva, IVA_VOCI } from './iva-parse.js';
 import { leggiBilancino, interpreta, calcolaCe } from './bilancino-parse.js';
 import { leggiPdf, testoPagina } from './pdftext.js';
-import { tipoPaghe, leggiCedolini, leggiBilancinoPaghe, MESI_NOMI } from './paghe-parse.js';
+import { tipoPaghe, leggiCedolini, leggiBilancinoPaghe } from './paghe-parse.js';
 import { pareBonifico, leggiBonifici } from './bonifici-parse.js';
 import { pareEstratto } from './banca.js';
 import { unzip } from './zip.js';
 import { leggiXlsx, serialeAData, colLett } from './xlsx.js';
-import { classifica, classificaConMemoria, impara, categorie, ricordi, indiceRicordi, esempiPer, chiaveSimile, generica, REGOLE_PREDEFINITE, RETTIFICA, DA_CLASSIFICARE } from './regole.js';
+import { classificaConMemoria, impara, categorie, ricordi, indiceRicordi, esempiPer, chiaveSimile, generica, REGOLE_PREDEFINITE, RETTIFICA, DA_CLASSIFICARE } from './regole.js';
 import { cfg, regole, pivaPropria, bilancio } from './dati.js';
 import { CE, SP, CESPITI } from './schema.js';
 import { DATI } from './analisi.js';
 import { trovaElenco } from './elenco.js';
 import { venditaSbagliata, riferimenti, unisciBanca } from './sistema.js';
 import { segna } from './originali.js';
+import { MESI_NOMI } from '../util.js';
 
-const r2 = v => Math.round(v * 100) / 100;
 export function idFattura(chiave) { let h = 0x811c9dc5; for (let i = 0; i < chiave.length; i++) { h ^= chiave.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'f' + h.toString(36) + chiave.length.toString(36); }
 const lat1 = b => String.fromCharCode(...b.subarray(0, Math.min(b.length, 400)));
 

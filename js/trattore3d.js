@@ -3,6 +3,7 @@
 // Il disegno resta vivo tra un aggiornamento e l'altro della pagina: monta() sposta la stessa tela nel nuovo riquadro.
 import { COMP } from './trattori.js';
 import { esc } from './util.js';
+import { librerie } from './librerie3d.js';
 
 const BASE = new URL('../', import.meta.url).href;
 const MODELLO = BASE + 'modelli/trattore.glb';
@@ -39,11 +40,6 @@ const NOMI3D = { cofano: 'Cofano', cabina: 'Cabina', zavorra: 'Zavorra anteriore
 
 const G = { pronto: null, t: 0, tTarget: 0, sel: null, stati: {}, m: null, gruppi: {}, meshes: [], loop: false, dirty: true };
 
-function script(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Libreria 3D non caricata: controlla la connessione.')); document.head.appendChild(s); }); }
-async function librerie() {
-  if (!window.THREE) await script(BASE + 'vendor/three/three.min.js');
-  await Promise.all([THREE.GLTFLoader ? 0 : script(BASE + 'vendor/three/GLTFLoader.js'), THREE.OrbitControls ? 0 : script(BASE + 'vendor/three/OrbitControls.js'), THREE.RoomEnvironment ? 0 : script(BASE + 'vendor/three/RoomEnvironment.js')]);
-}
 const colore = v => { const s = getComputedStyle(document.documentElement).getPropertyValue(v).trim(); return new THREE.Color(s || '#888'); };
 
 // Il modello arriva con posizioni quantizzate (interi): three r128 le disegna ma tocchi e ingombri leggono gli interi grezzi

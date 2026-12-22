@@ -3,8 +3,8 @@
 // strumenti/render-stalla (LEGGIMI): nodi di primo livello sotto "stalla" = gruppi del disegno (ESISTENTE, PORTONI_INTERNI…).
 // Il file non sta nel repository (che è pubblico): si carica dall'app ed è un allegato privato dell'azienda (js/allegati.js).
 import { esc } from './util.js';
+import { librerie } from './librerie3d.js';
 
-const BASE = new URL('../', import.meta.url).href;
 
 // Gruppi mostrati nell'app: chiave → nome, nodi del modello che ne fanno parte, acceso all'apertura
 export const GRUPPI = {
@@ -28,11 +28,6 @@ const VISTE = {
 
 const G = { pronto: null, dirty: true, loop: false, gruppi: {}, meshes: [], sel: null, tetti: true };
 
-function script(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Libreria 3D non caricata: controlla la connessione.')); document.head.appendChild(s); }); }
-async function librerie() {
-  if (!window.THREE) await script(BASE + 'vendor/three/three.min.js');
-  await Promise.all([THREE.GLTFLoader ? 0 : script(BASE + 'vendor/three/GLTFLoader.js'), THREE.OrbitControls ? 0 : script(BASE + 'vendor/three/OrbitControls.js'), THREE.RoomEnvironment ? 0 : script(BASE + 'vendor/three/RoomEnvironment.js')]);
-}
 
 // Posizioni quantizzate (interi) → numeri veri, poi tutto in coordinate della scena: così i pezzi si possono unire
 function geomMondo(o) {

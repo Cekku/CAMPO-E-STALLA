@@ -4,12 +4,10 @@ import { UI } from '../state.js';
 import { esc, nf } from '../util.js';
 import { ic } from '../icons.js';
 import { anniProspetto } from '../conti/dati.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
+import { tabella, bottoniExport, fmtVal, card, nota } from '../conti/tabelle.js';
 import { linee, COL } from '../conti/grafici.js';
 import { salute, saluteMemo, haDati, serveFrase, AREE, SEMAFORO, semaforo } from '../conti/salute.js';
 
-const card = (titolo, icona, corpo, extra = '') => `<section class="card"><div class="card-h"><h2>${ic(icona)}${esc(titolo)}</h2>${extra}</div>${corpo}</section>`;
-const nota = t => `<p class="muted small pad-x">${t}</p>`;
 const cls = v => (v == null ? 'muted' : semaforo(v).cls);
 const val = (v, f) => (v == null ? '—' : fmtVal(v, f) || nf(v, 2));
 const NOME_AREA = Object.fromEntries(AREE.map(a => [a.k, a.nome]));

@@ -7,9 +7,9 @@
 //  - comunicazione obbligatoria UNILAV, contratto di lavoro o sua modifica, permesso di soggiorno (mod. 209, ricevuta
 //    postale del rinnovo), polizza (decorrenza e scadenza, periodo pagato);
 //  - descrizione della banca per la rata di un mutuo ("PAGAMENTO RATA MUTUO Mutuo n. … Rata n.… Quota capitale …").
+import { leggiNumero, r2 } from '../numeri.js';
+import { MESI_MIN as MESI } from '../util.js';
 
-const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
-const r2 = v => Math.round(v * 100) / 100;
 const pad = n => String(n).padStart(2, '0');
 /** "16/11/2026", "16.11.26", "16-11-2026" → "2026-11-16" (null se non è una data vera). */
 export function dataIt(s) {
@@ -28,7 +28,7 @@ function dataLettere(s) {
   return m ? dataOk(+m[3], MESI.indexOf(m[2]) + 1, +m[1]) : null;
 }
 /** "2.308,35" → 2308.35 */
-export const euro = s => { const v = parseFloat(String(s || '').replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')); return isFinite(v) ? r2(v) : null; };
+export const euro = s => leggiNumero(s);
 const righe = t => String(t || '').split(/\r?\n/).map(x => x.replace(/[ \t ]+/g, ' ').trim()).filter(Boolean);
 const piatto = t => String(t || '').replace(/[ \t \r\n]+/g, ' ');
 const D = '(\\d{1,2}[/.]\\d{1,2}[/.]\\d{4})';
@@ -69,8 +69,6 @@ export function leggiAvviso(t) {
 // codici tributo delle paghe (ritenute, addizionali, conguagli 730, crediti in compensazione del sostituto d'imposta)
 export const CODICI_PAGHE = new Set(['1001', '1002', '1004', '1012', '1013', '1018', '1019', '1627', '1628', '1631', '1655', '1701', '1704', '1712', '1713', '1989', '1990', '1993', '1994', '1998', '3796', '3801', '3802', '3803', '3816', '3817', '3843', '3844', '3846', '3847', '3848', '8901', '8902', '8926']);
 export const NOMI_CODICI = { 1001: 'ritenute sugli stipendi', 1004: 'ritenute sulle altre retribuzioni', 1012: 'ritenute sul TFR', 1040: 'ritenute sui compensi dei lavoratori autonomi', 1038: 'ritenute sugli interessi', 1655: 'recupero dei rimborsi 730 (a credito)', 1631: 'credito per i rimborsi 730', 1701: 'credito del bonus cuneo fiscale', 1712: 'acconto imposta sostitutiva sul TFR', 1713: 'saldo imposta sostitutiva sul TFR', 3802: 'addizionale regionale', 3847: 'acconto addizionale comunale', 3848: 'saldo addizionale comunale', 6001: 'IVA di gennaio', 6099: 'IVA annuale', 3918: 'IMU', 4001: 'IRPEF a saldo', 4033: 'primo acconto IRPEF', 4034: 'secondo acconto IRPEF' };
-const SEZIONI = { erario: 'Erario', inps: 'INPS', regioni: 'Regioni', locali: 'IMU e tributi locali', altri: 'Altri enti (INAIL)' };
-export const nomeSezione = k => SEZIONI[k] || k;
 // una riga di ogni sezione, nel modello telematico (importo in centesimi alla fine)
 const R_TEL = [
   ['erario', /^([0-9]{4}|[A-Z0-9]{4})\s+(\d{4})\s+(\d{4})\s+(\d+)$/, m => ({ codice: m[1], rif: m[2], anno: m[3], importo: +m[4] / 100 })],
@@ -86,7 +84,7 @@ const R_BANCA = [
   ['locali', new RegExp(`^([A-Z])\\s?(\\d)\\s?(\\d)\\s?(\\d)\\s+(\\w{4})\\s+(\\d{4})\\s+(\\d{4})\\s+${IMP}\\s+${IMP}$`), m => ({ comune: m[1] + m[2] + m[3] + m[4], codice: m[5], rif: m[6], anno: m[7], debito: imp2(m[8], m[9]), credito: imp2(m[10], m[11]) })],
   ['inps', new RegExp(`^(\\d{4})\\s+([A-Z]{2,5})\\s+(\\S+)\\s+(\\d{6})(?:\\s+(\\d{6}))?\\s+${IMP}\\s+${IMP}$`), m => ({ sede: m[1], causale: m[2], matricola: m[3], da: m[4], a: m[5] || '', debito: imp2(m[6], m[7]), credito: imp2(m[8], m[9]) })],
 ];
-function imp2(e, c) { return r2(+String(e).replace(/\./g, '') + +c / 100); }
+const imp2 = (e, c) => leggiNumero(e + ',' + c);
 const data8 = l => { const m = l.match(/^(\d) (\d) (\d) (\d) (\d) (\d) (\d) (\d)(?:\s+\d{5}\s+\d{5})?$/); return m ? dataOk(+(m[5] + m[6] + m[7] + m[8]), +(m[3] + m[4]), +(m[1] + m[2])) : null; };
 
 /** Modello F24. { genere: 'f24', formato, data, cf, azienda, sezioni: [{ sez, righe, debito, credito, saldo }], saldo,

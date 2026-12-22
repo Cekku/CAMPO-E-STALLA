@@ -12,16 +12,14 @@
 // Un dato non sicuro non si salva da solo: diventa un dubbio del Centro con la proposta pronta.
 import { S } from '../state.js';
 import * as store from '../store.js';
-import { N, today, addDays, diff } from '../util.js';
+import { N, today, addDays, diff, euroDue as eu, hash } from '../util.js';
 import * as P from './paghe.js';
 import * as X from './personale-doc.js';
 import { movimentiBanca } from './centri.js';
+import { r2 } from '../numeri.js';
 
-const r2 = v => Math.round(v * 100) / 100;
-const eu = v => (v == null ? '—' : Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €');
 const fdt = d => (d ? d.split('-').reverse().join('/') : '—');
 const annoOggi = () => +today().slice(0, 4);
-const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
 const senza = (r, ...k) => { const o = Object.assign({}, r); delete o.id; for (const x of k) delete o[x]; return o; };
 
 /* ================= lettura dei documenti dall'archivio del PC ================= */

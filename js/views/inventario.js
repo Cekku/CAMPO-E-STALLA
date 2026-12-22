@@ -3,13 +3,11 @@
 // (la giacenza riparte dalla quantità contata, vedi domain.js). Un prodotto lasciato vuoto non cambia, salvo la spunta "a 0".
 import { S } from '../state.js';
 import * as store from '../store.js';
-import { esc, nf, N, uid, today, okD, fd } from '../util.js';
+import { esc, nf, N, uid, today, okD, fd, minuscolo as norm, plural as quanti } from '../util.js';
 import { ic } from '../icons.js';
 import { openSheet, closeSheet, toast } from '../ui.js';
 import { CATEGORIE, giacAl } from '../domain.js';
 
-const quanti = (n, uno, tanti) => n === 1 ? '1 ' + uno : n + ' ' + tanti;
-const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 export function apri() {
   if (!S.prodotti.length) return toast('Il magazzino è vuoto: prima aggiungi i prodotti', 'err');
