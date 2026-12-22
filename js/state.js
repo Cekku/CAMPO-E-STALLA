@@ -9,7 +9,7 @@ const saved = lsGet('ces.ui', {});
 export const UI = {
   tab: 'oggi',
   area: ['stalla', 'conti'].includes(saved.area) ? saved.area : 'campagna',
-  sub: Object.assign({ campi: 'elenco', stalla: 'mandria', magazzino: 'prodotti', attivita: 'completate', conti: 'panoramica' }, saved.sub || {}),
+  sub: Object.assign({ campi: 'elenco', stalla: 'mandria', magazzino: 'prodotti', attivita: 'completate', conti: 'panoramica', notizie: 'panoramica' }, saved.sub || {}),
   view: saved.view || 'griglia',
   detail: null,
   hist: [],

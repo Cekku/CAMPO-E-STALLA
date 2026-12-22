@@ -207,7 +207,7 @@ function portali() {
   const ci = new Set(ff.map(f => String(f.url || '').toLowerCase()));
   const mancano = N.FONTI_CONSIGLIATE.filter(f => !ci.has(f.url.toLowerCase()));
   const sel = (f) => `<select data-nz="nz-argomento" data-id="${esc(f.id)}" aria-label="Argomento">${Object.entries(ARGOMENTI).map(([k, l]) => `<option value="${k}"${f.argomento === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  return `<section class="card corpo"><div class="card-h"><h2>${ic('rss')}Portali da leggere</h2><button class="btn sm primary" data-act="nz-nuova">${ic('plus')}Aggiungi</button></div>
+  return `<section class="card corpo"><div class="card-h"><h2>${ic('rss')}Portali da leggere</h2><button class="btn sm action" data-act="nz-nuova">${ic('plus')}Aggiungi</button></div>
     ${ff.length ? `<ul class="nz-portali">${ff.map(f => `<li class="${f.attiva === false ? 'off' : ''}">
       <label class="nz-on"><input type="checkbox" data-act="nz-attiva" data-id="${esc(f.id)}"${f.attiva === false ? '' : ' checked'}><span><b>${esc(f.nome || sito(f.url))}</b><small>${esc(f.url)}</small></span></label>
       ${sel(f)}<button class="btn sm ghost" data-act="nz-togli" data-id="${esc(f.id)}" aria-label="Togli ${esc(f.nome || '')}">${ic('trash-2')}</button></li>`).join('')}</ul>` : '<p class="muted">Nessun portale.</p>'}
