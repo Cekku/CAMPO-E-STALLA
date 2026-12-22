@@ -255,9 +255,12 @@ function render() {
   document.title = (t ? t + ' · ' : '') + 'Cecutti Hub';
   // Le tabelle con scorrimento proprio restano dov'erano (1.64.3): prima dopo ogni casella salvata tornavano tutte a sinistra
   const scorr = [...$('#view').querySelectorAll('.tablewrap, .ch-tab')].map(w => [w.scrollLeft, w.scrollTop]);
+  const alta = stessa ? window.scrollY : null;
   $('#view').innerHTML = r.html;
   tabelleLarghe();   // subito, non 80 ms dopo: per un attimo le tabelle lunghe si aprivano a tutta altezza e la pagina lampeggiava
   if (scorr.some(s => s[0] || s[1])) { const ws = $('#view').querySelectorAll('.tablewrap, .ch-tab'); if (ws.length === scorr.length) ws.forEach((w, i) => { w.scrollLeft = scorr[i][0]; w.scrollTop = scorr[i][1]; }); }
+  // sul telefono le schede sono più alte della tabella appena scritta: per un attimo la pagina è più corta e il telefono risalirebbe
+  if (alta !== null && Math.abs(window.scrollY - alta) > 1) window.scrollTo(0, alta);
   if (stessa) rimetti($('#view'), foto);   // testo non ancora salvato, cursore e riquadri aperti (1.98.2)
   barre();
 }
