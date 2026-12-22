@@ -23,7 +23,7 @@ Con il cloud la riservatezza è garantita dalle regole RLS in `supabase/schema.s
 - `tabelle.js`: tabelle ordinabili con esportazione **Excel / CSV / stampa-PDF**; `xlsx.js`, `zip.js` scritti a mano.
 - Fatture mancanti (`elenco.js`, vista `views/conti-verifiche.js`) e reddito lordo standard (`rls.js`): vedi `.claude/rules/conti-controllo-rls.md`.
 
-## Gruppi del Bilancio e filtri sul telefono (fase 6 del piano, 22/12/2026)
+## Gruppi del Bilancio e filtri sul telefono (1.99.3, fase 6 del piano, 22/12/2026)
 
 - Approvati da Marco sulle immagini. `BILANCIO` in `views/conti.js` = Risultati, Patrimonio, IVA, Controlli: le 14 pagine di prima, nessuna tolta. `GRUPPI[1]` si ricava da lì (lo usano il menu in alto e la barra in basso). **Una pagina nuova del Bilancio va in uno dei quattro gruppi**, oltre che in `SUBS` e `MENU`.
 - `schedeBilancio(sub)`: riga dei gruppi (`.gruppi`) e sotto le schede del gruppo; il gruppo riapre la sua ultima pagina vista (`ultimaBil`).
