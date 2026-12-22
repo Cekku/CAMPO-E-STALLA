@@ -73,8 +73,8 @@ const MENU = {
   ],
   // Notizie e mercati (1.72.0): area a parte, per tutti i membri
   notizie: [
-    ['Principale', [['notizie', 'panoramica', 'layout-dashboard', 'Panoramica'], ['notizie', 'rassegna', 'newspaper', 'Rassegna del giorno'], ['notizie', 'mercati', 'trending-up', 'Prezzi e grafici']]],
-    ['Gestione', [['notizie', 'portali', 'rss', 'Portali'], ['impostazioni', null, 'building-2', 'La mia azienda'], ['guida', null, 'circle-help', 'Guida']]],
+    ['Principale', [['notizie', 'panoramica', 'layout-dashboard', 'Panoramica'], ['notizie', 'rassegna', 'newspaper', 'Rassegna del giorno'], ['notizie', 'mercati', 'trending-up', 'Prezzi e grafici'], ['notizie', 'portali', 'rss', 'Portali']]],
+    ['Gestione', [['impostazioni', null, 'building-2', 'La mia azienda'], ['guida', null, 'circle-help', 'Guida']]],
   ],
   conti: [
     ['Principale', [['conti', 'panoramica', 'layout-dashboard', 'Panoramica'], ['conti', 'fatture', 'receipt', 'Fatture'], ['conti', 'mancanti', 'scan-search', 'Fatture mancanti'], ['conti', 'importa', 'file-up', 'Carica documenti'], ['conti', 'automatico', 'folder-open', "Dall'archivio del PC"]]],
@@ -199,7 +199,7 @@ function bnavHTML() {
 const TOP = {
   campagna: [['oggi', null, 'Dashboard'], ['campi', null, 'Campi'], ['mappa', null, 'Mappa'], ['proprieta', null, 'Proprietari'], ['attivita', null, 'Attività'], ['quaderno', null, 'Quaderno'], ['magazzino', null, 'Magazzino'], ['meteo', null, 'Meteo'], ['note', null, 'Note']],
   stalla: [['oggi', null, 'Dashboard'], ['stalla', null, 'Mandria e latte'], ['meteo', null, 'Meteo e caldo'], ['magazzino', null, 'Magazzino']],
-  notizie: [['notizie', 'panoramica', 'Panoramica'], ['notizie', 'rassegna', 'Rassegna del giorno'], ['notizie', 'mercati', 'Prezzi e grafici']],
+  notizie: [['notizie', 'panoramica', 'Panoramica'], ['notizie', 'rassegna', 'Rassegna del giorno'], ['notizie', 'mercati', 'Prezzi e grafici'], ['notizie', 'portali', 'Portali']],
   conti: [['conti', 'panoramica', 'Panoramica'], ['conti', 0, 'Fatture'], ['conti', 1, 'Bilancio'], ['conti', 2, 'Personale'], ['conti', 'importa', 'Carica documenti']],
   archivio: [['archivio', 'scaffale', 'Scaffale'], ['archivio', 'raccoglitore', 'Raccoglitori'], ['archivio', 'cerca', 'Cerca'], ['archivio', 'rivedere', 'Da rivedere']],
 };
@@ -252,7 +252,7 @@ function render() {
   let r;
   if (!UI.loaded) r = { title: '', html: '<div class="loading"><span class="spinner"></span>Carico i dati…</div>' };
   else r = (VIEWS[UI.tab] || vOggi)();
-  const t = UI.detail || UI.tab === 'conti' || UI.tab === 'archivio' ? r.title : (UI.tab === 'oggi' && UI.area === 'stalla' ? 'Stalla' : TITLES[UI.tab] || r.title);
+  const t = UI.detail || UI.tab === 'conti' || UI.tab === 'archivio' || UI.tab === 'notizie' ? r.title : (UI.tab === 'oggi' && UI.area === 'stalla' ? 'Stalla' : TITLES[UI.tab] || r.title);
   $('#abTitle').textContent = t;
   document.title = (t ? t + ' · ' : '') + 'Cecutti Hub';
   // Le tabelle con scorrimento proprio restano dov'erano (1.64.3): prima dopo ogni casella salvata tornavano tutte a sinistra

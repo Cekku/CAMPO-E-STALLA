@@ -2,6 +2,7 @@
 import { S, UI, get } from '../state.js';
 import { esc, nf, eur, fd, sum, byDate, byName, yearOf, N, diff, today, okD } from '../util.js';
 import { ic } from '../icons.js';
+import { barraFiltri, bottoneFiltri } from '../filtri.js';
 import { CATEGORIE, giac, segnoMov } from '../domain.js';
 import { tabs, empty, newBtn, fact, chip, exChip } from '../ui.js';
 import { FITO } from '../checks.js';
@@ -41,8 +42,8 @@ function prodotti() {
   const PA = prezziAcquisto(); const valore = sum(S.prodotti, p => Math.max(0, giac(p)) * (PA.get(p.id) ?? N(p.prezzo)));
   const sotto = S.prodotti.filter(p => N(p.scortaMin) > 0 && giac(p) < N(p.scortaMin)).length;
   return `<div class="kpis three"><div class="kpi static"><span class="k-l">Valore giacenze</span><span class="k-v">${eur(valore)}</span><span class="k-s">al prezzo di carico</span></div><div class="kpi static"><span class="k-l">Prodotti</span><span class="k-v">${S.prodotti.length}</span><span class="k-s">${Object.keys(cnt).length} categorie</span></div><div class="kpi static"><span class="k-l">Sotto scorta</span><span class="k-v ${sotto ? 't-warn' : ''}">${sotto}</span><span class="k-s">${sotto ? 'da riordinare' : 'tutto in regola'}</span></div></div>
-  <div class="toolbar"><div class="search">${ic('search')}<input class="inp" id="prodq" data-filter="pq" placeholder="Cerca prodotto" value="${esc(UI.f.pq || '')}" autocomplete="off"></div><span class="sp"></span><button class="btn sm ghost" data-act="export" data-what="prodotti">${ic('download')}CSV</button>${newBtn('prodotti', 'Prodotto', '', '')}</div>
-  <div class="chipbar"><button data-act="chip" data-f="cat" data-v="" aria-pressed="${!cat}">Tutti<span class="n">${S.prodotti.length}</span></button>${CATEGORIE.filter(c => cnt[c]).map(c => `<button data-act="chip" data-f="cat" data-v="${c}" aria-pressed="${cat === c}">${c}<span class="n">${cnt[c]}</span></button>`).join('')}</div>
+  <div class="toolbar ${barraFiltri('mg_aperti')}"><div class="search">${ic('search')}<input class="inp" id="prodq" data-filter="pq" placeholder="Cerca prodotto" value="${esc(UI.f.pq || '')}" autocomplete="off"></div>${bottoneFiltri('mg_aperti', cat ? 1 : 0)}<span class="sp"></span><button class="btn sm ghost" data-act="export" data-what="prodotti">${ic('download')}CSV</button>${newBtn('prodotti', 'Prodotto', '', '')}
+  <div class="fi-piu"><div class="chipbar"><button data-act="chip" data-f="cat" data-v="" aria-pressed="${!cat}">Tutti<span class="n">${S.prodotti.length}</span></button>${CATEGORIE.filter(c => cnt[c]).map(c => `<button data-act="chip" data-f="cat" data-v="${c}" aria-pressed="${cat === c}">${c}<span class="n">${cnt[c]}</span></button>`).join('')}</div></div></div>
   <section class="card"><div class="list">${list.length ? list.map(p => { const g = giac(p); return `<button class="row" data-act="open" data-type="prodotto" data-id="${p.id}"><span class="r-icon">${ic(CAT_IC[p.categoria] || 'package')}</span><span class="r-main"><b>${esc(p.nome)}${exChip(p)}</b><span>${esc(p.categoria || '')}${p.tipologia ? ' · ' + esc(p.tipologia) : ''}${p.nReg ? ' · reg. ' + esc(p.nReg) : ''}${N(p.prezzo) ? ' · ' + eur(p.prezzo, 2) + '/' + esc(p.unita || '') : ''}${N(p.carenza) ? ' · carenza ' + p.carenza + ' gg' : ''}</span>${level(p)}</span><span class="r-side"><span class="qty"><b class="num">${nf(g, 1)}</b> ${esc(p.unita || '')}</span><span class="chips">${chips(p)}</span></span></button>`; }).join('') : empty('search', 'Nessun prodotto', 'Nessun prodotto corrisponde al filtro.')}</div></section>`;
 }
 export function movRow(m) {

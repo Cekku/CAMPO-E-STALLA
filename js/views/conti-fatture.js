@@ -4,6 +4,7 @@ import { docsCard } from '../archivio-link.js';
 import { btnOrig } from './conti-documenti.js';
 import { esc, nf, fd, N, yearOf, MESI_NOMI as MESI_L } from '../util.js';
 import { ic } from '../icons.js';
+import { barraFiltri, bottoneFiltri } from '../filtri.js';
 import { empty, openSheet } from '../ui.js';
 import { fatture, righe, regole, cfg, anniFatture, DA_CLASSIFICARE, CAT_LATTE, CAT_PREMI, CAT_RETTIFICA, litriRiga, letturaOk as ok } from '../conti/dati.js';
 import { categorie } from '../conti/regole.js';
@@ -70,8 +71,6 @@ function filtra() {
   if (st === 'pagate') fs = fs.filter(f => ['pagata', 'in parte'].includes(statoPagamento(f).stato));
   return fs;
 }
-/** Sul telefono i filtri stanno dietro questo pulsante (css .filtri); sul computer non si vede. */
-const bottoneFiltri = (f, n) => `<button class="btn fi-btn" data-act="chip" data-f="${f}" data-v="${UI.f[f] ? '' : '1'}" aria-expanded="${!!UI.f[f]}">${ic('sliders-horizontal')}Filtri${n ? `<span class="n">${n}</span>` : ''}</button>`;
 export function vFatture() {
   if (!S.fatture.length) return `<section class="card">${empty('receipt', 'Nessuna fattura caricata', 'Carica le fatture elettroniche (XML o P7M scaricati dal cassetto fiscale, anche in un unico ZIP) oppure i PDF: acquisti e vendite vengono riconosciuti da soli.', `<button class="btn primary" data-act="sub" data-tab="conti" data-sec="conti" data-sub="importa">${ic('file-up')}Carica documenti</button>`)}</section>`;
   const fs = filtra(); const vista = UI.f.cf_vista || 'fatture';
@@ -81,7 +80,7 @@ export function vFatture() {
   const daVer = fatture().filter(f => !ok(f)).length, daCl = fatture().filter(f => (f.righe || []).some(r => r.categoria === DA_CLASSIFICARE)).length;
   const daConf = S.fatture.reduce((t, f) => t + (f.righe || []).filter(daConfermare).length, 0);
   const attivi = ['cf_cp', 'cf_cat', 'cf_mese', 'cf_stato', 'cf_anni'].filter(k => UI.f[k]).length;
-  const filtri = `<div class="toolbar filtri${UI.f.cf_aperti ? ' aperti' : ''}">${miniTabs('cf_tipo', [['', 'Tutte'], ['Acquisto', 'Acquisti'], ['Vendita', 'Vendite']], tipoF())}
+  const filtri = `<div class="toolbar ${barraFiltri('cf_aperti')}">${miniTabs('cf_tipo', [['', 'Tutte'], ['Acquisto', 'Acquisti'], ['Vendita', 'Vendite']], tipoF())}
     <div class="search">${ic('search')}<input class="inp" id="cfq" data-filter="cf_q" placeholder="Controparte, numero, prodotto" value="${esc(UI.f.cf_q || '')}" autocomplete="off"></div>${bottoneFiltri('cf_aperti', attivi)}<div class="fi-piu">
     <select class="inp" data-filter="cf_cp" aria-label="Controparte"><option value="">Tutte le controparti</option>${cps.map(c => `<option${c === UI.f.cf_cp ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
     <select class="inp" data-filter="cf_cat" aria-label="Categoria"><option value="">Tutte le categorie</option>${cats.map(c => `<option${c === UI.f.cf_cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
@@ -201,7 +200,7 @@ export function vProdotti() {
   const cats = [...new Set(prodotti(tipo, anno).map(p => p.categoria))].sort((a, b) => a.localeCompare(b, 'it'));
   ps.forEach(p => (p._cls = 'click'));
   const tot = { descrizione: 'Totale', importo: ps.reduce((t, p) => t + p.importo, 0), n: ps.reduce((t, p) => t + p.n, 0) };
-  return `<div class="toolbar filtri${UI.f.cp_aperti ? ' aperti' : ''}">${miniTabs('cp_tipo', [['Acquisto', 'Prodotti acquistati'], ['Vendita', 'Prodotti venduti']], tipo)}<div class="search">${ic('search')}<input class="inp" id="cpq" data-filter="cp_q" placeholder="Cerca prodotto, codice, fornitore" value="${esc(UI.f.cp_q || '')}" autocomplete="off"></div>${bottoneFiltri('cp_aperti', (cat ? 1 : 0) + (anno === 'tutti' ? 1 : 0))}<div class="fi-piu"><select class="inp" data-filter="cp_cat"><option value="">Tutte le categorie</option>${cats.map(c => `<option${c === cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
+  return `<div class="toolbar ${barraFiltri('cp_aperti')}">${miniTabs('cp_tipo', [['Acquisto', 'Prodotti acquistati'], ['Vendita', 'Prodotti venduti']], tipo)}<div class="search">${ic('search')}<input class="inp" id="cpq" data-filter="cp_q" placeholder="Cerca prodotto, codice, fornitore" value="${esc(UI.f.cp_q || '')}" autocomplete="off"></div>${bottoneFiltri('cp_aperti', (cat ? 1 : 0) + (anno === 'tutti' ? 1 : 0))}<div class="fi-piu"><select class="inp" data-filter="cp_cat"><option value="">Tutte le categorie</option>${cats.map(c => `<option${c === cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
   <div class="chipbar"><button data-act="chip" data-f="cp_anni" data-v="" aria-pressed="${anno !== 'tutti'}">${UI.anno}</button><button data-act="chip" data-f="cp_anni" data-v="tutti" aria-pressed="${anno === 'tutti'}">Tutti gli anni</button></div></div></div>
   <section class="card"><div class="card-h"><h2>${ic('package')}${ps.length} prodotti</h2>${bottoniExport(['prod'], 'Prodotti ' + (anno === 'tutti' ? '' : anno))}</div>${ps.length ? tabella('prod', { title: (tipo === 'Vendita' ? 'Prodotti venduti ' : 'Prodotti acquistati ') + (anno === 'tutti' ? '(tutti gli anni)' : anno), sheet: 'Prodotti', cols: [{ k: 'descrizione', h: 'Prodotto', html: p => `${esc(p.descrizione)}<span class="sub">${esc([p.codice, p.controparte].filter(Boolean).join(' · '))}</span>` }, { k: 'codice', h: 'Codice', export: true, html: p => esc(p.codice || '') }, { k: 'controparte', h: tipo === 'Vendita' ? 'Cliente' : 'Fornitore', export: true, html: p => esc(p.controparte) }, { k: 'categoria', h: 'Categoria' }, { k: 'n', h: 'Volte', fmt: 'int' }, { k: 'qta', h: 'Quantità', fmt: 'qta' }, { k: 'um', h: 'UM' }, { k: 'importo', h: 'Importo', fmt: 'eur2' }, { k: 'medio', h: 'Prezzo medio', fmt: 'eur4' }, { k: 'min', h: 'Min', fmt: 'eur4' }, { k: 'max', h: 'Max', fmt: 'eur4' }, { k: 'ultimo', h: 'Ultimo prezzo', fmt: 'eur4' }, { k: 'var', h: 'Variazione', fmt: 'pct' }, { k: 'ultima', h: 'Ultima volta', fmt: 'date' }].filter(c => !(c.export === true && c.k !== 'descrizione' && false)), rows: ps, tot, rowAttr: p => `data-act="c-prod" data-k="${esc(p.key)}" data-tipo="${tipo}"`, freeze: 1 }) : empty('package', 'Nessun prodotto', 'Nessuna riga di fattura con questi filtri.')}</section>`;
 }

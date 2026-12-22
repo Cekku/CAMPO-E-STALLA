@@ -3,6 +3,7 @@ import { S, D, UI, get } from '../state.js';
 import { docsCard } from '../archivio-link.js';
 import { esc, nf, eur, fd, fdShort, sum, byDate, byName, yearOf, N, diff, today, eta, okD, plural, addDays, MESI_NOMI as MESI_L, MESI as MESI_C } from '../util.js';
 import { ic } from '../icons.js';
+import { barraFiltri, bottoneFiltri, aPezzi } from '../filtri.js';
 import { GEST, capoI, razioneInfo, numCapo, nomeCapo, nomeCapoLungo } from '../domain.js';
 import { tabs, empty, newBtn, fact, chip, exChip } from '../ui.js';
 import { latteChart, spark } from './charts.js';
@@ -37,7 +38,7 @@ export function render() {
   if (sub !== 'progetto') sospendi3d();
   const t = tabs('stalla', [['mandria', 'Mandria'], ['stalle', 'Stalle e silos'], ['progetto', 'Progetto 3D'],['indici', 'Indici e benessere', ben || undefined], ['riproduzione', 'Riproduzione', repro || undefined], ['latte', 'Latte'], ['razioni', 'Razioni'], ['tracciabilita', 'Tracciabilità'], ['sanitario', 'Sanitario', sosp || undefined], ...(S.invii.length ? [['invii', 'Invii', coda || undefined]] : [])], sub);
   const body = { mandria, riproduzione, latte, razioni, tracciabilita: trRender, sanitario, stalle, progetto: progettoView, indici: indiciView, invii: inviiView }[sub] || mandria;
-  return { title: 'Stalla', html: `<header class="pagehead"><h1>Stalla</h1><div class="btns">${newBtn('eventi', 'Evento')}</div></header>` + t + body() };
+  return { title: 'Stalla', html: `<header class="pagehead"><h1>Stalla</h1><div class="btns">${sub === 'mandria' && S.capi.length ? newBtn('capi', 'Capo', '', '') : ''}${newBtn('eventi', 'Evento')}</div></header>` + t + body() };
 }
 
 function sorted() { return [...S.capi].sort(byNum); }
@@ -54,9 +55,10 @@ function mandria() {
   const perNumero = /^\d+$/.test(q) && capi.some(c => numCapo(c) === q);
   const list = capi.filter(c => { const s = capoI(c).stato; if (st === 'attivi' ? s === 'Uscita' : s !== st) return false; return !q || numCapo(c) === q || (!perNumero && ((c.matricola || '') + ' ' + (c.nome || '')).toLowerCase().includes(q)); });
   const vista = UI.f.mview === 'tabella' ? 'tabella' : 'lista';
-  return `<div class="toolbar"><div class="search">${ic('search')}<input class="inp" id="capoq" data-filter="q" placeholder="Numero, matricola o nome" value="${esc(UI.f.q || '')}" autocomplete="off" inputmode="search"></div><span class="sp"></span><div class="chipbar inline"><button data-act="chip" data-f="mview" data-v="lista" aria-pressed="${vista === 'lista'}">${ic('list')}Elenco</button><button data-act="chip" data-f="mview" data-v="tabella" aria-pressed="${vista === 'tabella'}">${ic('table-2')}Tabella</button></div>${newBtn('capi', 'Capo', '', '')}</div>
-  <div class="chipbar">${chips.map(([k, l, n]) => `<button data-act="chip" data-f="stato" data-v="${k}" aria-pressed="${st === k}">${l}<span class="n">${n !== undefined ? n : cnt[k] || 0}</span></button>`).join('')}</div>
-  ${vista === 'tabella' ? tabellaCapi(list) : `<section class="card"><div class="list">${list.length ? list.map(capoRow).join('') : empty('search', 'Nessun capo', 'Nessun capo corrisponde al filtro.')}</div></section>`}`;
+  const { vista: visti, altri } = aPezzi(list, 'mquanti', 50, 'capi');
+  return `<div class="toolbar ${barraFiltri('m_aperti')}"><div class="search">${ic('search')}<input class="inp" id="capoq" data-filter="q" placeholder="Numero, matricola o nome" value="${esc(UI.f.q || '')}" autocomplete="off" inputmode="search"></div>${bottoneFiltri('m_aperti', st === 'attivi' ? 0 : 1)}<span class="sp"></span><div class="fi-piu"><div class="chipbar inline"><button data-act="chip" data-f="mview" data-v="lista" aria-pressed="${vista === 'lista'}">${ic('list')}Elenco</button><button data-act="chip" data-f="mview" data-v="tabella" aria-pressed="${vista === 'tabella'}">${ic('table-2')}Tabella</button></div>
+  <div class="chipbar">${chips.map(([k, l, n]) => `<button data-act="chip" data-f="stato" data-v="${k}" aria-pressed="${st === k}">${l}<span class="n">${n !== undefined ? n : cnt[k] || 0}</span></button>`).join('')}</div></div></div>
+  ${vista === 'tabella' ? tabellaCapi(list) : `<section class="card"><div class="list">${list.length ? visti.map(capoRow).join('') : empty('search', 'Nessun capo', 'Nessun capo corrisponde al filtro.')}</div>${altri}</section>`}`;
 }
 
 // Tutto sott'occhio: una riga per capo, colonne ordinabili ed esportabili
