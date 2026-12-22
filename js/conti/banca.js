@@ -2,7 +2,7 @@
 // riconoscimento di beneficiario/ordinante, IBAN e causale, abbinamento alle fatture e ai pagamenti del personale.
 import { S } from '../state.js';
 import * as store from '../store.js';
-import { N, today } from '../util.js';
+import { N, diff, okD, today } from '../util.js';
 import { leggiNumero, r2 } from '../numeri.js';
 
 const DATA_RE = /^(\d{2})[/.-](\d{2})[/.-](\d{4})$/;
@@ -119,6 +119,93 @@ const VUOTE = new Set(['SRL', 'SPA', 'SNC', 'SAS', 'SS', 'SOC', 'SOCIETA', 'COOP
 const parole = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(w => w.length >= 3 && !VUOTE.has(w));
 const numFatt = s => String(s || '').toUpperCase().replace(/^0+/, '').replace(/[^A-Z0-9]/g, '');
 
+// numero di fattura come gruppi di cifre in ordine, senza zeri davanti, lettere e anno ("FA/0321/2020" → 321, "2/03" → 2 3)
+const gruppi = s => { const g = (String(s || '').match(/\d+/g) || []).map(x => x.replace(/^0+/, '')).filter(Boolean); const senza = g.filter(x => !/^20\d\d$/.test(x)); return senza.length ? senza : g; };
+const gruppoUguale = (a, b) => a === b || [[a, b], [b, a]].some(([x, y]) => x.length > y.length + 1 && new RegExp('^20\\d\\d0*' + y + '$').test(x));   // "2022000827" = 827 del 2022
+/** Stesso numero: tutti i gruppi uguali, oppure uno è scritto corto ("6" per "6/001", "006808" per "GEN25AG-006808"). */
+function stessoNumero(a, b) {
+  if (a.length === b.length) return a.every((x, i) => gruppoUguale(x, b[i]));
+  const [corto, lungo] = a.length < b.length ? [a, b] : [b, a]; if (corto.length !== 1) return false;
+  return gruppoUguale(corto[0], lungo[0]) || (corto[0].length >= 3 && gruppoUguale(corto[0], lungo[lungo.length - 1]));
+}
+/** Le due ditte hanno almeno una parola in comune nel nome. */
+export const nomeInComune = (a, b) => { const y = new Set(parole(b)); return parole(a).some(w => y.has(w)); };
+/** Il numero scritto nella causale dopo "fattura" è quello della fattura? true, false, o null se la causale non ha un numero. */
+export function numeroTorna(causale, numero) {
+  const x = /(?:\bFATT\w*|\bFT\b)(.*)$/i.exec(String(causale || '')); if (!x) return null;
+  // le date non sono numeri di fattura
+  const scritti = x[1].replace(/\b\d{1,2}[/.-]\d{1,2}[/.-](?:20)?\d{2}\b/g, ' ').split(/[\s,;]+/).filter(w => /[1-9]/.test(w)); const suoi = gruppi(numero);
+  const numeri = scritti.filter(w => !/^20\d\d$/.test(w)); if (!suoi.length || !scritti.length) return null;
+  return (numeri.length ? numeri : scritti).some(w => stessoNumero(gruppi(w), suoi));
+}
+
+/** Data della fattura scritta nella causale ("Saldo fattura n. 2 del 31/12/2025"), o ''. */
+export function dataInCausale(causale) {
+  const x = /(?:\bFATT\w*|\bFT\b).*?\bDEL\s*(\d{1,2})[/.-](\d{1,2})[/.-]((?:20)?\d{2})(?!\d)/i.exec(String(causale || '')); if (!x) return '';
+  const d = `${x[3].length === 2 ? '20' + x[3] : x[3]}-${x[2].padStart(2, '0')}-${x[1].padStart(2, '0')}`; return okD(d) ? d : '';
+}
+
+/** Pagamenti già segnati sulle fatture, uno per movimento: un movimento che paga più fatture ha la somma delle sue parti. */
+function movimentiSegnati() {
+  const g = new Map();
+  for (const f of S.fatture) for (const p of f.pagamentiBanca || []) {
+    if (!p.mov || !p.data) continue;
+    const k = f.tipo + '|' + p.mov; const x = g.get(k) || { mov: p.mov, tipo: f.tipo, data: p.data, importo: 0, fonte: p.fonte || '', descrizione: p.descrizione || '', fatture: [] };
+    x.importo = r2(x.importo + Math.abs(N(p.importo))); x.fatture.push(f); g.set(k, x);
+  }
+  return [...g.values()];
+}
+const distanza = (a, b) => Math.abs(diff(a, b));
+export const contabile = id => /^[bp]/.test(String(id)); // id dei bonifici letti dalle contabili (paghe.js); quelli degli estratti iniziano con m
+/** Due contabili con id diversi sono due bonifici veri, anche con la stessa ditta e lo stesso importo. */
+export const dueContabili = (a, b) => a !== b && contabile(a) && contabile(b);
+const voceProposta = (f, residuo) => ({ id: f.id, testo: `${f.controparte} n. ${f.numero} del ${String(f.data || '').split('-').reverse().join('/')} · ${residuo.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €` });
+/** Per i movimenti di un documento (ids: i loro codici): cerca se il pagamento è già sulle fatture da un altro documento
+ *  (contabile prima, estratto conto dopo, o al contrario): stesso importo, data entro 5 giorni, stessa ditta. Ogni pagamento
+ *  già segnato vale una volta sola. Ritorna una funzione (m, file) → { fatture, certo, altro, testo } o null.
+ *  certo = è lo stesso pagamento; altro = quello segnato dice nella sua causale il numero di un'altra fattura. */
+export function cercaGiaSegnati(ids = []) {
+  const propri = new Set(ids); const tutti = movimentiSegnati().filter(x => !propri.has(x.mov)); const usati = new Set();
+  return (m, file) => {
+    if (!m.data) return null;
+    const tipo = m.importo < 0 ? 'Acquisto' : 'Vendita'; const imp = Math.abs(m.importo);
+    const desc = ' ' + [m.beneficiario, m.descrizione].join(' ').toUpperCase().replace(/[^A-Z0-9]+/g, ' ') + ' ';
+    const trovati = tutti.filter(x => !usati.has(x) && x.tipo === tipo && x.mov !== m.id && Math.abs(x.importo - imp) < 0.01 && distanza(x.data, m.data) <= 5 && (!file || x.fonte !== file) && !dueContabili(x.mov, m.id)
+      && x.fatture.some(f => { const ws = parole(f.controparte); const hit = ws.filter(w => desc.includes(' ' + w + ' ')); return hit.length >= 2 || (hit.length && (hit.length === ws.length || hit[0].length >= 5)); }))
+      .map(x => { const n = x.fatture.map(f => numeroTorna(m.descrizione, f.numero)); return { x, num: n.includes(true) ? 2 : n.includes(false) ? 0 : 1 }; })
+      .sort((a, b) => b.num - a.num || distanza(a.x.data, m.data) - distanza(b.x.data, m.data));
+    if (!trovati.length) return null;
+    const { x, num } = trovati[0];
+    // fra due estratti conto non è mai certo: possono essere due pagamenti veri
+    const certo = num > 0 && contabile(x.mov) !== contabile(m.id); if (certo) usati.add(x);
+    return { certo, altro: num === 0 && x.fatture.some(f => numeroTorna(x.descrizione, f.numero) === true), fatture: x.fatture, testo: `già registrato il ${x.data.split('-').reverse().join('/')}${x.fonte ? ' da ' + x.fonte : ''}` };
+  };
+}
+/** Fattura proposta per un movimento, tenendo conto dei pagamenti già segnati da questo o da altri documenti.
+ *  Se resta un dubbio lo dice il motivo: l'automatico salva da solo solo "numero e importo" e "nome e importo". */
+export function fatturaPer(m, file, gia, cerca) {
+  const sue = S.fatture.filter(f => (f.pagamentiBanca || []).some(p => p.mov === m.id));
+  if (sue.length) return { scelte: sue.map(f => f.id), proposte: sue.map(f => voceProposta(f, Math.abs(N(f.totale)))), motivo: '', salvato: true };
+  const g = cerca(m, file);
+  if (g && g.certo) return { scelte: g.fatture.map(f => f.id), proposte: g.fatture.map(f => voceProposta(f, Math.abs(N(f.totale)))), motivo: '', doppio: g.testo };
+  const c = candidateFatture(m, gia); if (!/^(numero|nome) e importo$/.test(c.motivo)) return c;
+  const fs = c.scelte.map(id => S.fatture.find(f => f.id === id)); const dc = dataInCausale(m.descrizione);
+  if (g && !(g.altro && c.motivo === 'numero e importo')) c.motivo = 'stessa ditta e importo di un pagamento già registrato';
+  else if (c.motivo === 'nome e importo' && fs.every(f => numeroTorna(m.descrizione, f.numero) === false)) c.motivo += ', ma la causale ha un altro numero';
+  else if (dc && !fs.some(f => distanza(f.data, dc) <= 60)) c.motivo += ", ma la causale ha un'altra data";
+  return c;
+}
+/** Righe rimaste da controllare: nel frattempo il pagamento può essere arrivato da un altro documento. */
+export function aggiornaDaControllare(righe) {
+  const cerca = cercaGiaSegnati(righe.map(r => r.id)); const segnati = new Set(S.fatture.flatMap(f => (f.pagamentiBanca || []).map(p => p.mov)));
+  return righe.map(r => {
+    if (r.tipo !== 'fattura' || r.gia) return r;
+    if (segnati.has(r.id)) return Object.assign({}, r, { gia: true, sel: false });
+    const g = cerca({ id: r.id, data: r.data, importo: r.entrata ? r.importo : -r.importo, descrizione: r.descrizione, beneficiario: r.beneficiario }, r.fonte);
+    return g && g.certo ? Object.assign({}, r, { gia: true, sel: false, doppio: g.testo }) : r;
+  });
+}
+
 /** Stato del pagamento di una fattura dai movimenti abbinati. */
 export function statoPagamento(f) {
   const tot = Math.abs(N(f.totale)); const pag = r2((f.pagamentiBanca || []).reduce((t, p) => t + N(p.importo), 0));
@@ -133,12 +220,15 @@ export function candidateFatture(m, gia = new Map()) {
   const descN = String(m.descrizione || '').toUpperCase();
   const aperte = S.fatture.filter(f => f.tipo === tipo && (f.data || '') <= m.data && (f.data || '') >= String(+m.data.slice(0, 4) - 2) + m.data.slice(4)).map(f => { const st = statoPagamento(f); return { f, residuo: r2(st.residuo - (gia.get(f.id) || 0)) }; }).filter(x => x.residuo > 0.01);
   const conNome = aperte.map(x => { const ws = parole(x.f.controparte); const hit = ws.filter(w => desc.includes(' ' + w + ' ')).length; return Object.assign(x, { hit, nomeOk: ws.length && (hit === ws.length || hit >= 2 || (hit === 1 && ws.find(w => desc.includes(' ' + w + ' ')).length >= 5)) }); });
+  // molte ditte ripartono da 1 ogni anno: a parità di numero vale la fattura con la data scritta nella causale
+  const dc = dataInCausale(m.descrizione); const lontana = x => (dc ? distanza(x.f.data, dc) : 0);
   // numero della fattura scritto nella causale
   const conNumero = conNome.filter(x => { const n = numFatt(x.f.numero); return n.length >= 2 && new RegExp('(?:FATT\\w*|FT|N)\\.?\\s*(?:N\\.?|NR\\.?|NUM\\.?)?\\s*0*' + String(x.f.numero).replace(/^0+/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![0-9])', 'i').test(descN); });
   const esatti = x => Math.abs(x.residuo - imp) < 0.01;
   let scelta = null, motivo = '';
-  const n1 = conNumero.filter(esatti); if (n1.length) { scelta = [n1[0]]; motivo = 'numero e importo'; }
-  if (!scelta) { const c = conNome.filter(x => x.nomeOk && esatti(x)).sort((a, b) => (b.f.data || '').localeCompare(a.f.data || '')); if (c.length) { scelta = [c[c.length - 1]]; motivo = 'nome e importo'; } }
+  const n1 = conNumero.filter(esatti).sort((a, b) => Number(!!b.nomeOk) - Number(!!a.nomeOk) || lontana(a) - lontana(b)); if (n1.length) { scelta = [n1[0]]; motivo = 'numero e importo'; }
+  // con più fatture dello stesso importo vince quella con il numero scritto nella causale (anche di una cifra sola)
+  if (!scelta) { const tutte = conNome.filter(x => x.nomeOk && esatti(x)); const col = tutte.filter(x => numeroTorna(m.descrizione, x.f.numero) === true); const c = (col.length ? col : tutte).sort((a, b) => lontana(b) - lontana(a) || (b.f.data || '').localeCompare(a.f.data || '')); if (c.length) { scelta = [c[c.length - 1]]; motivo = 'nome e importo'; } }
   if (!scelta && conNumero.length === 1) { scelta = conNumero; motivo = 'numero nella causale'; }
   if (!scelta) {
     // più fatture della stessa controparte pagate insieme
@@ -148,7 +238,7 @@ export function candidateFatture(m, gia = new Map()) {
   }
   if (!scelta) { const c = conNome.filter(esatti); if (c.length === 1) { scelta = c; motivo = 'solo importo'; } }
   const proposte = [...new Set([...conNumero, ...conNome.filter(x => x.nomeOk), ...conNome.filter(x => Math.abs(x.residuo - imp) <= Math.max(1, imp * 0.03))])].slice(0, 25);
-  return { tipo, scelte: scelta ? scelta.map(x => x.f.id) : [], motivo, proposte: proposte.map(x => ({ id: x.f.id, testo: `${x.f.controparte} n. ${x.f.numero} del ${String(x.f.data || '').split('-').reverse().join('/')} · ${x.residuo.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €` })) };
+  return { tipo, scelte: scelta ? scelta.map(x => x.f.id) : [], motivo, proposte: proposte.map(x => voceProposta(x.f, x.residuo)) };
 }
 // sottoinsieme di importi (in centesimi) che dà esattamente il totale: il più recente possibile, al massimo 14 elementi
 function somma(v, t) {
@@ -185,16 +275,19 @@ async function righeEstratto0(movs, file) {
   const P = await import('./paghe.js'); const { competenzaDaCausale } = await import('./bonifici-parse.js'); const CD = await import('./centri.js');
   const usati = new Set([...S.pagamenti.map(p => p.id), ...S.econfig.filter(x => x.tipo === 'banca').map(x => x.id.slice(3)), ...S.fatture.flatMap(f => (f.pagamentiBanca || []).map(p => p.mov))]);
   const gia = new Map(); const dips = P.dipendenti(); const visti = new Set();
+  for (const m of movs) { let id = idMovimento(m); while (visti.has(id)) id += 'x'; visti.add(id); m.id = id; }
+  const cerca = cercaGiaSegnati([...visti]);
   return movs.map(m => {
-    let id = idMovimento(m); while (visti.has(id)) id += 'x'; visti.add(id); m.id = id;
+    const id = m.id;
     const base = { id, data: m.data, importo: Math.abs(m.importo), entrata: m.importo > 0, descrizione: m.descrizione, beneficiario: m.beneficiario, iban: m.iban, causale: m.causale, fonte: file, gia: usati.has(id), modalita: m.tipoOp === 'assegno' ? 'assegno' : m.tipoOp === 'POS' ? 'carta' : 'bonifico', comp: competenzaDaCausale(m.causale, m.data) || competenzaDaCausale(m.descrizione, m.data, true), fatt: [], proposte: [], motivo: '' };
     if (CD.pareBanca(m)) return Object.assign(base, { tipo: 'banca', voce: CD.voceBanca(m), sel: !base.gia });
     let r = null;
     if (m.importo < 0 && m.tipoOp !== 'spese bancarie') r = P.riconosci({ descrizione: m.descrizione, beneficiario: m.beneficiario, iban: m.iban }, dips);
     if (r && r.tipo === 'stipendio' && !r.dip && !r.ambigui) r = m.beneficiario ? { tipo: 'stipendio', dip: P.chiaveDip({ nome: m.beneficiario }), nuovo: true } : null;
     if (r) return Object.assign(base, r, { sel: !base.gia && !(P.CON_DIP.has(r.tipo) && !r.dip) && !r.incerto });
-    const c = m.tipoOp === 'spese bancarie' ? { scelte: [], proposte: [] } : candidateFatture(m, gia);
+    const c = m.tipoOp === 'spese bancarie' ? { scelte: [], proposte: [] } : fatturaPer(m, file, gia, cerca);
     base.proposte = c.proposte;
+    if (c.doppio || c.salvato) return Object.assign(base, { tipo: 'fattura', fatt: c.scelte, sel: false, gia: true, ...(c.doppio ? { doppio: c.doppio } : {}) });
     if (c.scelte.length) {
       let resto = Math.abs(m.importo); for (const fid of c.scelte) { const f = S.fatture.find(x => x.id === fid); const res = statoPagamento(f).residuo - (gia.get(fid) || 0); const v = Math.min(resto, res); gia.set(fid, (gia.get(fid) || 0) + v); resto -= v; }
       return Object.assign(base, { tipo: 'fattura', fatt: c.scelte, motivo: c.motivo, sel: !base.gia });

@@ -8,8 +8,8 @@
 //  - mette fra i dubbi il resto (bilancini del commercialista, che sostituiscono il conto economico; fatture PDF
 //    con controlli che non tornano; omonimi, dipendenti nuovi, fatture trovate solo per importo).
 // Gli estratti conto si sovrappongono spesso (lo stesso periodo scaricato più volte): per ogni conto si ricorda il
-// periodo già letto e i movimenti di quei giorni si saltano. Le contabili dei bonifici si saltano nei giorni coperti
-// da un estratto conto (lo stesso pagamento ci sarebbe due volte).
+// periodo già letto e i movimenti di quei giorni si saltano. Le contabili dei bonifici nei giorni coperti da un estratto
+// conto si saltano se il pagamento è già registrato; se la fattura risulta ancora da pagare, valgono come le altre.
 // Un record per documento nella raccolta riservata econfig, id "au-<impronta>":
 //   { tipo: 'automatico', impronta, docId, nome, tipoDoc, data, stato: 'fatto'|'dubbi'|'nonletto'|'ignorato', msg,
 //     quando, conto?, da?, a?, dubbi?: [righe di movimenti da rivedere] }
@@ -18,6 +18,7 @@ import { S, bus } from '../state.js';
 import * as store from '../store.js';
 import { today } from '../util.js';
 import { r2 } from '../numeri.js';
+import { LETTORE_BONIFICI } from './bonifici-parse.js';
 
 export const PRE = 'au-';
 export const record = imp => S.econfig.find(x => x.id === PRE + imp) || null;
@@ -38,11 +39,17 @@ export function dataInizio() {
 }
 export const attivo = () => cfgAuto().attivo !== false;
 
+// contabili lasciate fuori da un lettore più vecchio (fino alla 1.100 quelle con "fattura" nella causale): si rileggono una
+// volta sola, poi il record tiene la versione del lettore (`lettore`). Se il file non si trova il record non cambia e si riprova.
+const CONTABILE = /^(Bonifico|Distinta-bonifici)$/;
+const NON_LETTA = "formato di contabile che l'app non sa leggere", NON_LETTA_COPERTA = "formato non letto, ma quei giorni sono già nell'estratto conto";
+export const daRileggere = r => r.stato === 'ignorato' && CONTABILE.test(r.tipoDoc || '') && (r.lettore || 1) < LETTORE_BONIFICI && [NON_LETTA, NON_LETTA_COPERTA].some(m => String(r.msg || '').startsWith(m));
+
 /** Impronte dei documenti che l'app conosce già (registrazioni, originali, documenti già passati di qui). */
 async function note() {
   const OR = await import('./originali.js');
   const s = new Set(OR.perFile().map(g => g.imp).filter(Boolean));
-  for (const x of S.econfig) { const id = String(x.id); if (id.startsWith('do-')) s.add(id.slice(3)); if (id.startsWith(PRE)) s.add(id.slice(PRE.length)); if (x.imp) s.add(x.imp); }
+  for (const x of S.econfig) { const id = String(x.id); if (id.startsWith('do-')) s.add(id.slice(3)); if (id.startsWith(PRE) && !daRileggere(x)) s.add(id.slice(PRE.length)); if (x.imp) s.add(x.imp); }
   for (const f of S.fatture) for (const p of f.pagamentiBanca || []) if (p.imp) s.add(p.imp);
   return s;
 }
@@ -112,7 +119,7 @@ async function uno(d) {
     await store.put('econfig', PRE + d.impronta, rec); return rec;
   }
   const file = await AD.scaricaFile(d.impronta); const nome = file.name || d.nome_file; const bytes = new Uint8Array(await file.arrayBuffer());
-  const base = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome, tipoDoc: d.tipo, data: d.data, quando: today() };
+  const base = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome, tipoDoc: d.tipo, data: d.data, quando: today(), ...(CONTABILE.test(d.tipo || '') ? { lettore: LETTORE_BONIFICI } : {}) };
   const ris = []; await M.leggiDocumento(nome, bytes, ris); await OR.segna(ris, 0, nome, bytes);
   const fatti = [], dubbi = [], righeDubbie = []; let salvato = false, extra = {};
   for (const x of ris) {
@@ -156,13 +163,15 @@ async function uno(d) {
       // spese della banca già salvate (stessa data, importo e verso), anche da un estratto con le descrizioni scritte diverse
       const giaBanca = new Map(); for (const b of S.econfig) if (b.tipo === 'banca') { const k = b.data + '|' + r2(b.importo) + '|' + !!b.entrata; giaBanca.set(k, (giaBanca.get(k) || 0) + 1); }
       const vive = x.righe.filter(r => {
-        if (estratto ? coperto(r.data, conto, d.impronta) : coperto(r.data, '', d.impronta)) { saltate++; return false; }
+        // giorno coperto: la contabile vale solo se la sua fattura risulta ancora senza questo pagamento (il lettore degli
+        // estratti salta dei movimenti); quelle già segnate e tutto il resto si saltano
+        if (estratto ? coperto(r.data, conto, d.impronta) : coperto(r.data, '', d.impronta) && !(r.tipo === 'fattura' && !r.gia)) { saltate++; return false; }
         if (r.tipo === 'banca') { const k = r.data + '|' + r2(r.importo) + '|' + !!r.entrata; const n = giaBanca.get(k) || 0; if (n) { giaBanca.set(k, n - 1); saltate++; return false; } }
         return true;
       });
       const sicure = vive.filter(r => rigaSicura(r, PG.CON_DIP));
       const dub = vive.filter(r => r.tipo !== 'ignora' && !r.altro && !r.gia && !sicure.includes(r));
-      if (!estratto && !sicure.length && !dub.length && vive.length) fatti.push('bonifico non riconosciuto: né un dipendente né una fattura caricata');
+      if (!estratto && !sicure.length && !dub.length && vive.length) fatti.push(vive.some(r => r.gia) ? 'pagamento già registrato da un altro documento' : 'bonifico non riconosciuto: né un dipendente né una fattura caricata');
       if (sicure.length) { const o = await BK.salvaRighe(sicure, nome); salvato = true; fatti.push(`${o.nP} pagamenti del personale, ${o.nF} pagamenti di fatture, ${o.nB} movimenti di banca`); }
       if (saltate) fatti.push(`${saltate} movimenti già letti da un altro estratto`);
       if (dub.length) { righeDubbie.push(...dub.map(snella)); dubbi.push(`${dub.length} movimenti da controllare (omonimi, dipendenti nuovi, fatture trovate solo per importo)`); }
@@ -173,9 +182,9 @@ async function uno(d) {
   const nonLetto = ris.length > 0 && ris.every(x => x.tipo === 'errore');
   let stato = nonLetto || !ris.length ? 'nonletto' : dubbi.length ? 'dubbi' : 'fatto';
   // contabile o distinta in un formato che l'app non legge, ma di giorni già coperti da un estratto conto: non serve
-  // (le altre contabili in un formato che l'app non legge restano fuori: i pagamenti si prendono dagli estratti conto)
-  if (stato === 'nonletto' && /^(Bonifico|Distinta-bonifici)$/.test(d.tipo || '')) { stato = 'ignorato'; dubbi.length = 0; fatti.push(d.data && coperto(String(d.data).slice(0, 10), '', d.impronta) ? "formato non letto, ma quei giorni sono già nell'estratto conto" : "formato di contabile che l'app non sa leggere: il pagamento arriverà dall'estratto conto"); }
-  if (stato === 'fatto' && /^(Bonifico|Distinta-bonifici)$/.test(d.tipo || '') && !salvato && fatti.some(t => t.startsWith('bonifico non riconosciuto'))) stato = 'ignorato';
+  // (le altre restano fuori: i pagamenti si prendono dagli estratti conto)
+  if (stato === 'nonletto' && CONTABILE.test(d.tipo || '')) { stato = 'ignorato'; dubbi.length = 0; fatti.push(d.data && coperto(String(d.data).slice(0, 10), '', d.impronta) ? NON_LETTA_COPERTA : NON_LETTA + ": il pagamento arriverà dall'estratto conto"); }
+  if (stato === 'fatto' && CONTABILE.test(d.tipo || '') && !salvato && fatti.some(t => t.startsWith('bonifico non riconosciuto'))) stato = 'ignorato';
   const rec = Object.assign(base, extra, { stato, msg: [...fatti, ...dubbi].join(' · ') || 'niente da salvare' }, righeDubbie.length ? { dubbi: righeDubbie } : {});
   await store.put('econfig', PRE + d.impronta, rec);
   return rec;
