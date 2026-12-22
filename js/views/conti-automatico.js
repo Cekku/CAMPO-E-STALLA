@@ -37,7 +37,7 @@ export async function automaticoAct(a, b, d, rerender) {
     const r = AU.record(d.imp); if (!r) return;
     const C = await import('./conti.js');
     // movimenti da controllare: si rivedono nella tabella di Carica documenti, senza rileggere l'estratto (i giorni già letti non ritornano)
-    if ((r.dubbi || []).length) return C.rivediRighe({ tipo: 'bonifici', etichetta: 'Da controllare', nome: r.nome, imp: r.impronta, righe: r.dubbi.map(x => Object.assign({ sel: false, gia: false }, x)) });
+    if ((r.dubbi || []).length) return C.rivediRighe({ tipo: 'bonifici', etichetta: 'Da controllare', nome: r.nome, imp: r.impronta, righe: (await import('../conti/banca.js')).aggiornaDaControllare(r.dubbi.map(x => Object.assign({ sel: false, gia: false }, x))) });
     b.disabled = true;
     try { const AD = await import('./archivio-dati.js'); const f = await AD.scaricaFile(r.impronta); await C.leggiDaFile([f]); }
     catch (e) { toast(e.message, 'err'); b.disabled = false; }

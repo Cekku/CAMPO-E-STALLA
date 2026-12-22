@@ -3,7 +3,7 @@ import { S } from '../state.js';
 import * as store from '../store.js';
 import { N, today, addDays, diff, mesePrima as mesePrec, MESI_NOMI } from '../util.js';
 import { verificaCedolino } from './paghe-parse.js';
-import { candidateFatture } from './banca.js';
+import { cercaGiaSegnati, contabile, dueContabili, fatturaPer, nomeInComune, statoPagamento } from './banca.js';
 import { competenzaDaCausale, competenzeDaCausale } from './bonifici-parse.js';
 import { scartato } from './scarti.js';
 import { leggiNumero, r2 } from '../numeri.js';
@@ -190,10 +190,23 @@ export function segnaDoppi(righe) {
     if (giaP || giaR) { r.gia = true; r.sel = false; r.stessoGiorno = (giaP || giaR).data === r.data; r.doppio = giaP ? `già registrato il ${String(giaP.data).split('-').reverse().join('/')} da ${giaP.fonte || 'inserimento a mano'}` : 'uguale a un altro movimento di questo caricamento'; }
     visti.push(r);
   }
-  for (const r of righe.filter(r => r.tipo === 'fattura' && !r.gia)) {
-    const f = S.fatture.find(f => (r.fatt || []).includes(f.id) && (f.pagamentiBanca || []).some(x => x.mov !== r.id && Math.abs(Math.abs(N(x.importo)) - N(r.importo)) < 0.01 && giorni(x.data, r.data) <= 5));
-    if (f) { r.gia = true; r.sel = false; r.doppio = `fattura ${f.numero} già segnata come pagata con un movimento uguale`; }
-  }
+  // fatture: ogni pagamento già salvato vale per una riga sola (due rate uguali della stessa fattura sono due pagamenti)
+  const FR = righe.filter(r => r.tipo === 'fattura'); const usati = new Set(); const uguale = (a, b) => Math.abs(Math.abs(N(a.importo)) - N(b.importo)) < 0.01 && giorni(a.data, b.data) <= 5;
+  const suo = r => { for (const f of S.fatture) if ((r.fatt || []).includes(f.id)) for (const x of f.pagamentiBanca || []) if (!usati.has(f.id + x.mov) && x.mov !== r.id && !dueContabili(x.mov, r.id) && uguale(x, r)) { usati.add(f.id + x.mov); return f; } return null; };
+  for (const r of FR) if (r.gia) { if (r.doppio) suo(r); else for (const id of r.fatt || []) usati.add(id + r.id); }
+  FR.forEach((r, i) => {
+    if (r.gia) return;
+    const f = suo(r); if (f) { r.gia = true; r.sel = false; r.doppio = `fattura ${f.numero} già segnata come pagata con un movimento uguale`; return; }
+    const prima = FR.slice(0, i).filter(x => !x.gia && origine(x) !== origine(r) && (x.fatt || []).some(id => (r.fatt || []).includes(id)));
+    // la contabile e l'estratto conto caricati insieme: lo stesso pagamento da due documenti
+    const copia = prima.find(x => !usati.has(x) && contabile(x.id) !== contabile(r.id) && uguale(x, r));
+    if (copia) { usati.add(copia); r.gia = true; r.sel = false; r.doppio = 'uguale a un altro movimento di questo caricamento'; return; }
+    // due documenti che propongono la stessa fattura per più di quanto resta da pagare: la seconda la scegli tu
+    if (r.sel && (r.fatt || []).length === 1) {
+      const residuo = statoPagamento(S.fatture.find(y => y.id === r.fatt[0])).residuo; const altri = prima.filter(x => x.sel).reduce((t, x) => t + N(x.importo), 0);
+      if (altri && altri + N(r.importo) > residuo + 0.01) { r.sel = false; r.motivo = "nome, ma è già proposta per un altro movimento: scegli quella giusta"; }
+    }
+  });
   return righe;
 }
 
@@ -643,18 +656,29 @@ export { mesePrec, meseSucc, inizioPeriodo, finePeriodo };
 
 /** Pagamenti da registrare a partire dalle contabili di bonifico lette. */
 export function righeBonifici(bon, file) { return segnaDoppi(righeBonifici0(bon, file)); }
+const movimento = b => ({ data: b.data, importo: r2(b.importo), descrizione: [b.beneficiario, b.causale].filter(Boolean).join(' · '), beneficiario: b.beneficiario, iban: b.iban });
 function righeBonifici0(bon, file) {
   const presenti = new Set([...S.pagamenti.map(p => p.id), ...S.fatture.flatMap(f => (f.pagamentiBanca || []).map(p => p.mov))]); const dips = dipendenti(); const gia = new Map(); const visti = new Set();
-  return bon.map(b => {
-    const m = { data: b.data, importo: r2(b.importo), descrizione: [b.beneficiario, b.causale].filter(Boolean).join(' · '), beneficiario: b.beneficiario, iban: b.iban };
+  // due bonifici uguali nella stessa distinta (senza identificativo) sono due righe: il secondo ha una x in fondo
+  const ids = bon.map(b => { let id = b.id ? 'b' + idPagamento({ data: b.id, importo: 0, descrizione: '' }).slice(1) : idPagamento(movimento(b)); while (visti.has(id)) id += 'x'; visti.add(id); return id; });
+  const cerca = cercaGiaSegnati(ids);
+  return bon.map((b, i) => {
+    const m = movimento(b);
     let r = riconosci(m, dips);
     if ((!r || (r.tipo === 'stipendio' && !r.dip && !r.ambigui)) && b.stipendio) r = { tipo: 'stipendio', dip: 'N-' + slug(b.beneficiario) };
-    // due bonifici uguali nella stessa distinta (senza identificativo) sono due righe: il secondo ha una x in fondo
-    let id = b.id ? 'b' + idPagamento({ data: b.id, importo: 0, descrizione: '' }).slice(1) : idPagamento(m); while (visti.has(id)) id += 'x'; visti.add(id);
-    let fatt = [], proposte = [], motivo = '';
-    if (!r) { const c = candidateFatture({ id, data: b.data || today(), importo: -b.importo, descrizione: [b.beneficiario, b.causale].join(' ') }, gia); proposte = c.proposte; if (c.scelte.length) { r = { tipo: 'fattura' }; fatt = c.scelte; motivo = c.motivo; c.scelte.forEach(f => gia.set(f, (gia.get(f) || 0) + b.importo)); } }
+    const id = ids[i];
+    let fatt = [], proposte = [], motivo = '', doppio = '';
+    if (!r) {
+      const mov = { id, data: b.data || today(), importo: -b.importo, descrizione: [b.beneficiario, b.causale].join(' ') };
+      const c = fatturaPer(mov, file, gia, cerca); proposte = c.proposte;
+      if (c.scelte.length) {
+        r = { tipo: 'fattura' }; fatt = c.scelte; motivo = c.motivo; doppio = c.doppio || '';
+        if (motivo === 'numero e importo' && b.beneficiario && !fatt.some(x => nomeInComune(S.fatture.find(f => f.id === x).controparte, b.beneficiario))) motivo = 'numero e importo, ma il nome è diverso';
+        if (!doppio && !c.salvato) c.scelte.forEach(f => gia.set(f, (gia.get(f) || 0) + b.importo));
+      }
+    }
     if (!r) r = { tipo: 'ignora' };
-    return Object.assign(m, r, { id, comp: b.comp || '', modalita: 'bonifico', idBanca: b.id || '', fonte: file, gia: presenti.has(id), sel: !presenti.has(id) && r.tipo !== 'ignora' && !(r.ambigui && !r.dip) && !r.incerto, causale: b.causale, fatt, proposte, motivo, nuovo: r.dip && r.dip.startsWith('N-') && !dips.some(d => d.key === r.dip) });
+    return Object.assign(m, r, { id, comp: b.comp || '', modalita: 'bonifico', idBanca: b.id || '', fonte: file, gia: presenti.has(id) || !!doppio, ...(doppio ? { doppio } : {}), sel: !presenti.has(id) && !doppio && r.tipo !== 'ignora' && !(r.ambigui && !r.dip) && !r.incerto, causale: b.causale, fatt, proposte, motivo, nuovo: r.dip && r.dip.startsWith('N-') && !dips.some(d => d.key === r.dip) });
   });
 }
 /** Campi del pagamento da salvare. */

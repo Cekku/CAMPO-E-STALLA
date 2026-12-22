@@ -77,3 +77,10 @@ Chiesto da Marco: il Centro automatico (`js/automazioni.js`, altra sessione) dev
 - CSS: sotto 560 px le tabelline `.au-det` dei dubbi vanno a capo (in fondo a `css/app.css`).
 - Collaudo nel browser con dati finti (ponte spento): tutti i dubbi nuovi con Conferma, alternative, Apri e Annulla dal diario; riquadro Scadenze, "Dai documenti", Verifica con esportazione, agenda; 375 px e tema scuro. Non provati: Scarta (nessun dubbio rimasto), la finestra di stampa.
 - Prove: 78 casi in Node con documenti finti (cartella delle note della sessione, fuori dal repository) + le 70 vecchie delle paghe; lettori provati sui testi veri solo in locale.
+
+### Contabili di bonifico che pagano una fattura (1.100.3, 22/12/2026)
+
+- `pareBonifico`: con "fattura" nel testo servono le righe della contabile (Beneficiario e Importo a inizio riga, più Data esecuzione con la data, Causale bancaria o DATI BONIFICO) e nessuna voce da fattura (cedente/prestatore, imponibile, aliquota, totale documento). Nelle contabili del 2026 la causale sta sulla riga sopra la parola "Causale" (`leggiBonifici`).
+- `numeroTorna(causale, numero)`: true, false, o null senza numero; confronta tutti i gruppi di cifre ("2/03" non è "5/03", "6" vale "6/001"), senza anno e zeri davanti. `dataInCausale`: a parità di numero vince la fattura con quella data (molte ditte ripartono da 1 ogni anno).
+- `fatturaPer` (contabili ed estratti): sicuri per l'automatico solo i motivi esatti "numero e importo" e "nome e importo"; con un altro numero, un'altra data (oltre 60 giorni), un altro nome (solo contabili) o un pagamento uguale già registrato il motivo cambia e la riga va in Da controllare.
+- **Doppioni fra contabile ed estratto**, in qualunque ordine: `cercaGiaSegnati(ids)` cerca sulle fatture un pagamento con stesso importo (somma, se paga più fatture), stessa ditta ed entro 5 giorni; ognuno vale una volta sola. Mai certo fra due estratti (id "m…"), mai fra due contabili con id diversi (`dueContabili`, id "b…"/"p…"). Stesse regole in `segnaDoppi` per i file caricati insieme a mano.
