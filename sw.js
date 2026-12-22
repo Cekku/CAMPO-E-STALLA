@@ -1,5 +1,5 @@
 // Service worker: app disponibile offline, mappe e meteo in copia locale
-const VERSION = 'ces-1.99.2';
+const VERSION = 'ces-1.99.4';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './css/tabelle.css',
   './js/app.js', './js/state.js', './js/util.js', './js/numeri.js', './js/librerie3d.js', './js/ridisegno.js', './js/tabelle-adatte.js', './js/icons.js', './js/geo.js', './js/confine-fvg.js', './js/pac.js', './js/pacmappa.js', './js/ndvimappa.js', './js/zone.js', './js/calo.js', './js/auto-vigore.js', './js/domain.js', './js/colture.js', './js/suolo.js', './js/taglio.js', './js/dividi.js', './js/store.js', './js/unione.js', './js/config.js', './js/ui.js', './js/forms.js', './js/elenchi.js', './js/map.js', './js/meteo.js', './js/install.js', './js/nativo.js', './js/esempi.js', './js/version.js', './js/checks.js', './js/fitodb.js', './js/fitoabbina.js', './js/registro.js', './js/pcg.js', './js/particelle.js', './js/nlp.js', './js/herd.js', './js/ndvi.js',

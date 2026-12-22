@@ -187,8 +187,10 @@ const BNAV = {
   conti: [['conti', 'panoramica', 'layout-dashboard', 'Home'], ['conti', 'fatture', 'receipt', 'Fatture'], null, ['conti', 'ce', 'scale', 'Bilancio'], ['conti', 'analisi', 'gauge', 'Analisi']],
   archivio: [['archivio', 'scaffale', 'book-open', 'Scaffale'], ['archivio', 'cerca', 'search', 'Cerca'], null, ['archivio', 'rivedere', 'list-checks', 'Rivedere'], ['archivio', 'ponte', 'smartphone', 'PC']],
 };
+// "Bilancio" resta acceso in tutte le sue pagine, tranne Analisi che ha la sua voce
+const bilancioAperto = sub => sub === 'ce' && UI.tab === 'conti' && UI.sub.conti !== 'analisi' && GRUPPI_CONTI[1].includes(UI.sub.conti);
 function bnavHTML() {
-  return BNAV[UI.area].map(x => x ? `<button data-act="nav" data-tab="${x[0]}"${x[1] ? ` data-sub="${x[1]}"` : ''} aria-current="${!UI.detail && isCur(x[0], x[1]) ? 'page' : 'false'}">${ic(x[2])}<span>${x[3]}</span></button>` : `<button class="bn-plus" data-act="quick" aria-label="Registra"><span>${ic('plus')}</span></button>`).join('');
+  return BNAV[UI.area].map(x => x ? `<button data-act="nav" data-tab="${x[0]}"${x[1] ? ` data-sub="${x[1]}"` : ''} aria-current="${!UI.detail && (isCur(x[0], x[1]) || bilancioAperto(x[1])) ? 'page' : 'false'}">${ic(x[2])}<span>${x[3]}</span></button>` : `<button class="bn-plus" data-act="quick" aria-label="Registra"><span>${ic('plus')}</span></button>`).join('');
 }
 // Menu in alto sul computer (dalla 1.32.0): una voce per pagina o per gruppo di pagine, sempre su una riga sola.
 // Le pagine di un gruppo sono le schede sotto il titolo (tabs() nelle viste), così nessuna voce compare due volte:
