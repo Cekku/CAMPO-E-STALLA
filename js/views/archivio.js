@@ -14,6 +14,8 @@ const STATI = { da_rivedere: ['wa', 'Da rivedere'], proposto: ['info', 'Proposta
 const DA = { cartella: 'dalla cartella', regole: 'dalle regole', claude: 'da Claude', llm: 'dal modello sul PC', utente: 'da te' };
 const f = UI.f;
 const stretto = () => window.matchMedia('(max-width: 1099px)').matches;
+// la scheda sta nel foglio sul telefono e in Cerca, che non ha la colonna della scheda
+const nelFoglio = () => stretto() || UI.sub.archivio === 'cerca';
 const dataDoc = d => (d.data && d.data.length === 10 ? fd(d.data) : d.data && d.data.length === 7 ? d.data.slice(5) + '/' + d.data.slice(0, 4) : d.anno || '—');
 // i nomi del catalogo usano i trattini al posto degli spazi (servono per i nomi dei file): a video si leggono con gli spazi
 const leggibile = s => (s ? String(s).replace(/(\d)EUR\b/g, '$1 €').replace(/(?<!\d)-|-(?!\d)/g, ' ').replace(/\s+/g, ' ').trim() : s);
@@ -325,14 +327,14 @@ const rerender = () => { if (bus.render) bus.render(); };
 async function scheda(id) {
   if (!id) { f.ar_doc = ''; f.ar_edit = ''; return rerender(); }
   if (String(id) !== f.ar_doc) { f.ar_coll = ''; f.ar_cq = ''; }
-  if (!stretto()) { f.ar_doc = String(id); f.ar_edit = ''; return rerender(); }
+  if (!nelFoglio()) { f.ar_doc = String(id); f.ar_edit = ''; return rerender(); }
   const body = openSheet('Documento', attesa, { wide: true });
   try { const d = await P.aspetta('/documenti/' + id); f.ar_doc = String(id); if (sheetOpen() && body.isConnected) { body.innerHTML = schedaHTML(d, false); } }
   catch (e) { body.innerHTML = `<div class="note-box bad">${ic('triangle-alert')}<span>${esc(e.message)}</span></div>`; }
 }
 function ridisegnaFoglio() {
-  // sul telefono la scheda è nel foglio: dopo una correzione si rilegge e si ridisegna
-  if (!stretto() || !sheetOpen() || !f.ar_doc) return;
+  // sul telefono e in Cerca la scheda è nel foglio: dopo una correzione si rilegge e si ridisegna
+  if (!nelFoglio() || !sheetOpen() || !f.ar_doc) return;
   const id = f.ar_doc; P.aspetta('/documenti/' + id).then(d => { const b = document.getElementById('sheetBody'); if (b && sheetOpen()) b.innerHTML = schedaHTML(d, false); }).catch(() => { });
 }
 
@@ -386,7 +388,7 @@ export async function arAct(a, b, d) {
   }
 }
 function ridisegnaFoglioSubito(id) {
-  if (!stretto() || !sheetOpen()) return;
+  if (!nelFoglio() || !sheetOpen()) return;
   const doc = trovaDoc(id || f.ar_doc); const bd = document.getElementById('sheetBody');
   if (doc && bd) bd.innerHTML = schedaHTML(doc, false);
 }
