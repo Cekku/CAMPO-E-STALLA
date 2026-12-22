@@ -1,4 +1,4 @@
-// I calcoli dei Conti restano in memoria finché i dati non cambiano (1.99.1). Il rischio è un totale vecchio: qui si cambia
+// I calcoli dei Conti restano in memoria finché i dati non cambiano (1.99.2). Il rischio è un totale vecchio: qui si cambia
 // una cosa alla volta nell'azienda finta e si controlla che cambi ogni prospetto collegato, e della cifra giusta.
 // I numeri attesi si ricavano a mano dalla modifica fatta (es. +1.000 € di mangimi = +1.000 € di spese varie).
 import './avvio.mjs';

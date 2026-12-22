@@ -31,7 +31,7 @@ const SOLO = arg('--solo');
 const AZIENDA = process.argv.includes('--azienda');
 // Limiti in millisecondi: circa il doppio o il triplo dei tempi misurati il 22/12/2026, perché i computer di GitHub non vanno
 // sempre alla stessa velocità. Servono a vedere un peggioramento grosso, non le differenze piccole (per quelle: --out e confronto).
-// Dalla 1.99.1 (calcoli dei Conti in memoria) Salute, Regime IVA e Beni non hanno più un limite loro.
+// Dalla 1.99.2 (calcoli dei Conti in memoria) Salute, Regime IVA e Beni non hanno più un limite loro.
 const LIMITI = { avvio: 15000 }, MASSIMO = 5000;
 if (AZIENDA && URL_SITO) { console.error('--azienda va solo con il server locale, senza --url'); process.exit(2); }
 const MAX_PAGINE = 250;
