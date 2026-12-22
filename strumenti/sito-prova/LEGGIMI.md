@@ -18,7 +18,14 @@ Marco ha creato l'account Cloudflare. **Il sito di prova usa solo dati finti** e
 - Non si possono quindi provare lì: accesso, sincronizzazione fra dispositivi, avvisi, ponte dell'archivio, Chiedi con l'IA.
 - Se un punto da cambiare non si trova più (es. `cloudConfig` spostata) lo script esce con errore e non si pubblica niente:
   va aggiornato lo script.
-- Cloudflare: comando `node strumenti/sito-prova/prepara.mjs`, cartella `_sito-prova`. Il sito vero resta su GitHub Pages.
+- **Indirizzo: https://campo-e-stalla-prova.pages.dev**. Si pubblica **solo il ramo `prova`**, a ogni invio; `main` e gli altri
+  rami non arrivano a Cloudflare. Per provare una versione: unirla nel ramo `prova` (deve contenere questa cartella) e inviarlo.
+  L'etichetta rossa dice versione e commit che si stanno guardando.
+- Dopo ogni modifica a `prepara.mjs` ricontrollare la separazione: `cloudConfig()` nullo e richieste a Supabase e alla
+  porta 1236 bloccate da `connect-src` (fatto sul sito in linea il 22/12/2026).
+- Collegamento: app "Cloudflare Workers and Pages" di GitHub sull'account Cekku, limitata a questo repository (permessi
+  fissi, anche di scrittura). Si toglie da GitHub → Settings → Applications.
+- Cloudflare (progetto Pages `campo-e-stalla-prova`, piano gratuito): comando `node strumenti/sito-prova/prepara.mjs`, cartella `_sito-prova`. Il sito vero resta su GitHub Pages.
 - Prova sul PC: `node strumenti/sito-prova/prepara.mjs` e poi un server sulla cartella `_sito-prova`.
 
 ## Uscite raggruppate: proposta del 26/11/2026, non attiva
