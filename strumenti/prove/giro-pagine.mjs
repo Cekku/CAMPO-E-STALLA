@@ -46,6 +46,19 @@ function chiudiTutto() {
 process.on('exit', chiudiTutto);
 process.on('SIGINT', () => { chiudiTutto(); process.exit(2); });
 
+// Edge su Windows può ripartire con un altro numero di processo: chiudere solo quello avviato da qui lascerebbe aperto il browser vero,
+// con la sua cartella. Prima glielo si chiede dal suo collegamento (l'indirizzo è nel profilo), poi chiudiTutto() fa il resto.
+async function chiudiBrowser() {
+  try {
+    const [porta, via] = readFileSync(join(profilo, 'DevToolsActivePort'), 'utf8').trim().split('\n');
+    const cdp = await Promise.race([collega(`ws://127.0.0.1:${porta.trim()}${via.trim()}`), pausa(3000)]);
+    if (!cdp) return;
+    await Promise.race([cdp.manda('Browser.close').catch(() => {}), pausa(3000)]);
+    cdp.chiudi();
+    await pausa(1000);
+  } catch {}
+}
+
 function portaLibera(da, a) {
   return new Promise(async ok => {
     for (let p = da; p <= a; p++) {
@@ -84,7 +97,7 @@ async function avviaBrowser(eseguibile) {
   let detto = '', uscito = null; // cosa dice il browser, per capire perché non parte
   b.stderr.on('data', d => { detto = (detto + d).slice(-1500); });
   b.on('error', e => { uscito = e.message; });
-  b.on('exit', c => { uscito ??= `chiuso con codice ${c}`; });
+  b.on('exit', c => { if (c !== 0) uscito ??= `chiuso con codice ${c}`; }); // con 0 si aspetta ancora: Edge può ripartire con un altro processo
   const f = join(profilo, 'DevToolsActivePort');
   // fino a un minuto: su una macchina di GitHub appena accesa il primo avvio di Chrome ha superato i 15 secondi
   for (let i = 0; i < 400 && !existsSync(f) && uscito === null; i++) await pausa(150);
@@ -259,6 +272,7 @@ try {
   console.error('Il giro non è riuscito: ' + e.message);
   codice = 2;
 } finally {
+  if (profilo) await chiudiBrowser();
   chiudiTutto();
   await pausa(1500);
   if (profilo) { for (let i = 0; i < 5; i++) { try { rmSync(profilo, { recursive: true, force: true }); break; } catch { await pausa(1000); } } }
