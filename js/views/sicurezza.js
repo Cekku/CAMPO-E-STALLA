@@ -29,11 +29,11 @@ export function render() {
   const vecchio = cloud && SCHEMA.v != null && SCHEMA.v < 7;
   const blocca = !cloud || SCHEMA.v == null || vecchio;
   let html = `<header class="pagehead"><h1>Sicurezza</h1></header>`;
-  if (!cloud) html += `<section class="card sc-avviso"><p>${ic('shield-alert')} Il controllo gira su Supabase: serve l'azienda collegata online (La mia azienda → Sincronizzazione).</p></section>`;
+  if (!cloud) html += `<section class="card corpo sc-avviso"><p>${ic('shield-alert')} Il controllo gira su Supabase: serve l'azienda collegata online (La mia azienda → Sincronizzazione).</p></section>`;
   if (cloud && SCHEMA.letto && SCHEMA.v == null) html += `<div class="note-box warn">${ic('shield-alert')}<span>Non riesco a leggere la versione del database: riprovo fra poco.</span></div>`;
   if (vecchio) html += `<div class="note-box warn">${ic('shield-alert')}<span><b>Prima un passo su Supabase.</b> Esegui il file <i>supabase/aggiornamento-sicurezza.sql</i> in Supabase (vedi <i>strumenti/sicurezza/LEGGIMI.md</i>): così i resoconti restano riservati al titolare.</span></div>`;
   const on = attivo(); const d = blocca ? ' disabled' : '';
-  html += `<section class="card"><div class="card-h"><h2>${ic('shield-check')}Controllo settimanale</h2></div>
+  html += `<section class="card corpo"><div class="card-h"><h2>${ic('shield-check')}Controllo settimanale</h2></div>
     <p class="muted">${on ? 'Controllo ogni lunedì mattina.' : 'Il controllo non è attivo.'}</p>
     ${cloud ? `<p class="muted small">Codice dell'azienda da mettere in Supabase nel segreto SICUREZZA_FARM: <code>${esc(sync.farm.id)}</code></p>` : ''}
     <div class="btns">${on ? `<button class="btn sm ghost" data-act="sc-sospendi"${d}>Sospendi</button>` : `<button class="btn sm action" data-act="sc-attiva"${d}>Attiva il controllo settimanale</button>`}
@@ -52,19 +52,19 @@ function resoconto(r) {
   const ci = notizie.filter(n => n.riguarda === 'si' || n.riguarda === 'forse'), altre = notizie.filter(n => !(n.riguarda === 'si' || n.riguarda === 'forse'));
   const ok = [...(r.ok || []), ...((r.pc && r.pc.ok) || [])];
   const errori = Object.entries(r.errori || {});
-  let h = `<section class="card sc-stato sc-${st}"><div class="card-h"><h2><span class="sc-pallino"></span>${esc(STATI[st] || st)}</h2><span class="muted small">${esc(fd(r.giorno || r.id))}</span></div>
+  let h = `<section class="card corpo sc-stato sc-${st}"><div class="card-h"><h2><span class="sc-pallino"></span>${esc(STATI[st] || st)}</h2><span class="muted small">${esc(fd(r.giorno || r.id))}</span></div>
     ${r.titolo ? `<p><b>${esc(r.titolo)}</b></p>` : ''}${r.sintesi ? `<p>${esc(r.sintesi)}</p>` : ''}
     <p class="muted small">${r.motore === 'claude' ? 'Scritto da Claude' + (r.modello ? ' (' + esc(r.modello) + ')' : '') : 'Resoconto automatico'}${r.costo ? ' · costo circa ' + nf(r.costo, 3) + ' $' : ''}</p>
     ${r.erroreIA ? `<p class="muted small">Claude non ha risposto: ${esc(r.erroreIA)}</p>` : ''}</section>`;
   if (falle.length) tabella('scFalle', { title: 'Sicurezza: da sistemare', sheet: 'Sicurezza', sort: false, piede: 'Controllo della sicurezza di Cecutti Hub: resoconto automatico, da verificare prima di agire.', cols: [{ k: 'gravita', h: 'Gravità' }, { k: 'parte', h: 'Parte' }, { k: 'titolo', h: 'Cosa' }, { k: 'rimedio', h: 'Come sistemarlo' }, { k: 'chi', h: 'Chi lo fa' }, { k: 'fonte', h: 'Dettagli' }], rows: falle.map(f => ({ gravita: GRAVITA[f.gravita] || f.gravita || '', parte: f.parte || '', titolo: f.titolo || '', rimedio: (f.rimedio || []).join(' / '), chi: f.chi || '', fonte: /^https:\/\//.test(f.fonte || '') ? f.fonte : '' })) });
-  h += `<section class="card"><div class="card-h"><h2>${ic('shield-alert')}Da sistemare (${falle.length})</h2></div>${falle.length ? falle.map(falla).join('') : '<p class="muted">Nessun problema trovato.</p>'}
+  h += `<section class="card corpo"><div class="card-h"><h2>${ic('shield-alert')}Da sistemare (${falle.length})</h2></div>${falle.length ? falle.map(falla).join('') : '<p class="muted">Nessun problema trovato.</p>'}
     ${falle.length ? bottoniExport(['scFalle'], 'sicurezza-da-sistemare') : ''}</section>`;
-  if (notizie.length) h += `<section class="card"><div class="card-h"><h2>${ic('newspaper')}Notizie della settimana</h2></div>${ci.length ? `<ul class="nz-punti">${ci.map(notizia).join('')}</ul>` : '<p class="muted">Nessuna notizia che ti riguarda.</p>'}
+  if (notizie.length) h += `<section class="card corpo"><div class="card-h"><h2>${ic('newspaper')}Notizie della settimana</h2></div>${ci.length ? `<ul class="nz-punti">${ci.map(notizia).join('')}</ul>` : '<p class="muted">Nessuna notizia che ti riguarda.</p>'}
     ${altre.length ? `<details><summary>Altre notizie (${altre.length})</summary><ul class="nz-punti">${altre.map(notizia).join('')}</ul></details>` : ''}</section>`;
-  if ((r.consigli || []).length) h += `<section class="card"><div class="card-h"><h2>${ic('info')}Consigli</h2></div><ul class="nz-punti">${r.consigli.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>`;
-  h += `<section class="card"><details><summary>Controlli a posto (${ok.length})</summary><ul class="nz-punti">${ok.map(o => `<li><b>${esc(o.parte || '')}</b> ${esc(o.titolo || '')}</li>`).join('')}</ul></details></section>`;
-  h += `<section class="card"><div class="card-h"><h2>${ic('monitor')}Parte del PC</h2></div>${r.pc ? `<p>Controllo del ${esc(fd(String(r.pc.creato || '').slice(0, 10)))}${r.pc.computer ? ' sul computer ' + esc(r.pc.computer) : ''}.</p>${r.pc.vecchio ? '<p class="muted">Il controllo del PC è vecchio: rifallo.</p>' : ''}` : '<p class="muted">Il PC non ha ancora mandato il suo controllo: vedi strumenti/sicurezza/LEGGIMI.md</p>'}</section>`;
-  if (errori.length) h += `<section class="card"><details><summary>Controlli non riusciti (${errori.length})</summary><ul class="nz-punti">${errori.map(([n, m]) => `<li><b>${esc(n)}</b>: ${esc(m)}</li>`).join('')}</ul></details></section>`;
+  if ((r.consigli || []).length) h += `<section class="card corpo"><div class="card-h"><h2>${ic('info')}Consigli</h2></div><ul class="nz-punti">${r.consigli.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>`;
+  h += `<section class="card corpo"><details><summary>Controlli a posto (${ok.length})</summary><ul class="nz-punti">${ok.map(o => `<li><b>${esc(o.parte || '')}</b> ${esc(o.titolo || '')}</li>`).join('')}</ul></details></section>`;
+  h += `<section class="card corpo"><div class="card-h"><h2>${ic('monitor')}Parte del PC</h2></div>${r.pc ? `<p>Controllo del ${esc(fd(String(r.pc.creato || '').slice(0, 10)))}${r.pc.computer ? ' sul computer ' + esc(r.pc.computer) : ''}.</p>${r.pc.vecchio ? '<p class="muted">Il controllo del PC è vecchio: rifallo.</p>' : ''}` : '<p class="muted">Il PC non ha ancora mandato il suo controllo: vedi strumenti/sicurezza/LEGGIMI.md</p>'}</section>`;
+  if (errori.length) h += `<section class="card corpo"><details><summary>Controlli non riusciti (${errori.length})</summary><ul class="nz-punti">${errori.map(([n, m]) => `<li><b>${esc(n)}</b>: ${esc(m)}</li>`).join('')}</ul></details></section>`;
   return h;
 }
 

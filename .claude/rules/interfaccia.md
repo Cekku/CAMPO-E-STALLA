@@ -5,6 +5,8 @@ paths:
   - "js/app.js"
   - "js/ui.js"
   - "js/icons.js"
+  - "js/ridisegno.js"
+  - "prove/ridisegno.test.mjs"
   - "js/views/oggi.js"
   - "js/agenda.js"
   - "manifest.webmanifest"
@@ -30,6 +32,20 @@ paths:
 - **Scelta del tema (1.55.0, 18/11/2026, chiesto da Marco: l'app gli sembrava "cambiata", era il tema scuro del sistema)**: La mia azienda → "Aspetto" (`temaSection`/`setTema` in `views/impostazioni.js`, azione `tema` nel `change` di `app.js`): Chiaro / Scuro / Come il dispositivo, in localStorage `ces.tema` (`light`/`dark`, assente = sistema), solo per quel dispositivo. Script in testa a `index.html` mette `data-theme` su `html` e il `theme-color` prima del disegno. In `app.css` ogni blocco `@media (prefers-color-scheme: dark)` usa `:root:not([data-theme="light"])` ed è ripetuto sotto `:root[data-theme="dark"]`: **un colore scuro nuovo va scritto in tutti e due i posti**. Icone `moon` e `palette` aggiunte a `icons.js`. **Pulsante in alto (1.72.1, chiesto da Marco il 23/11/2026)**: `#temaBtn` prima del ? (`data-act=temaGiro` in `app.js`): icona della scelta attuale (sun/moon/monitor, `temaBtn()` e `TEMI` in `impostazioni.js`, ridisegnata a ogni navigazione); a ogni tocco Chiaro → Scuro → Come il dispositivo; `setTema` aggiorna anche il pulsante e i radio di Aspetto.
 - **Finestre come in Windows (1.75.0, 24/11/2026, chiesto da Marco)**: blocco "finestra" in `js/ui.js` (`finestraPronta`, `finestraApri` chiamata da `openSheet`, `fTrascina`, `fMax`, `fBarra`) e stili dopo `.sheet` in `app.css`. Sul computer (≥ 641 px): 8 maniglie `.rz-*` sui bordi e angoli di `.sheet-box` per allargare/stringere (min 340×220, dentro lo schermo), trascinando il titolo (`.sheet-box > .sheet-h`, non i pulsanti) si sposta, pulsante `#sheetMax` o doppio clic sul titolo = tutto schermo (`.sheet.max`); dopo uno spostamento `.sheet.free` con left/top/width/height in linea. Misura ricordata in localStorage `ces.finestra` (`n` finestre normali, `w` larghe: `{w,h,max}`), riaperta al centro. Telefono: solo ingrandisci. Barra orizzontale ferma in fondo `#sheetX` (fuori da `#sheetBody`): segue la tabella larga più visibile (`.tablewrap`, `.ch-tab`, `.rowsgrid`, `.chart-scroll`, `.au-det`, `.mt-days`) la cui barra vera è sotto il bordo della finestra, scorrimento sincronizzato nei due sensi. `.sheet .tw-largo` alto quanto il corpo della finestra (`--sb-h` da un ResizeObserver).
 - `theme-color` e manifest color carta; `apple-mobile-web-app-status-bar-style` = `default` (con la carta chiara il testo bianco di `black-translucent` non si leggeva).
+
+## Ridisegno della pagina e testo non salvato (1.98.2, 22/12/2026)
+
+- **Difetto corretto**: `emitSync()` partiva due volte a ogni giro della sincronizzazione (90 secondi) e `render()` rifaceva tutta `#view`: il testo scritto e non salvato in una pagina (La mia azienda, Regole delle categorie) spariva e i `<details>` si richiudevano. I fogli (`openSheet`) non c'entravano.
+- Ora `onSync` (`app.js`) ridisegna solo se cambia `firmaSync` (`js/ridisegno.js`: utente, azienda, permessi, persone, errori, conflitti); stato, ora e modifiche in attesa li aggiorna `mostraSync()` (barra, menu, `#syncStato` di La mia azienda). Se non si ridisegna si chiama lo stesso `dopoDisegno()`: è da lì che il Centro automatico segue i dati.
+- `schedule()` rimanda il ridisegno mentre si scrive in una casella non salvata (fino a `focusout`) e mentre il puntatore è premuto (al massimo 3 s: ridisegnando fra pressione e rilascio il clic si perdeva).
+- Pagina lasciata aperta: `onSync` ridisegna anche a giorno cambiato o dopo mezz'ora dall'ultimo disegno (agenda, scadenze, meteo).
+- `render()` della stessa pagina: `prendi` prima e `rimetti` dopo (testo non salvato, cursore, riquadri aperti). Il testo torna solo se il valore salvato di quella casella è ancora quello di prima e, senza `id`, se la sua riga ha lo stesso contenuto: **mai per sola posizione** (con una riga in più una scelta finirebbe su un altro nome).
+- Un pulsante con `data-act` si prende il testo del suo riquadro (`dimentica` prima dell'azione); se l'azione non ridisegna (errore, foglio aperto) `ricorda` lo riprotegge. Lo stesso per l'invio dei moduli. Le caselle che si salvano da sole (`data-act`, `data-filter`, `data-nz`, `data-sc`) escono dalla protezione al `change`: **un attributo nuovo che salva al `change` va aggiunto lì** (`app.js`).
+- Righe aggiunte o tolte a mano nella pagina senza salvarle (tabella dei nomi): la tabella prende `data-modificata` e il ridisegno chiesto dai dati aspetta.
+- **Barra in alto sul telefono** (fino a 560 px): restano menu, titolo, anno, fulmine e ricerca; Chiedi, Aspetto e Guida sono in `.dr-altri` in cima al menu, l'account nella sua riga. Nelle schede aperte (campo, capo) il menu non c'è: il ? resta in alto. `#menuBtn.avviso` = puntino se la sincronizzazione ha un problema. Prima il titolo scendeva a 26 px ed era tagliato in 42 pagine su 71.
+- `.card.corpo`: riquadro con il margine interno (testate, `.kpis` e `.tablewrap` arrivano al bordo). `.card` da solo non ha margine: i paragrafi ce l'hanno da una regola accanto a `.card.corpo`.
+- `testoSu(hex)` (`util.js`): scritta bianca o scura sopra il colore di una coltura.
+- `prove/ridisegno.test.mjs`: queste regole più il controllo che ogni icona usata esista in `icons.js` (ne mancavano 10, il posto restava vuoto senza errori).
 
 ## Dashboard e agenda (dalla 1.9.0)
 

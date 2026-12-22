@@ -53,33 +53,33 @@ function articoloHTML(a) {
 }
 function contenuto(c, motore) {
   if (!c || !(c.argomenti || []).length && !c.analisi) return '';
-  return `${c.titolo || c.sintesi ? `<section class="card nz-sintesi">${c.titolo ? `<h2>${esc(c.titolo)}</h2>` : ''}${c.sintesi ? `<p>${testo(c.sintesi)}</p>` : ''}</section>` : ''}
-  ${(c.argomenti || []).map(g => `<section class="card"><div class="card-h"><h2>${ic('newspaper')}${esc(g.nome)}</h2><span class="chip num">${g.articoli.length}</span></div>
+  return `${c.titolo || c.sintesi ? `<section class="card corpo nz-sintesi">${c.titolo ? `<h2>${esc(c.titolo)}</h2>` : ''}${c.sintesi ? `<p>${testo(c.sintesi)}</p>` : ''}</section>` : ''}
+  ${(c.argomenti || []).map(g => `<section class="card corpo"><div class="card-h"><h2>${ic('newspaper')}${esc(g.nome)}</h2><span class="chip num">${g.articoli.length}</span></div>
     ${g.riassunto ? `<p class="nz-rias">${testo(g.riassunto)}</p>` : ''}<ul class="nz-arts">${g.articoli.map(articoloHTML).join('')}</ul></section>`).join('')}
-  ${c.analisi ? `<section class="card"><div class="card-h"><h2>${ic('lightbulb')}Cosa vuol dire per noi</h2></div><p>${testo(c.analisi)}</p></section>` : ''}
-  ${(c.prospettive || []).length ? `<section class="card"><div class="card-h"><h2>${ic('telescope')}Prospettive</h2></div><ul class="nz-punti">${c.prospettive.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
+  ${c.analisi ? `<section class="card corpo"><div class="card-h"><h2>${ic('lightbulb')}Cosa vuol dire per noi</h2></div><p>${testo(c.analisi)}</p></section>` : ''}
+  ${(c.prospettive || []).length ? `<section class="card corpo"><div class="card-h"><h2>${ic('telescope')}Prospettive</h2></div><ul class="nz-punti">${c.prospettive.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
   ${c.mercati ? analisiMercati(c.mercati) : ''}
   <p class="muted small">Scritto da ${motore === 'pc' ? 'l\'IA del PC' : 'Claude'}${c.modello ? ' (' + esc(c.modello) + ')' : ''}: è un riassunto automatico, per le decisioni leggi l'articolo originale.</p>`;
 }
 function analisiMercati(m) {
-  return `<section class="card"><div class="card-h"><h2>${ic('trending-up')}Mercati</h2><button class="btn sm ghost" data-act="sub" data-sec="notizie" data-sub="mercati">Grafici${ic('chevron-right')}</button></div>
+  return `<section class="card corpo"><div class="card-h"><h2>${ic('trending-up')}Mercati</h2><button class="btn sm ghost" data-act="sub" data-sec="notizie" data-sub="mercati">Grafici${ic('chevron-right')}</button></div>
     ${m.commento ? `<p>${testo(m.commento)}</p>` : ''}${m.correlazioni ? `<p>${testo(m.correlazioni)}</p>` : ''}
     ${(m.idee || []).length ? `<h3 class="nz-h3">Idee</h3><ul class="nz-punti">${m.idee.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</section>`;
 }
 
 function rassegna() {
-  if (!S.fonti.length) return `<section class="card">${empty('rss', 'Nessun portale da leggere', 'Ogni mattina l\'app legge i portali scelti, tiene gli articoli nuovi e scrive il riassunto con l\'analisi. Comincia con i portali consigliati (CLAL, Teseo, Ruminantia e altri sei), poi aggiungi o togli quelli che vuoi.', `<button class="btn primary" data-act="nz-consigliate">${ic('plus')}Aggiungi i portali consigliati</button>`)}</section>`;
+  if (!S.fonti.length) return `<section class="card corpo">${empty('rss', 'Nessun portale da leggere', 'Ogni mattina l\'app legge i portali scelti, tiene gli articoli nuovi e scrive il riassunto con l\'analisi. Comincia con i portali consigliati (CLAL, Teseo, Ruminantia e altri sei), poi aggiungi o togli quelli che vuoi.', `<button class="btn primary" data-act="nz-consigliate">${ic('plus')}Aggiungi i portali consigliati</button>`)}</section>`;
   const pp = N.pagine();
-  if (!pp.length) return `<section class="card">${empty('newspaper', 'La prima rassegna non c\'è ancora', sync.farm ? 'La prima pagina arriva domattina, oppure premi "Aggiorna adesso" (ci vuole un minuto o due).' : 'Per leggere i portali ogni mattina serve la sincronizzazione online (La mia azienda → Sincronizzazione).', azioniAggiorna(null))}</section>`;
+  if (!pp.length) return `<section class="card corpo">${empty('newspaper', 'La prima rassegna non c\'è ancora', sync.farm ? 'La prima pagina arriva domattina, oppure premi "Aggiorna adesso" (ci vuole un minuto o due).' : 'Per leggere i portali ogni mattina serve la sincronizzazione online (La mia azienda → Sincronizzazione).', azioniAggiorna(null))}</section>`;
   const p = pp.find(x => x.id === UI.f.nz_g) || pp[0];
   const art = p.articoli || [];
   let html = barraPagina(pp, p);
   if (p.motore === 'claude' || p.motore === 'pc') html += contenuto(p, p.motore);
   else {
-    html += `<section class="card nz-avviso"><p>${p.erroreIA ? `Il riassunto non è riuscito: ${esc(p.erroreIA)}.` : 'Per oggi ci sono gli articoli ma non il riassunto: su Supabase manca la chiave di Claude (vedi LEGGIMI, "Rassegna e mercati: collegare Supabase").'} ${N.pcConfigurato() ? 'Puoi farlo con l\'IA del PC.' : ''}</p></section>`;
-    if (art.length) html += `<section class="card"><div class="card-h"><h2>${ic('newspaper')}Articoli nuovi</h2><span class="chip num">${art.length}</span></div><ul class="nz-arts">${art.map(a => articoloHTML(Object.assign({}, a, { sintesi: (a.testo || '').slice(0, 220) + ((a.testo || '').length > 220 ? '…' : '') }))).join('')}</ul></section>`;
+    html += `<section class="card corpo nz-avviso"><p>${p.erroreIA ? `Il riassunto non è riuscito: ${esc(p.erroreIA)}.` : 'Per oggi ci sono gli articoli ma non il riassunto: su Supabase manca la chiave di Claude (vedi LEGGIMI, "Rassegna e mercati: collegare Supabase").'} ${N.pcConfigurato() ? 'Puoi farlo con l\'IA del PC.' : ''}</p></section>`;
+    if (art.length) html += `<section class="card corpo"><div class="card-h"><h2>${ic('newspaper')}Articoli nuovi</h2><span class="chip num">${art.length}</span></div><ul class="nz-arts">${art.map(a => articoloHTML(Object.assign({}, a, { sintesi: (a.testo || '').slice(0, 220) + ((a.testo || '').length > 220 ? '…' : '') }))).join('')}</ul></section>`;
   }
-  if (p.secondo) html += `<details class="card nz-secondo"><summary>${ic('cpu')}Seconda opinione dell'IA del PC</summary>${contenuto(p.secondo, 'pc')}</details>`;
+  if (p.secondo) html += `<details class="card corpo nz-secondo"><summary>${ic('cpu')}Seconda opinione dell'IA del PC</summary>${contenuto(p.secondo, 'pc')}</details>`;
   const err = Object.entries(p.erroriFonti || {});
   html += `<p class="muted small">Pagina del ${esc(fdLong(p.id))}${p.creato ? ', fatta il ' + esc(ora(p.creato)) : ''} · ${art.length} articoli nuovi${contiVisibili() && p.costo ? ' · costo di Claude circa ' + nf(p.costo, 3) + ' $' : ''}${err.length ? ` · non letti: ${err.map(([n, e]) => esc(n) + ' (' + esc(e) + ')').join(', ')}` : ''}</p>`;
   return html;
@@ -99,12 +99,12 @@ function grafico(titolo, icona, ids, unita, { extra = [], nota = '', mesiFissi =
   const mesi = mesiFra(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`, fine);
   const series = serieGrafico(ids, mesi, extra);
   if (!series.length) return '';
-  return `<section class="card"><div class="card-h"><h2>${ic(icona)}${esc(titolo)}</h2><span class="muted small">${esc(unita)}</span></div>
+  return `<section class="card corpo"><div class="card-h"><h2>${ic(icona)}${esc(titolo)}</h2><span class="muted small">${esc(unita)}</span></div>
     ${linee(mesi.map(meseIt), series, { h: 240, unit: unita, ogni: per > 36 ? 12 : per > 18 ? 6 : 3, fmt: v => nf(v, Math.abs(v) < 10 ? 2 : 0) })}${nota ? `<p class="muted small">${nota}</p>` : ''}</section>`;
 }
 
 function mercati() {
-  if (!S.mercati.length) return `<section class="card">${empty('trending-up', 'Nessun prezzo ancora', 'I prezzi del latte, dei mangimi, dei concimi e del gasolio arrivano ogni mattina insieme alla rassegna (servono la sincronizzazione online e la funzione "rassegna" su Supabase).', azioniAggiorna(null))}</section>`;
+  if (!S.mercati.length) return `<section class="card corpo">${empty('trending-up', 'Nessun prezzo ancora', 'I prezzi del latte, dei mangimi, dei concimi e del gasolio arrivano ogni mattina insieme alla rassegna (servono la sincronizzazione online e la funzione "rassegna" su Supabase).', azioniAggiorna(null))}</section>`;
   const R = N.riepilogoOra(true);
   const proprio = N.prezzoProprio();
   const per = Number(UI.f.nz_per) || 36;
@@ -151,12 +151,12 @@ function mercati() {
   ${grafico('Concimi', 'leaf', ['urea'], '€/t')}
   ${grafico('Gasolio agricolo', 'fuel', ['gasolio'], '€/l', { nota: 'Media mensile del listino di Milano.' })}
   ${grafico('Quanto mangime paga un litro di latte', 'scale', [], 'kg/l', { extra: lsm, nota: `Kg di un mangime indicativo (${nf(MIX.mais * 100, 0)}% mais e ${nf(MIX.soia * 100, 0)}% farina di soia, prezzi di Bologna) che si comprano con un litro di latte. Più alto è, meglio va la stalla. Non è la tua razione: serve a vedere la tendenza.` })}
-  <section class="card"><div class="card-h"><h2>${ic('git-compare')}Legami fra i prezzi</h2></div>
+  <section class="card corpo"><div class="card-h"><h2>${ic('git-compare')}Legami fra i prezzi</h2></div>
     <p class="muted small">Si confrontano le variazioni da un mese all'altro, non i prezzi: due prezzi che salgono tutti e due col tempo sembrerebbero legati anche se non lo sono. "Mesi prima" = di quanti mesi la serie anticipa il prezzo alla stalla; legame forte da 0,6 in su, medio da 0,35. Un legame non è una certezza.${proprio && Object.keys(proprio.mesi).length >= 12 ? ' Il confronto è con il tuo prezzo delle fatture.' : ''}</p>
     ${tabLegami}${legami.length ? bottoniExport(['nzLegami'], 'legami-prezzi') : ''}</section>
   ${ultima ? `<p class="muted small nz-da">Analisi della rassegna del ${esc(fdLong(ultima.id))}:</p>${analisiMercati(ultima.mercati)}` : ''}
-  <section class="card"><div class="card-h"><h2>${ic('table')}Prezzi mese per mese</h2></div>${tabPrezzi}${bottoniExport(['nzPrezzi'], 'prezzi-mercato')}</section>
-  <section class="card"><div class="card-h"><h2>${ic('link')}Da dove vengono i prezzi</h2></div><ul class="nz-fonti">${fonti}</ul>
+  <section class="card corpo"><div class="card-h"><h2>${ic('table')}Prezzi mese per mese</h2></div>${tabPrezzi}${bottoniExport(['nzPrezzi'], 'prezzi-mercato')}</section>
+  <section class="card corpo"><div class="card-h"><h2>${ic('link')}Da dove vengono i prezzi</h2></div><ul class="nz-fonti">${fonti}</ul>
     <p class="muted small">Pagine pubbliche di CLAL e Teseo, che riportano i listini delle Borse merci e delle Camere di commercio. I futures sul latte (borsa EEX) non hanno prezzi pubblici gratuiti giorno per giorno: per questo qui non ci sono.</p></section>`;
 }
 
@@ -185,18 +185,18 @@ function panoramica() {
   const legami = R ? R.legami.filter(l => l.r != null).sort((a, b) => b.r - a.r).slice(0, 3) : [];
   const m = (pp.find(x => x.mercati && (x.motore === 'claude' || x.motore === 'pc')) || {}).mercati;
 
-  return `${p ? `<section class="card nz-sintesi"><div class="card-h"><h2>${ic('newspaper')}${esc(fatto && p.titolo ? p.titolo : 'Rassegna del ' + fdLong(p.id))}</h2><button class="btn sm ghost" data-act="sub" data-sec="notizie" data-sub="rassegna">Leggi tutto${ic('chevron-right')}</button></div>
+  return `${p ? `<section class="card corpo nz-sintesi"><div class="card-h"><h2>${ic('newspaper')}${esc(fatto && p.titolo ? p.titolo : 'Rassegna del ' + fdLong(p.id))}</h2><button class="btn sm ghost" data-act="sub" data-sec="notizie" data-sub="rassegna">Leggi tutto${ic('chevron-right')}</button></div>
       <p class="muted small">${esc(fdLong(p.id))} · ${(p.articoli || []).length} articoli nuovi</p>
       ${fatto && p.sintesi ? `<p>${testo(p.sintesi)}</p>` : '<p class="muted">Il riassunto di oggi non c’è ancora.</p>'}
-      ${importanti.length ? `<h3 class="nz-h3">Da non perdere</h3><ul class="nz-arts">${importanti.map(articoloHTML).join('')}</ul>` : ''}</section>` : `<section class="card">${empty('newspaper', 'La prima rassegna non c’è ancora', 'Arriva domattina, oppure apri Rassegna e premi "Aggiorna adesso".')}</section>`}
+      ${importanti.length ? `<h3 class="nz-h3">Da non perdere</h3><ul class="nz-arts">${importanti.map(articoloHTML).join('')}</ul>` : ''}</section>` : `<section class="card corpo">${empty('newspaper', 'La prima rassegna non c’è ancora', 'Arriva domattina, oppure apri Rassegna e premi "Aggiorna adesso".')}</section>`}
   ${kpi ? `<div class="kpis nz-kpis">${kpi}</div>` : ''}
   ${R ? grafico('Prezzo del latte', 'milk', ['latte-lomb', 'latte-spot', 'latte-ue'], '€/100 l', { mesiFissi: 24, extra: proprio ? [{ nome: 'Il tuo latte (fatture)', m: proprio.mesi, c: 'var(--ink, #222)' }] : [] }) : ''}
   ${R ? grafico('Mais e soia', 'wheat', ['mais', 'soia'], '€/t', { mesiFissi: 24 }) : ''}
   ${R ? grafico('Quanto mangime paga un litro di latte', 'scale', [], 'kg/l', { mesiFissi: 24, extra: seriePerLitro(proprio), nota: 'Più alto è, meglio va la stalla.' }) : ''}
-  ${fatto && p.analisi ? `<section class="card"><div class="card-h"><h2>${ic('lightbulb')}Cosa vuol dire per noi</h2></div><p>${testo(p.analisi)}</p></section>` : ''}
-  ${fatto && (p.prospettive || []).length ? `<section class="card"><div class="card-h"><h2>${ic('telescope')}Prospettive</h2></div><ul class="nz-punti">${p.prospettive.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
+  ${fatto && p.analisi ? `<section class="card corpo"><div class="card-h"><h2>${ic('lightbulb')}Cosa vuol dire per noi</h2></div><p>${testo(p.analisi)}</p></section>` : ''}
+  ${fatto && (p.prospettive || []).length ? `<section class="card corpo"><div class="card-h"><h2>${ic('telescope')}Prospettive</h2></div><ul class="nz-punti">${p.prospettive.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
   ${m ? analisiMercati(m) : ''}
-  ${legami.length ? `<section class="card"><div class="card-h"><h2>${ic('git-compare')}Cosa anticipa il prezzo del latte</h2><button class="btn sm ghost" data-act="sub" data-sec="notizie" data-sub="mercati">Tutti i grafici${ic('chevron-right')}</button></div>
+  ${legami.length ? `<section class="card corpo"><div class="card-h"><h2>${ic('git-compare')}Cosa anticipa il prezzo del latte</h2><button class="btn sm ghost" data-act="sub" data-sec="notizie" data-sub="mercati">Tutti i grafici${ic('chevron-right')}</button></div>
     <ul class="nz-punti">${legami.map(l => `<li><b>${esc(l.da)}</b>: ${l.ritardo ? `di solito si muove ${l.ritardo} ${l.ritardo === 1 ? 'mese' : 'mesi'} prima` : 'si muove insieme'} — legame ${esc(l.forza)} (${nf(l.r, 2)}, ${l.n} mesi)</li>`).join('')}</ul></section>` : ''}`;
 }
 
@@ -207,12 +207,12 @@ function portali() {
   const ci = new Set(ff.map(f => String(f.url || '').toLowerCase()));
   const mancano = N.FONTI_CONSIGLIATE.filter(f => !ci.has(f.url.toLowerCase()));
   const sel = (f) => `<select data-nz="nz-argomento" data-id="${esc(f.id)}" aria-label="Argomento">${Object.entries(ARGOMENTI).map(([k, l]) => `<option value="${k}"${f.argomento === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  return `<section class="card"><div class="card-h"><h2>${ic('rss')}Portali da leggere</h2><button class="btn sm primary" data-act="nz-nuova">${ic('plus')}Aggiungi</button></div>
+  return `<section class="card corpo"><div class="card-h"><h2>${ic('rss')}Portali da leggere</h2><button class="btn sm primary" data-act="nz-nuova">${ic('plus')}Aggiungi</button></div>
     ${ff.length ? `<ul class="nz-portali">${ff.map(f => `<li class="${f.attiva === false ? 'off' : ''}">
       <label class="nz-on"><input type="checkbox" data-act="nz-attiva" data-id="${esc(f.id)}"${f.attiva === false ? '' : ' checked'}><span><b>${esc(f.nome || sito(f.url))}</b><small>${esc(f.url)}</small></span></label>
       ${sel(f)}<button class="btn sm ghost" data-act="nz-togli" data-id="${esc(f.id)}" aria-label="Togli ${esc(f.nome || '')}">${ic('trash-2')}</button></li>`).join('')}</ul>` : '<p class="muted">Nessun portale.</p>'}
     <p class="muted small">Si leggono gli articoli dei feed RSS dei portali (quasi tutti i siti di notizie li hanno). Se scrivi l'indirizzo del sito, l'app cerca da sola il suo feed; se non lo trova, la rassegna lo dice sotto la pagina del giorno.</p></section>
-  ${mancano.length ? `<section class="card"><div class="card-h"><h2>${ic('sparkles')}Consigliati</h2>${mancano.length > 1 ? `<button class="btn sm" data-act="nz-consigliate">Aggiungi tutti</button>` : ''}</div>
+  ${mancano.length ? `<section class="card corpo"><div class="card-h"><h2>${ic('sparkles')}Consigliati</h2>${mancano.length > 1 ? `<button class="btn sm" data-act="nz-consigliate">Aggiungi tutti</button>` : ''}</div>
     <ul class="nz-portali">${mancano.map(f => `<li><span><b>${esc(f.nome)}</b><small>${esc(ARGOMENTI[f.argomento] || '')} · <a href="${esc(sicuro(f.sito))}" target="_blank" rel="noopener noreferrer">${esc(sito(f.sito))}</a></small></span><button class="btn sm ghost" data-act="nz-aggiungi" data-url="${esc(f.url)}">${ic('plus')}Aggiungi</button></li>`).join('')}</ul></section>` : ''}`;
 }
 

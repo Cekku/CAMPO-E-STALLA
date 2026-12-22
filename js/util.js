@@ -2,6 +2,13 @@
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Colore delle scritte sopra un colore pieno (#rrggbb): bianco o inchiostro, quello che si legge meglio (1.98.2). */
+export const testoSu = hex => {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return '#fff';
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05, bianco = 1.05 / l, scuro = l / 0.0678;   // contrasti; 0.0678 = luminosità di #1C2530 + 0.05
+  return bianco >= 4.5 || bianco >= scuro ? '#fff' : '#1C2530';
+};
 export const N = v => { if (v === null || v === undefined || v === '') return 0; const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; };
 export const has = v => v !== null && v !== undefined && v !== '';
 export const nf = (v, d = 1) => Number(v || 0).toLocaleString('it-IT', { maximumFractionDigits: d });

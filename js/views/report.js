@@ -56,14 +56,14 @@ const idTab = (s, t) => 'rp-' + s.id + '-' + t.id;
 
 function controlliHtml(rep, ist) {
   const C = rep.controlli || []; const ko = C.filter(x => !x.ok);
-  return `<section class="card rp-ctl"><div class="card-h"><h2>${ic('list-checks')}È tutto completo?</h2>${ko.length ? `<span class="chip warn num">${ko.length} da sistemare</span>` : `<span class="chip ok">tutto a posto</span>`}</div>
+  return `<section class="card corpo rp-ctl"><div class="card-h"><h2>${ic('list-checks')}È tutto completo?</h2>${ko.length ? `<span class="chip warn num">${ko.length} da sistemare</span>` : `<span class="chip ok">tutto a posto</span>`}</div>
   ${ist && !UI.f.rp_live ? `<p class="muted small rp-nota">Com'era il ${esc(ora(ist.quando || rep.quando))}, quando è stato salvato il report.</p>` : ''}
   <div class="list flat">${C.map(x => `<div class="row rp-c ${x.ok ? 'ok' : 'ko'}">${ic(x.ok ? 'circle-check' : 'triangle-alert')}<span class="r-main"><b>${esc(x.testo)}</b>${x.dett ? `<span>${esc(x.dett)}</span>` : ''}</span>${!x.ok && x.go ? `<button class="btn sm" data-act="rp-vai" data-go="${esc(JSON.stringify(x.go))}">Sistema</button>` : ''}</div>`).join('')}</div></section>`;
 }
 function sezioneHtml(s, m) {
   const tabs = (s.tabelle || []).filter(t => t.rows && t.rows.length);
   const vuota = !tabs.length && !(s.kpi || []).some(k => k.v);
-  return `<section class="card rp-sez" id="rp-${esc(s.id)}"><div class="card-h"><h2>${ic(s.icona || 'file-text')}${esc(s.titolo)}</h2>${s.riservata ? `<span class="chip">${ic('shield-check')}solo titolare</span>` : ''}</div>
+  return `<section class="card corpo rp-sez" id="rp-${esc(s.id)}"><div class="card-h"><h2>${ic(s.icona || 'file-text')}${esc(s.titolo)}</h2>${s.riservata ? `<span class="chip">${ic('shield-check')}solo titolare</span>` : ''}</div>
   ${(s.kpi || []).length ? `<div class="kpis rp-k">${s.kpi.map(kpiHtml).join('')}</div>` : ''}
   ${(s.note || []).map(n => `<p class="muted small rp-nota">${esc(n)}</p>`).join('')}
   ${vuota ? `<p class="muted rp-nota">Niente da segnare ${esc(R.diMese(m))}.</p>` : ''}
@@ -93,7 +93,7 @@ export function render() {
   if (!mesi.includes(m)) mesi.unshift(m);
   for (const k of [...registro.keys()]) if (k.startsWith('rp-')) registro.delete(k);   // le tabelle del mese visto prima non si esportano
   const html = `<div class="rp">
-  <section class="card rp-top">
+  <section class="card corpo rp-top">
     <div class="rp-bar">
       <button class="btn sm ghost" data-act="rp-prima" aria-label="Mese prima">${ic('chevron-left')}</button>
       <select id="rpMese" data-filter="rp_m" aria-label="Mese del report">${mesi.map(x => `<option value="${x}"${x === m ? ' selected' : ''}>${esc(Maiusc(R.nomeMese(x)))}${salvati.has(x) ? ' · salvato' : ''}</option>`).join('')}</select>
@@ -104,7 +104,7 @@ export function render() {
     <div class="exp-btns"><button class="btn sm ghost" data-act="rp-exp" data-fmt="xlsx">${ic('file-spreadsheet')}Excel</button><button class="btn sm ghost" data-act="rp-exp" data-fmt="csv">${ic('file-down')}CSV</button><button class="btn sm ghost" data-act="rp-exp" data-fmt="print">${ic('printer')}Stampa / PDF</button></div>
   </section>
   ${controlliHtml(rep, ist)}
-  ${(rep.sezioni || []).length ? rep.sezioni.map(s => sezioneHtml(s, m)).join('') : `<section class="card"><p class="muted rp-nota">Non ci sono dati per ${esc(R.nomeMese(m))}.</p></section>`}
+  ${(rep.sezioni || []).length ? rep.sezioni.map(s => sezioneHtml(s, m)).join('') : `<section class="card corpo"><p class="muted rp-nota">Non ci sono dati per ${esc(R.nomeMese(m))}.</p></section>`}
   </div>`;
   return { title: 'Report del mese', html };
 }
@@ -159,11 +159,11 @@ export function reportCard() {
   const conDati = S.capi.length || S.operazioni.length || S.latte.length || S.prodotti.length || S.fatture.length;
   if (!u && !conDati) return '';
   const head = (t, m) => `<div class="card-h"><h2>${ic('calendar-range')}${esc(t)}</h2><button class="btn sm ghost" data-act="rp-apri" data-m="${m}">Apri</button></div>`;
-  if (!u) return `<section class="card rp-card">${head('Report del mese', mc)}<div class="au-st">${ic('refresh-cw')}<span><b>Il report ${esc(R.diMese(mc))} non è ancora salvato</b><small>Lo salva il Centro automatico quando i dati del mese sono completi. Puoi già guardarlo.</small></span></div></section>`;
+  if (!u) return `<section class="card corpo rp-card">${head('Report del mese', mc)}<div class="au-st">${ic('refresh-cw')}<span><b>Il report ${esc(R.diMese(mc))} non è ancora salvato</b><small>Lo salva il Centro automatico quando i dati del mese sono completi. Puoi già guardarlo.</small></span></div></section>`;
   const rep = u.rep || {}; const ko = (rep.controlli || []).filter(x => !x.ok);
   const pref = ['stalla', 'campagna', 'magazzino'];
   const K = []; for (const id of pref) { const s = (rep.sezioni || []).find(x => x.id === id); const k = s && (s.kpi || []).find(x => x.v); if (k && K.length < 3) K.push(Object.assign({}, k, { l: s.titolo + ' · ' + k.l, d: null, s: '' })); }
-  return `<section class="card rp-card">${head('Report ' + Maiusc(R.nomeMese(u.mese)), u.mese)}
+  return `<section class="card corpo rp-card">${head('Report ' + Maiusc(R.nomeMese(u.mese)), u.mese)}
   <div class="au-st${ko.length ? ' warn' : ' ok'}">${ic(ko.length ? 'triangle-alert' : 'circle-check')}<span><b>${ko.length ? 'Salvato con ' + ko.length + (ko.length === 1 ? ' cosa da sistemare' : ' cose da sistemare') : 'Completo'}</b><small>${esc(ko.length ? ko.map(x => x.testo).slice(0, 2).join(' · ') : 'Salvato il ' + ora(u.quando || rep.quando))}</small></span></div>
   ${K.length ? `<div class="kpis rp-k">${K.map(kpiHtml).join('')}</div>` : ''}
   ${u.mese < mc ? `<p class="muted small rp-nota">Il report ${esc(R.diMese(mc))} non è ancora salvato: <button class="btn-link" data-act="rp-apri" data-m="${mc}">guardalo</button>.</p>` : ''}</section>`;

@@ -62,7 +62,7 @@ export function render() {
 
 function valori(cfg) {
   const num = (id, l, v) => `<label class="fld half"><span class="flabel">${esc(l)}</span><div class="inwrap"><input id="${id}" type="number" inputmode="decimal" min="0" step="1" value="${esc(v ?? '')}"></div></label>`;
-  return `<form class="card" data-form-act="nitrati">
+  return `<form class="card corpo" data-form-act="nitrati">
     <div class="card-h"><h2>${ic('settings')}Valori di riferimento</h2></div>
     <p class="muted small">Valori di partenza indicativi presi dalle norme nazionali. Fai controllare al tecnico quelli giusti per la tua zona e correggili qui: valgono per tutta l'azienda.</p>
     <div class="fgrid"><label class="fld"><span class="flabel">Zona dell'azienda</span><div class="inwrap"><select id="nit_zona"><option value="ZVN"${cfg.zona === 'ZVN' ? ' selected' : ''}>Zona vulnerabile ai nitrati (limite ${LIMITI.ZVN} kg N/ha)</option><option value="Ordinaria"${cfg.zona === 'Ordinaria' ? ' selected' : ''}>Zona ordinaria (limite ${LIMITI.Ordinaria} kg N/ha)</option></select></div></label></div>

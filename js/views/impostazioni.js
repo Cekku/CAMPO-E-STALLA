@@ -55,6 +55,11 @@ function copiaPC() {
   return c + p + errProva + `<div class="btns"><button class="btn" data-act="copiaPC">${ic('database')}Copia sul PC ora</button></div>`;
 }
 
+/** Stato della sincronizzazione: app.js lo aggiorna da solo a ogni giro, senza ridisegnare la pagina. */
+export function statoSync() {
+  const st = { ok: ['circle-check', 'Sincronizzato'], syncing: ['refresh-cw', 'Sincronizzazione…'], offline: ['wifi-off', 'Offline: le modifiche partiranno al ritorno della rete'], error: ['triangle-alert', 'Errore di sincronizzazione'], idle: ['cloud', 'In attesa'] }[sync.status] || ['cloud', ''];
+  return `<div class="syncbox ${sync.status}" id="syncStato">${ic(st[0])}<div><b>${st[1]}</b><span>${sync.pending ? sync.pending + ' modifiche da inviare · ' : ''}${sync.lastSync ? 'ultimo aggiornamento ' + new Date(sync.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato'}${sync.error && sync.status === 'error' ? ' · ' + esc(sync.error) : ''}</span></div><button class="btn sm" data-act="syncNow">${ic('refresh-cw')}Ora</button></div>`;
+}
 function cloudSection() {
   const cfg = cloudConfig();
   if (!cfg) return `<section class="card set"><div class="set-h">${ic('cloud-off')}<div><h2>Sincronizzazione</h2><p>Ora i dati restano solo su questo dispositivo. Collega un progetto Supabase gratuito per averli su telefono, computer e collaboratori, sempre allineati.</p></div></div>
@@ -85,9 +90,8 @@ function cloudSection() {
     <details class="farm-altro"><summary>Altre possibilità</summary><div class="grid-2 tight">${entra}<form class="subcard" data-form-act="createFarm"><b>Crea un'altra azienda</b><p class="muted small">Hai già un'azienda: creane un'altra solo se è davvero un'azienda diversa, altrimenti avresti i dati divisi in due.</p><div class="inwrap"><input id="farm_name" placeholder="Nome della nuova azienda"></div><button class="btn" type="submit">Crea un'altra azienda</button></form></div></details>${esci}`;
   }
   const me = sync.members.find(m => m.user_id === sync.user.id); const owner = me && me.role === 'titolare';
-  const st = { ok: ['circle-check', 'Sincronizzato'], syncing: ['refresh-cw', 'Sincronizzazione…'], offline: ['wifi-off', 'Offline: le modifiche partiranno al ritorno della rete'], error: ['triangle-alert', 'Errore di sincronizzazione'], idle: ['cloud', 'In attesa'] }[sync.status] || ['cloud', ''];
   return `<section class="card set"><div class="set-h">${ic('cloud')}<div><h2>${esc(sync.farm.name)}</h2><p>Dati condivisi in tempo reale. Accesso come <b>${esc(sync.user.email)}</b>${owner ? ' · titolare' : ''}.</p></div></div>
-    <div class="syncbox ${sync.status}">${ic(st[0])}<div><b>${st[1]}</b><span>${sync.pending ? sync.pending + ' modifiche da inviare · ' : ''}${sync.lastSync ? 'ultimo aggiornamento ' + new Date(sync.lastSync).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai sincronizzato'}${sync.error && sync.status === 'error' ? ' · ' + esc(sync.error) : ''}</span></div><button class="btn sm" data-act="syncNow">${ic('refresh-cw')}Ora</button></div>
+    ${statoSync()}
     ${owner ? `<div class="invite"><div><span class="eyebrow">Codice di invito</span><div class="code mono">${esc(sync.farm.join_code || '…')}</div><p class="muted small">Il collaboratore installa l'app, crea il suo account e inserisce questo codice. Lo vedi solo tu: quando una persona lascia l'azienda, crea un nuovo codice.</p></div><div class="btns"><button class="btn sm" data-act="copy" data-txt="${esc(sync.farm.join_code || '')}">${ic('copy')}Copia</button><button class="btn sm ghost" data-act="newCode">${ic('refresh-cw')}Nuovo codice</button></div></div>` : ''}
     ${sync.scartate ? `<section class="card note">${ic('triangle-alert')}<div><b>${sync.scartate} ${sync.scartate === 1 ? 'modifica non inviata' : 'modifiche non inviate'}.</b> Il titolare ti ha messo in sola lettura prima che partissero: se ti servono, chiedigli di registrarle.</div></section>` : ''}
     ${avvisiUnione()}

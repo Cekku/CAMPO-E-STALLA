@@ -13,7 +13,7 @@ const manca = '<span class="qd-manca">manca</span>';
 const cella = v => v ? esc(v) : manca;
 
 function cardLegge() {
-  return `<details class="card qd-legge"><summary><b>${ic('scale')}Cosa chiede la legge</b></summary>
+  return `<details class="card corpo qd-legge"><summary><b>${ic('scale')}Cosa chiede la legge</b></summary>
   <ul>
     <li>Dal 1° gennaio 2027 il registro dei trattamenti deve essere in formato elettronico (Reg. UE 2023/564 e Reg. UE 2025/2203, decreto del Ministero del 30/12/2025).</li>
     <li>Ogni trattamento va registrato subito, al più tardi entro 30 giorni.</li>

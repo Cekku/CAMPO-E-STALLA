@@ -22,7 +22,7 @@ export function render() {
   if (!contiVisibili()) return { title: "Errori dell'app", html: `<section class="card lock">${ic('bug', 'huge')}<h2>Pagina riservata al titolare</h2><p class="muted">Gli errori dell'app li vede solo chi ha creato l'azienda.</p></section>` };
   const gg = gruppi(S.errori), n = gg.filter(g => g.nuovo).length;
   let html = `<header class="pagehead"><h1>Errori dell'app</h1></header>
-    <section class="card"><div class="card-h"><h2>${ic('bug')}Registro degli errori</h2></div>
+    <section class="card corpo"><div class="card-h"><h2>${ic('bug')}Registro degli errori</h2></div>
     <p class="muted">Quando l'app si blocca o dà un errore su un dispositivo dell'azienda (anche il telefono di un collaboratore), l'errore resta scritto qui. Prima di salvarlo il testo si ripulisce da importi, date, nomi, codici, email e nomi dei file. Restano al massimo ${MAX} righe, per ${GIORNI} giorni.</p>
     <p class="muted small">Chi è in sola lettura non può scrivere: i suoi errori restano sul suo dispositivo.</p>
     <div class="btns"><button class="btn sm" data-act="er-tutti"${n ? '' : ' disabled'}>${ic('check')}Segna tutti come visti</button><button class="btn sm ghost" data-act="er-svuota"${gg.length ? '' : ' disabled'}>${ic('trash-2')}Svuota</button></div></section>`;
@@ -32,7 +32,7 @@ export function render() {
     cols: [{ k: 'ultima', h: 'Ultima volta' }, { k: 'volte', h: 'Volte', fmt: 'int' }, { k: 'stato', h: 'Stato' }, { k: 'errore', h: 'Errore' }, { k: 'dove', h: 'Dove' }, { k: 'versione', h: 'Versione' }, { k: 'disp', h: 'Dispositivi' }, { k: 'codice', h: 'Nel codice' }, { k: 'prima', h: 'Prima volta' }],
     rows: gg.map(g => ({ ultima: quando(g.ultima), volte: g.volte, stato: g.nuovo ? 'Nuovo' : 'Visto', errore: testo(g), dove: g.pagine.map(dove).join(' / '), versione: g.versioni.join(', '), disp: g.disp.join(' / '), codice: g.pila.join(' / '), prima: quando(g.prima) })),
   });
-  html += `<section class="card"><div class="card-h"><h2>${ic('list')}Errori (${gg.length})</h2>${n ? `<span class="sc-grav sc-g-alta">${n} ${n === 1 ? 'nuovo' : 'nuovi'}</span>` : ''}</div>
+  html += `<section class="card corpo"><div class="card-h"><h2>${ic('list')}Errori (${gg.length})</h2>${n ? `<span class="sc-grav sc-g-alta">${n} ${n === 1 ? 'nuovo' : 'nuovi'}</span>` : ''}</div>
     ${gg.map(riga).join('')}${bottoniExport(['erElenco'], 'errori-app')}</section>`;
   return { title: "Errori dell'app", html };
 }

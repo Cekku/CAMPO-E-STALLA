@@ -1,6 +1,6 @@
 // Dashboard: pianta aziendale, colture, attività, avanzamento, note, magazzino (Campagna) o mandria e latte (Stalla)
 import { S, D, UI, azienda, get } from '../state.js';
-import { esc, nf, eur, fd, fdPeriodo, fineDi, fdShort, fdLong, today, sum, byDate, N, plural, yearOf, diff, okD, addDays } from '../util.js';
+import { esc, nf, eur, fd, fdPeriodo, fineDi, fdShort, fdLong, today, sum, byDate, N, plural, yearOf, diff, okD, addDays, testoSu } from '../util.js';
 import { ic } from '../icons.js';
 import { allAlerts, campoHa, capoI, giac, cropColor, cropColorName, cropOf, colturaOf, colturaAlla, cropOra, cropColorOra, VUOTO, opCosto, mezzoOre, mezzoTagliando, segnoMov, prodottiOp } from '../domain.js';
 import { isTrattore, compDi, stato } from '../trattori.js';
@@ -128,7 +128,7 @@ export function render() {
   <section class="hero-map" data-act="nav" data-tab="mappa" role="button" tabindex="0" aria-label="Apri la mappa">
     ${svg || `<div class="hero-empty">${ic('map', 'big')}<span>Disegna i campi sulla mappa per vedere qui la pianta dell'azienda</span></div>`}
     <div class="hm-top"><div><b>${esc(a.nome || 'La tua azienda')}</b><span>${nf(ha, 2)} ha${totHa ? ' su ' + nf(totHa, 2) + ' ha' : ''} · ${plural(S.campi.length, 'campo', 'campi')}</span>${totHa ? `<span class="hm-bar"><i style="width:${Math.min(100, ha / totHa * 100)}%"></i></span>` : ''}</div>${meteoMini()}</div>
-    <div class="crop-chips over">${partsOra.map(([k, v]) => `<span style="--c:${cropColorName(k === 'Senza coltura' ? '' : k)}">${esc(k)} <b>${nf(ha ? v / ha * 100 : 0, 0)}%</b></span>`).join('')}</div>
+    <div class="crop-chips over">${partsOra.map(([k, v]) => { const c = cropColorName(k === 'Senza coltura' ? '' : k); return `<span style="--c:${c};--t:${testoSu(c)}">${esc(k)} <b>${nf(ha ? v / ha * 100 : 0, 0)}%</b></span>`; }).join('')}</div>
   </section>
   <div class="kpis">
     <button class="kpi" data-act="nav" data-tab="campi" data-sub="elenco"><span class="k-l">${ic('sprout')}Superficie</span><span class="k-v">${nf(ha, 1)}<small>ha</small></span><span class="k-s">${plural(S.campi.length, 'campo', 'campi')} · ${plural(partsOra.filter(([k]) => k !== 'Senza coltura' && k !== VUOTO).length, 'coltura', 'colture')}</span><span class="k-bar">${partsOra.map(([k, v]) => `<i style="flex:${v};background:${cropColorName(k === 'Senza coltura' ? '' : k)}"></i>`).join('')}</span></button>

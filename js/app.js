@@ -21,6 +21,7 @@ import * as MAP from './map.js';
 import { promptInstall, canInstall } from './install.js';
 import { nativa, pc, alTastoIndietro, controllaAggiornamento } from './nativo.js';
 import { VERSION } from './version.js';
+import { firmaSync, segna, salvata, daSalvare, dimentica, ricorda, prendi, rimetti } from './ridisegno.js';
 import { exampleRows } from './esempi.js';
 import { stampaRegistro, registroJSON, registroHTML, righeTrattamenti, scarica } from './registro.js';
 import { initFito, importFito, clearFito } from './fitodb.js';
@@ -37,7 +38,7 @@ import { render as vCar } from './views/carichi.js';
 import { render as vNit,salvaNitrati, resetNitrati } from './views/nitrati.js';
 import { render as vMezzi } from './views/mezzi.js';
 import { moveSheet, misureImport } from './views/stalle.js';
-import { render as vImp, authUI, setTema, temaAtt, temaBtn, TEMI } from './views/impostazioni.js';
+import { render as vImp, authUI, setTema, temaAtt, temaBtn, TEMI, statoSync } from './views/impostazioni.js';
 import { avviaBlocco, blocca, salvaBloccoDaForm, disattivaDaForm } from './lock.js';
 import { render as vConti, onAct as contiAct, onChange as contiChange, onDrop as contiDrop, setRerender, contiVisibili, esportaTutto, GRUPPI as GRUPPI_CONTI } from './views/conti.js';
 import { render as vArchivio, arAct, arInput, arChange, vediDoc } from './views/archivio.js';
@@ -97,8 +98,27 @@ extraAlerts.push(() => { const c = store.copiaDaFare(); return c ? [{ lv: 'warn'
 
 /* ---------- render ---------- */
 let rq = 0;
-const schedule = () => { if (rq) return; rq = requestAnimationFrame(() => { rq = 0; render(); }); };
-bus.render = schedule;
+// Ridisegno chiesto dai dati (salvataggi, altri dispositivi, automazioni): aspetta se si sta scrivendo in una casella della pagina
+// (riparte quando si esce dalla casella) o se il dito o il mouse è premuto (sennò il pulsante sparisce prima del clic)
+let rimandato = false, premuto = 0, disegnata = 0;
+const PREMUTO_MAX = 3000;   // se il rilascio non arriva mai (puntatore uscito dalla finestra) non si resta fermi
+const scrive = () => { const a = document.activeElement; return (!!a && $('#view').contains(a) && daSalvare(a)) || !!$('#view [data-modificata]'); };   // data-modificata: righe aggiunte o tolte a mano, non ancora salvate
+const schedule = () => {
+  if (rq) return;
+  rq = requestAnimationFrame(() => {
+    rq = 0;
+    const attesa = premuto ? PREMUTO_MAX - (Date.now() - premuto) : 0;
+    if (attesa > 0) { rimandato = true; setTimeout(riprendi, attesa); return; }
+    if (scrive()) { rimandato = true; if (UI.loaded) { derive(); dopoDisegno(); } return; }
+    render();
+  });
+};
+const riprendi = () => { if (rimandato) { rimandato = false; schedule(); } };
+document.addEventListener('pointerdown', () => { premuto = Date.now(); }, true);
+for (const e of ['pointerup', 'pointercancel']) document.addEventListener(e, () => setTimeout(() => { premuto = 0; if (syncVecchio) mostraSync(); riprendi(); }, 60), true);   // 60 ms: prima passa il clic
+document.addEventListener('focusout', () => setTimeout(riprendi, 0));
+let chieste = 0;   // ridisegni chiesti dalle azioni: dice se un pulsante ha salvato qualcosa
+bus.render = () => { chieste++; schedule(); };
 
 function syncInfo() {
   let icn = 'cloud-off', t = 'Solo su questo dispositivo', cls = 'local';
@@ -121,19 +141,38 @@ function autoPill() {
   el.classList.toggle('vuoto', !n && !CENTRO.attivo); el.classList.toggle('busy', CENTRO.attivo);
   el.title = t; el.setAttribute('aria-label', t); el.setAttribute('aria-current', UI.tab === 'automatico' ? 'page' : 'false');
 }
-function syncPill() { const el = $('#syncBtn'); if (!el) return; const s = syncInfo(); el.className = 'ab-btn sync ' + s.cls; el.innerHTML = ic(s.icn); el.title = s.t; el.setAttribute('aria-label', s.t); }
-onSync(() => { syncPill(); schedule(); if (sync.farm && sync.status === 'ok') import('./allegati.js').then(x => x.inviaInSospeso()).catch(() => { }); });
+function syncPill() { const el = $('#syncBtn'); if (!el) return; const s = syncInfo(); $('#menuBtn').classList.toggle('avviso', !!sync.farm && (s.cls === 'warn' || s.cls === 'bad')); el.className = 'ab-btn sync ' + s.cls; el.innerHTML = ic(s.icn); el.title = s.t; el.setAttribute('aria-label', s.t); }
+// Riga dell'account nel menu e riquadro in La mia azienda: si aggiornano da soli, senza ridisegnare la pagina
+function rigaUtente() { const si = syncInfo(); return `<span class="dr-av">${ic(sync.user ? 'user' : si.icn)}</span><span><b>${esc(sync.user ? sync.user.email : 'Nessun account')}</b><small class="${si.cls}">${esc(si.t)}</small></span>${ic('chevron-right', 'chev')}`; }
+let syncVecchio = false;
+function mostraSync() {
+  syncPill();
+  const u = $('#drawer .dr-user'); if (u) u.innerHTML = rigaUtente();
+  const b = $('#view #syncStato'); syncVecchio = !!(b && premuto); if (b && !premuto) b.outerHTML = statoSync();
+}
+let firma = '';
+onSync(() => {
+  mostraSync();
+  // ogni giro (90 secondi) avvisa due volte: si ridisegna solo se è cambiato qualcosa che si vede (1.98.2). I dati nuovi
+  // arrivati da un altro dispositivo li fa ridisegnare store.js. Il Centro automatico va avvisato lo stesso: segue i dati
+  // solo a sincronizzazione finita
+  // Con la pagina lasciata aperta: giorno nuovo, o mezz'ora dall'ultimo disegno (oggi, scadenze, meteo)
+  const f = firmaSync(sync) + today();
+  if (f !== firma || Date.now() - disegnata > 18e5) { firma = f; schedule(); } else if (UI.loaded && sync.status !== 'syncing') dopoDisegno();
+  if (sync.farm && sync.status === 'ok') import('./allegati.js').then(x => x.inviaInSospeso()).catch(() => { });
+});
 
 function isCur(tab, sub) { if (UI.tab !== tab) return false; if (!sub) return true; return UI.sub[tab] === sub; }
 const isVoce = (t, s) => isCur(t, s) && !(t === 'magazzino' && !s);
 function drawerHTML() {
-  const a = azienda(); const ha = sum(S.campi, campoHa); const si = syncInfo();
+  const a = azienda(), ha = sum(S.campi, campoHa), g = UI.tab === 'guida' ? null : schedaDi(UI.tab, UI.sub[UI.tab], UI.area);
   const nAl = allAlerts().filter(x => UI.area === 'stalla' ? ['stalla', 'latte', 'magazzino'].includes(x.area) : x.area !== 'stalla' && x.area !== 'latte').length;
   const aree = [['campagna', 'sprout', 'Campagna'], ['stalla', 'cow', 'Stalla'], ...(contiVisibili() ? [['conti', 'wallet', 'Conti'], ['archivio', 'book-open', 'Archivio']] : []), ['notizie', 'newspaper', 'Notizie']];
   const sottotitolo = UI.area === 'stalla' ? S.capi.filter(c => capoI(c).stato !== 'Uscita').length + ' capi · Stalla' : UI.area === 'conti' ? S.fatture.length + ' fatture · Conti' : UI.area === 'archivio' ? 'Documenti sul PC · Archivio' : UI.area === 'notizie' ? 'Rassegna e prezzi · Notizie' : nf(ha, 2) + ' ha · Campagna';
   return `<div class="dr-head"><img src="icons/icon-192.png" alt="" width="44" height="44"><div><b>${esc(a.nome || (sync.farm && sync.farm.name) || 'La tua azienda')}</b><span>${sottotitolo}</span></div></div>
-  <button class="dr-user" data-act="nav" data-tab="impostazioni"><span class="dr-av">${ic(sync.user ? 'user' : si.icn)}</span><span><b>${esc(sync.user ? sync.user.email : 'Nessun account')}</b><small class="${si.cls}">${esc(si.t)}</small></span>${ic('chevron-right', 'chev')}</button>
+  <button class="dr-user" data-act="nav" data-tab="impostazioni">${rigaUtente()}</button>
   <div class="dr-tiles"><button data-act="syncTile">${ic('refresh-cw')}<span>Sincronizza</span></button><button data-act="nav" data-tab="oggi">${ic('triangle-alert')}<span>Avvisi</span>${nAl ? `<i class="badge">${nAl}</i>` : ''}</button><button data-act="exportSheet">${ic('download')}<span>Esporta</span></button></div>
+  ${''/* sul telefono questi pulsanti non stanno nella barra in alto: lasciavano 26 punti al titolo (1.98.2) */}<div class="dr-tiles dr-altri"><button data-act="chiedi">${ic('sparkles')}<span>Chiedi</span></button><button data-act="temaGiro">${ic(TEMI[temaAtt()][0])}<span>Aspetto</span></button><button data-act="${g ? 'guApri' : 'nav'}"${g ? ` data-id="${g.id}"` : ' data-tab="guida"'}>${ic('circle-help')}<span>Guida</span></button></div>
   <nav class="dr-nav">${MENU[UI.area].map(([sec, items]) => `<div class="dr-sec">${esc(sec)}</div>` + items.filter(permessa).map(([t, s, i, l]) => `<button class="dr-i" data-act="nav" data-tab="${t}"${s ? ` data-sub="${s}"` : ''} aria-current="${isVoce(t, s) ? 'page' : 'false'}">${ic(i)}<span>${esc(l)}</span></button>`).join('')).join('')}
   ${canInstall() ? `<button class="dr-i" data-act="install">${ic('smartphone')}<span>Installa l'app</span></button>` : ''}</nav>
   <nav class="dr-areas" aria-label="Area">${aree.map(([k, i, l]) => `<button data-act="area" data-area="${k}" aria-current="${UI.area === k}">${ic(i)}<span>${l}</span></button>`).join('')}</nav>`;
@@ -181,6 +220,7 @@ const closeTn = () => $$('.tn-dd.open').forEach(x => { x.classList.remove('open'
 // l'altezza del menu (va a capo sugli schermi stretti) sposta la mappa a tutto schermo
 if (window.ResizeObserver) new ResizeObserver(([e]) => document.documentElement.style.setProperty('--tn-h', e.target.offsetHeight + 'px')).observe($('#topnav'));
 
+let pagina = '';   // pagina disegnata l'ultima volta
 function render() {
   derive();
   dopoDisegno();   // Centro automatico: riparte da solo con i dati cambiati (magazzino dalle fatture, fitofarmaci, razioni)
@@ -204,7 +244,8 @@ function render() {
   $('#menuBtn').hidden = !!UI.detail; $('#backBtn').hidden = !UI.detail;
   $('#yearSel').hidden = !!UI.detail || !YEARLY.has(UI.tab);
   if (isMap) { $('#abTitle').textContent = 'Mappa'; document.title = 'Mappa · Cecutti Hub'; MAP.showMap(); MAP.mapUpdate(); return; }
-  const ae = document.activeElement; const fid = ae && ae.id && $('#view').contains(ae) ? ae.id : null; const sel = fid && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null;
+  const foto = prendi($('#view'), document.activeElement), pag = JSON.stringify([UI.area, UI.tab, UI.sub[UI.tab], UI.detail, UI.anno]), stessa = pag === pagina;
+  pagina = pag; rimandato = false; disegnata = Date.now();
   let r;
   if (!UI.loaded) r = { title: '', html: '<div class="loading"><span class="spinner"></span>Carico i dati…</div>' };
   else r = (VIEWS[UI.tab] || vOggi)();
@@ -216,7 +257,7 @@ function render() {
   $('#view').innerHTML = r.html;
   tabelleLarghe();   // subito, non 80 ms dopo: per un attimo le tabelle lunghe si aprivano a tutta altezza e la pagina lampeggiava
   if (scorr.some(s => s[0] || s[1])) { const ws = $('#view').querySelectorAll('.tablewrap, .ch-tab'); if (ws.length === scorr.length) ws.forEach((w, i) => { w.scrollLeft = scorr[i][0]; w.scrollTop = scorr[i][1]; }); }
-  if (fid) { const el = document.getElementById(fid); if (el) { el.focus(); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { } } }
+  if (stessa) rimetti($('#view'), foto);   // testo non ancora salvato, cursore e riquadri aperti (1.98.2)
   barre();
 }
 // Schede e filtri che non stanno in una riga: la voce scelta resta in vista (prima a ogni ridisegno la barra tornava all'inizio),
@@ -437,7 +478,13 @@ async function markDone(id) {
 
 /* ---------- clic ---------- */
 // Le azioni a mano (non quelle del Centro automatico, au-) si segnano: quello che scrivono non va nel diario di un giro in corso
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-act]'); const p = clic(e); if (b && !String(b.dataset.act).startsWith('au-')) mano(p); });
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-act]'), prima = chieste;
+  // un pulsante della pagina si prende quello che c'è scritto nel suo riquadro (Aggiungi, Salva, Ripristina…): al ridisegno non si rimette
+  const tolto = b && /^(BUTTON|A)$/.test(b.tagName) && $('#view').contains(b) ? dimentica(b.closest('.card') || b.closest('form') || $('#view')) : null;
+  const p = clic(e); if (tolto) Promise.resolve(p).catch(() => { }).then(() => { if (chieste === prima) ricorda(tolto); });   // niente ridisegno: il testo è ancora lì, non salvato
+  if (b && !String(b.dataset.act).startsWith('au-')) mano(p);
+});
 ['change', 'input', 'submit', 'drop'].forEach(ev => document.addEventListener(ev, segnaMano, true));
 async function clic(e) {
   const b = e.target.closest('[data-act]');
@@ -456,7 +503,7 @@ async function clic(e) {
       case 'drawerClose': return drawer(false);
       case 'tnMenu': { const dd = b.parentElement, open = !dd.classList.contains('open'); closeTn(); dd.classList.toggle('open', open); b.setAttribute('aria-expanded', open); return; }
       case 'nav': case 'tab': return setTab(d.tab, d.sub);
-      case 'temaGiro': { const n = { light: 'dark', dark: 'auto', auto: 'light' }[temaAtt()]; setTema(n); toast('Aspetto: ' + TEMI[n][1]); return; }
+      case 'temaGiro': { const n = { light: 'dark', dark: 'auto', auto: 'light' }[temaAtt()]; setTema(n); toast('Aspetto: ' + TEMI[n][1]); const t = $('#drawer [data-act=temaGiro] .ic'); if (t) t.outerHTML = ic(TEMI[n][0]); return; }
       case 'guApri': { UI.f.guq = ''; UI.sub.guida = 'tutte'; UI.guApri = d.id; setTab('guida'); const el = document.getElementById('gu-' + d.id); if (el) el.scrollIntoView({ block: 'start' }); return; }
       case 'guVai': UI.area = d.area; saveUI(); return setTab(d.tab, d.sub);   // dalla Guida alla pagina, nella sua area
       case 'area': UI.area = d.area; saveUI(); return setTab(d.area === 'conti' ? 'conti' : d.area === 'archivio' ? 'archivio' : d.area === 'notizie' ? 'notizie' : 'oggi');
@@ -600,6 +647,7 @@ async function clic(e) {
 
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.act || t.dataset.filter || t.dataset.nz || t.dataset.sc) salvata(t);   // si salva da sola qui sotto
   if (t.id === 'yearSel') { UI.anno = Number(t.value); return render(); }
   if (t.dataset.filter && t.tagName === 'SELECT') { UI.f[t.dataset.filter] = t.value; return render(); }
   if (t.dataset.act === 'mapImport' && t.files[0]) { MAP.importFile(t.files[0]); t.value = ''; return; }
@@ -626,6 +674,7 @@ document.addEventListener('change', e => {
 ['dragover', 'dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { if (ev === 'dragleave') { const z = e.target.closest && e.target.closest('#dropzone'); if (z) z.classList.remove('over'); return; } contiDrop(e); }));
 document.addEventListener('input', e => {
   const t = e.target;
+  if ($('#view').contains(t)) segna(t);
   if (t.dataset.filter && t.tagName === 'INPUT') { UI.f[t.dataset.filter] = t.value; render(); }
   if (t.id === 'mapSearch') searchSoon(t.value);
   if (t.id === 'gq') searchRun(t.value);
@@ -647,7 +696,7 @@ document.addEventListener('keydown', e => {
 
 /* ---------- moduli nelle impostazioni ---------- */
 document.addEventListener('submit', async e => {
-  const f = e.target; const k = f.dataset.formAct; if (!k) return; e.preventDefault();
+  const f = e.target; const k = f.dataset.formAct; if (!k) return; e.preventDefault(); const tolto = dimentica(f);   // prima del salvataggio: durante l'attesa la pagina si può ridisegnare
   const btn = f.querySelector('[type=submit]'); if (btn) btn.disabled = true;
   try {
     if (k === 'lockSet') { toast(await salvaBloccoDaForm($)); }
@@ -666,7 +715,7 @@ document.addEventListener('submit', async e => {
     if (k === 'signup') { const r = await store.signUp($('#au_email').value.trim(), $('#au_pw').value); toast(r && r.session ? 'Account creato' : 'Account creato: conferma dalla mail che ti ho inviato, poi accedi.'); authUI.tab = 'login'; }
     if (k === 'createFarm') { await store.createFarm($('#farm_name').value.trim()); const a = azienda(); if (!a.nome) await store.put('config', 'azienda', Object.assign({}, a, { nome: sync.farm.name })); toast('Azienda creata: i dati sono online'); }
     if (k === 'joinFarm') { await store.joinFarm($('#farm_code').value.trim()); toast('Sei entrato nell\'azienda ' + sync.farm.name); }
-  } catch (err) { toast(traduci(err), 'err'); }
+  } catch (err) { ricorda(tolto); toast(traduci(err), 'err'); }   // non salvato: quello che è scritto resta nelle caselle
   if (btn && btn.isConnected) btn.disabled = false; render();
 });
 // Pulsante non riuscito: il guasto vero (TypeError, errore del database…) va nel registro degli errori (js/errori.js, 1.77.0);
