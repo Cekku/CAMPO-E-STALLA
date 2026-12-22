@@ -80,7 +80,8 @@ async function sincronizzato(p) {
   for (let i = 0; i < 200; i++) { if (await p.evaluate(() => import('./js/store.js').then(m => m.sync.status === 'ok' && !m.sync.pending)).catch(() => false)) return; await pausa(200); }
   throw new Error('sincronizzazione non finita in 40 secondi');
 }
-const disco = p => p.evaluate(async () => { const db = await new Promise(r => { const q = indexedDB.open('campoestalla'); q.onsuccess = () => r(q.result); }); const P = r => new Promise(k => { r.onsuccess = () => k(r.result); }); const t = db.transaction(['records', 'outbox']); const [a, b] = await Promise.all([P(t.objectStore('records').getAll()), P(t.objectStore('outbox').count())]); db.close(); return { vive: a.filter(r => !r.deleted).length, coda: b }; });
+const disco = p => p.evaluate(async () => { const db = await new Promise(r => { const q = indexedDB.open('campoestalla'); q.onsuccess = () => r(q.result); }); const P = r => new Promise(k => { r.onsuccess = () => k(r.result); }); const t = db.transaction(['records', 'outbox']); const [a, b] = await Promise.all([P(t.objectStore('records').getAll()), P(t.objectStore('outbox').getAllKeys())]); db.close(); return { vive: a.filter(r => !r.deleted).length, coda: b.length, inCoda: b }; });
+const DA_SOLA = /^e?config\/(avvisi|ad-)/;   // scritte dall'app a ogni apertura: coda degli avvisi (dopo 15 secondi) e diario del Centro
 const vivi = c => [...c.t.values()].filter(r => !r.deleted);
 
 const PROVE = {
@@ -172,10 +173,10 @@ const PROVE = {
     await a.evaluate(() => localStorage.setItem('ces.prova.senzarete', '1')); await a.apri();
     await cambia(a, 'campi', campo, { notaA: 'dal PC' }); await cambia(a, 'fatture', fatt, { notaA: 'dal PC' }); await a.evaluate(() => import('./js/store.js').then(m => m.put('note', 'senza-rete', { testo: 'x' })));
     await cambia(c, 'campi', campo, { notaB: 'dal telefono' }); await cambia(c, 'fatture', fatt, { notaB: 'dal telefono' }); await sincronizzato(c);
-    await a.apri(); await a.evaluate(() => window.__tutto); ok('senza rete le modifiche restano in coda anche riaprendo', (await disco(a)).coda === 3, (await disco(a)).coda);
+    await a.apri(); await a.evaluate(() => window.__tutto); { const q = (await disco(a)).inCoda.filter(k => !DA_SOLA.test(k)); ok('senza rete le modifiche restano in coda anche riaprendo', q.length === 3, q.join(', ')); }
     await a.evaluate(() => localStorage.removeItem('ces.prova.senzarete')); await a.apri(); await sincronizzato(a); await c.apri(); await sincronizzato(c);
     for (const k of ['campi/' + campo, 'fatture/' + fatt]) { const d = cloud.t.get(k).data; ok('unite le modifiche dei due: ' + k.split('/')[0], d.notaA === 'dal PC' && d.notaB === 'dal telefono'); }
-    ok('una sola registrazione in più', vivi(cloud).length === n0 + 1, vivi(cloud).length - n0);
+    { const era = new Set(RIGHE.map(r => r.col + '/' + r.id)), nuove = vivi(cloud).map(r => r.col + '/' + r.id).filter(k => !era.has(k) && !DA_SOLA.test(k)); ok('una sola registrazione in più', nuove.join() === 'note/senza-rete', nuove.join(', ')); }
     const [da, dc] = await Promise.all([disco(a), disco(c)]); ok('i due dispositivi hanno le stesse registrazioni', da.vive === dc.vive && da.vive === vivi(cloud).length && !da.coda && !dc.coda, `${da.vive} e ${dc.vive}`);
     ok('nessun errore', !a.errori.length && !c.errori.length, [...a.errori, ...c.errori].slice(0, 2).join(' | '));
   },

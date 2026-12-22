@@ -5,7 +5,7 @@ paths:
   - "strumenti/prove/avvio-veloce.mjs"
 ---
 
-# Apertura veloce (1.100.0, fase 4 del piano, in prova)
+# Apertura veloce (1.100.1, fase 4 del piano, in prova)
 
 - **Interruttore per dispositivo**, spento per tutti: `ces.avvioVeloce` (La mia azienda → App sul telefono, solo titolare). Spento = lettura unica come prima. Sul sito vero perché l'archivio del browser è legato all'indirizzo: solo lì si prova con i dati veri.
 - `initStore` (`store.js`) legge in **una sola transazione** (stessa fotografia dell'archivio) coda, `lastSync`, azienda e le raccolte non riservate, mostra la pagina, poi legge `COLS_DOPO` (`state.js`, uguale a `RISERVATE` di `conti/dati.js`: lo controlla `prove/avvio-veloce.test.mjs`).

@@ -1,4 +1,4 @@
-// Apertura più veloce (1.100.0, fase 4 del piano): prima si leggono campagna e stalla e si mostra la pagina, subito dopo i Conti.
+// Apertura più veloce (1.100.1, fase 4 del piano): prima si leggono campagna e stalla e si mostra la pagina, subito dopo i Conti.
 // L'interruttore sta sul singolo dispositivo (La mia azienda → App sul telefono); spento = tutto come prima.
 // Finché i Conti non ci sono (UI.parziale) chi li legge li crederebbe vuoti e potrebbe registrare due volte la stessa cosa.
 // Quindi: store.js non scrive e non sincronizza, le automazioni aspettano (automazioni.pronto), e da qui passano solo la

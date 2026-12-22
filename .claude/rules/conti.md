@@ -18,9 +18,18 @@ Con il cloud la riservatezza è garantita dalle regole RLS in `supabase/schema.s
 - `fatture-parse.js`: fatture XML/P7M/ZIP del cassetto fiscale e PDF (AdE, TeamSystem, prospetti latte). `regole.js`: categorie automatiche.
 - `iva-parse.js`: dichiarazioni IVA (telematico o PDF). `bilancino-parse.js` + `ocr-bilancino.js` + `alfabeto.js`: bilancini del commercialista (anche PDF "disegnati" senza testo).
 - `schema.js`: conto economico, stato patrimoniale, cespiti, indici (righe come nel vecchio Excel). `analisi.js`: analisi della stalla da latte. `dati.js`: calcoli memorizzati; `calc(y)` usa i costi del personale dalle paghe (B.9 righe 57-59) se il CE non li ha.
+- **Calcoli in memoria** (1.99.2, `dati.js`): `memo(chiave, dipendenze, fn)` rifà il conto solo se cambia una delle raccolte (si confrontano gli elenchi: `store.js` ne fa uno nuovo a ogni scrittura, quindi mai modificare `S.xxx` sul posto). `dipendenze()` = tutte le raccolte dei prospetti dell'anno; `cfg()`, `centri(y)`, `plvAnno(y)` e `righeAnno(y)` (al posto di `righe().filter(anno)`) sono in memoria: **i loro risultati non si modificano**. Un calcolo che legge una raccolta nuova va aggiunto a `dipendenze()` e provato in `conti-memoria.test.mjs`. `regole.js` tiene pronte le regole per ogni elenco (WeakMap): l'elenco non si cambia sul posto. Misure (telefono simulato, processore 4 volte più lento, azienda finta): Salute 15,8 → 0,6 s, Panoramica 11,4 → 0,7, In sospeso 10,2 → 1,7, Regime IVA 7,6 → 0,5, Centri 5,1 → 1,3, Beni 5,1 → 0,7. Quello che resta è il disegno degli elenchi lunghi.
+- **Elenchi lunghi** (1.99.4, `tabelle.js`): `tabella()` disegna le prime 100 righe (fino a 120 tutte) e sotto "Mostra altre 100 / Mostra tutte" (azione `c-tAltre`); ordine, totali, esportazione e stampa su tutte. Sempre intere: tabelle con la colonna `sel` (si applicherebbero scelte non viste) e con `tutte: true`, **obbligatorio nelle finestre** (`openSheet` non si ridisegna). Tabelle scritte a mano: `primeRighe(id, righe)` → `{ vis, altre }` (centri, regole). Regole: `leggiRegoleConVuote` prende da quelle salvate le righe non disegnate; cercando si disegnano tutte. `render()` rimette lo scorrimento sulla stessa pagina (con le schede del telefono risaliva). Prodotti 4,0 → 0,5 s, Documenti originali 5,6 → 0,4 (telefono simulato). Prove: `elenchi-lunghi.test.mjs`.
 - `importa.js`: "Carica documenti" riconosce da solo il tipo di file (fatture, IVA, bilancini, cedolini, bilancini paghe, contabili di bonifico, estratti conto).
 - `tabelle.js`: tabelle ordinabili con esportazione **Excel / CSV / stampa-PDF**; `xlsx.js`, `zip.js` scritti a mano.
 - Fatture mancanti (`elenco.js`, vista `views/conti-verifiche.js`) e reddito lordo standard (`rls.js`): vedi `.claude/rules/conti-controllo-rls.md`.
+
+## Gruppi del Bilancio e filtri sul telefono (1.99.3, fase 6 del piano, 22/12/2026)
+
+- Approvati da Marco sulle immagini. `BILANCIO` in `views/conti.js` = Risultati, Patrimonio, IVA, Controlli: le 14 pagine di prima, nessuna tolta. `GRUPPI[1]` si ricava da lì (lo usano il menu in alto e la barra in basso). **Una pagina nuova del Bilancio va in uno dei quattro gruppi**, oltre che in `SUBS` e `MENU`.
+- `schedeBilancio(sub)`: riga dei gruppi (`.gruppi`) e sotto le schede del gruppo; il gruppo riapre la sua ultima pagina vista (`ultimaBil`).
+- Filtri di Fatture e Prodotti: `.toolbar.filtri` con `.fi-piu` (tendine e chip). Fino a 640 px stanno dietro `bottoneFiltri` (aperto = `UI.f.cf_aperti` / `cp_aperti`, con il numero dei filtri accesi); sopra, `display: contents` e si vedono tutti. Ricerca e Acquisti/Vendite restano sempre in vista.
+- Prove: `prove/conti-schede.test.mjs`.
 
 ## Regime IVA: ordinario o speciale (1.44.0, 17/11/2026) — `conti/regime.js`, `views/conti-regime.js`
 

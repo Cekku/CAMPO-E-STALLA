@@ -7,7 +7,7 @@ import { sync } from '../store.js';
 import { toast, closeSheet, arm, tabs, openSheet } from '../ui.js';
 import { fatture, righe, regole, cfg, pivaPropria, anniFatture, anniBilancio, calc, ind, parametri, bilancio, DA_CLASSIFICARE, salvaCfg, letturaOk as ok } from '../conti/dati.js';
 import { REGOLE_PREDEFINITE } from '../conti/regole.js';
-import { tabella, ordina, esporta, fmtVal } from '../conti/tabelle.js';
+import { tabella, ordina, primeRighe, mostraAltre, esporta, fmtVal } from '../conti/tabelle.js';
 import { colonne, barre, torta, PALETTE, COL } from '../conti/grafici.js';
 import { vFatture, vControparti, vProdotti, vCategorie, vMensile, vLatte, schedaFattura, schedaProdotto, mensili, MESI, datalistCat, IA, daConfermare } from './conti-fatture.js';
 import { vCE, vSP, vCespiti, vIndici, vAnalisi, vIva, vControlli } from './conti-bilancio.js';
@@ -29,7 +29,15 @@ import { vTerreni, terreniAct, terreniChange } from './conti-terreni.js';
 import { proprietaAct, proprietaChange } from './proprieta.js';   // pagina della Campagna: qui solo le sue azioni c-pr…
 
 export const SUBS = { panoramica: 'Panoramica', fatture: 'Fatture', mancanti: 'Fatture mancanti', rls: 'Reddito lordo standard', centri: 'Centri di costo', importa: 'Carica documenti', fornitori: 'Fornitori', clienti: 'Clienti', prodotti: 'Prodotti', categorie: 'Categorie', mensile: 'Andamento mensile', latte: 'Latte venduto', ce: 'Conto economico', sp: 'Stato patrimoniale', indici: 'Indici di bilancio', analisi: 'Analisi della stalla', iva: 'Dichiarazioni IVA', regime: 'Regime IVA: ordinario o speciale', cespiti: 'Beni e ammortamenti', terreni: 'Valuta un terreno', controlli: 'Controlli', personale: 'Personale', dipendenti: 'Dipendenti', cedolini: 'Cedolini e bilancini paghe', pagamenti: 'Pagamenti', prestiti: 'Anticipi e prestiti', verifica: 'Verifica pagamenti', regole: 'Regole delle categorie', sistema: 'Sistemazione dei dati', grafici: 'Grafici e confronti', salute: "Salute dell'azienda", documenti: 'Documenti originali', sospesi: 'In sospeso', preventivi: 'Preventivi e contratti', rica: 'Bilancino e fatture (schema RICA)', automatico: "Dall'archivio del PC" };
-export const GRUPPI = [['fatture', 'mancanti', 'fornitori', 'clienti', 'prodotti', 'preventivi', 'categorie', 'mensile', 'latte'], ['salute', 'grafici', 'ce', 'rica', 'sp', 'indici', 'centri', 'rls', 'analisi', 'iva', 'regime', 'cespiti', 'terreni', 'controlli'], ['personale', 'dipendenti', 'cedolini', 'pagamenti', 'prestiti', 'verifica']];
+// Le 14 pagine del Bilancio in 4 gruppi: sopra il gruppo, sotto le sue schede
+export const BILANCIO = [{ nome: 'Risultati', pagine: ['salute', 'grafici', 'ce', 'indici', 'centri', 'rls', 'analisi'] }, { nome: 'Patrimonio', pagine: ['sp', 'cespiti', 'terreni'] }, { nome: 'IVA', pagine: ['iva', 'regime'] }, { nome: 'Controlli', pagine: ['controlli', 'rica'] }];
+export const GRUPPI = [['fatture', 'mancanti', 'fornitori', 'clienti', 'prodotti', 'preventivi', 'categorie', 'mensile', 'latte'], BILANCIO.flatMap(g => g.pagine), ['personale', 'dipendenti', 'cedolini', 'pagamenti', 'prestiti', 'verifica']];
+const ultimaBil = {};   // ultima pagina aperta di ogni gruppo del Bilancio: il gruppo riporta lì
+/** Barra dei gruppi del Bilancio e schede del gruppo aperto. */
+function schedeBilancio(sub) {
+  const qui = BILANCIO.find(g => g.pagine.includes(sub)); ultimaBil[qui.nome] = sub;
+  return `<div class="gruppi" role="group" aria-label="Gruppi del Bilancio">${BILANCIO.map(g => `<button data-act="sub" data-sec="conti" data-sub="${ultimaBil[g.nome] || g.pagine[0]}" aria-pressed="${g === qui}">${esc(g.nome)}</button>`).join('')}</div>${tabs('conti', qui.pagine.map(k => [k, TAB_NOMI[k] || SUBS[k]]), sub)}`;
+}
 const TAB_NOMI = { terreni: 'Terreni', regime: 'Regime IVA', rica: 'Bilancino e fatture', preventivi: 'Preventivi', salute: 'Salute', grafici: 'Grafici', rls: 'RLS e spese varie', personale: 'Riepilogo', cedolini: 'Cedolini', prestiti: 'Anticipi e prestiti', verifica: 'Verifica' };
 
 /** Chi può vedere i conti: in locale sempre; con il cloud solo il titolare dell'azienda. */
@@ -48,7 +56,7 @@ export function render() {
   if (!contiVisibili()) return { title: 'Conti', html: `<section class="card lock">${ic('shield-check', 'huge')}<h2>Area riservata al titolare</h2><p class="muted">Fatture, bilancio e margini sono visibili solo a chi ha creato l'azienda. Chiedi al titolare se ti servono questi dati.</p></section>` };
   const V = { panoramica, fatture: vFatture, mancanti: vMancanti, rls: vRls, centri: vCentri, importa: vImporta, fornitori: () => vControparti('Acquisto'), clienti: () => vControparti('Vendita'), prodotti: vProdotti, categorie: vCategorie, mensile: vMensile, latte: vLatte, ce: vCE, sp: vSP, indici: vIndici, analisi: vAnalisi, iva: vIva, regime: vRegime, cespiti: vCespiti, terreni: vTerreni, rica: vRica, controlli: vControlli, personale: vPersonale, dipendenti: vDipendenti, cedolini: vCedolini, pagamenti: vPagamenti, prestiti: vPrestiti, verifica: vVerifica, regole: vRegole, sistema: vSistema, grafici: vGrafici, salute: vSalute, documenti: vDocumenti, sospesi: vSospesi, preventivi: vPreventivi, automatico: vAutomatico };
   const gruppo = GRUPPI.find(g => g.includes(sub)) || null;
-  const t = gruppo ? tabs('conti', gruppo.map(k => [k, TAB_NOMI[k] || SUBS[k]]), sub) : '';
+  const t = gruppo === GRUPPI[1] ? schedeBilancio(sub) : gruppo ? tabs('conti', gruppo.map(k => [k, TAB_NOMI[k] || SUBS[k]]), sub) : '';
   const azioni = sub === 'importa' ? `<div class="btns"><button class="btn sm ghost" data-act="c-go" data-sub="automatico">${ic('folder-open')}Dall'archivio del PC</button></div>` : sub === 'automatico' ? `<div class="btns"><button class="btn sm" data-act="sub" data-tab="conti" data-sec="conti" data-sub="importa">${ic('file-up')}Carica a mano</button></div>` : `<div class="btns"><button class="btn sm" data-act="sub" data-tab="conti" data-sec="conti" data-sub="importa">${ic('file-up')}Carica documenti</button></div>`;
   if (sync.mode === 'cloud' && sync.farm && SCHEMA.v === undefined) { SCHEMA.v = null; store.schemaVersion().then(v => { SCHEMA.v = v; if (v && v < 3) rerender(); }); }
   const avviso = SCHEMA.v && SCHEMA.v < 3 ? `<div class="note-box warn">${ic('shield-alert')}<span><b>I conti non sono ancora del tutto riservati.</b> Per fare in modo che solo tu veda fatture, bilancio, cedolini e pagamenti dei dipendenti, apri Supabase → SQL Editor ed esegui una volta il file <i>supabase/aggiornamento-conti.sql</i> del progetto. Fino ad allora i collaboratori collegati all'azienda possono ricevere questi dati.</span></div>` : '';
@@ -199,16 +207,18 @@ async function caricaElenco(file) {
 /* ---------------- regole ---------------- */
 function vRegole() {
   const reg = regole(); const piva = pivaPropria(); const q = (UI.f.rg_q || '').toLowerCase().trim();
+  if (q) mostraAltre('regole', true);   // cercando si disegnano tutte: così una regola cambiata e non salvata non sparisce quando si toglie la ricerca
+  const { vis, altre } = primeRighe('regole', reg);
   const nc = new Map(); righe().forEach(r => nc.set(r.categoria, (nc.get(r.categoria) || 0) + 1));
   return `<section class="card"><div class="card-h"><h2>${ic('building-2')}Partita IVA dell'azienda</h2></div><div class="pad-x" style="padding-bottom:16px"><p class="muted small">Serve a distinguere le fatture di vendita (emesse dall'azienda) da quelle di acquisto.</p><div class="toolbar"><input class="inp" id="c_piva" inputmode="numeric" value="${esc(piva)}" placeholder="11 cifre" style="max-width:200px"><button class="btn sm" data-act="c-piva">${ic('check')}Salva e ricalcola</button></div></div></section>
   <section class="card"><div class="card-h"><h2>${ic('list-checks')}Regole delle categorie</h2><span class="count">${reg.length}</span></div>
   <p class="muted small pad-x">Le regole si applicano dall'alto verso il basso: vince la prima che corrisponde. La parola chiave si cerca all'inizio delle parole della descrizione (tra virgolette, per esempio "CANE", solo come parola intera); il nome della controparte, se indicato, deve comparire nel fornitore o cliente. Tipo vuoto = vale per acquisti e vendite.</p>
   <div class="toolbar pad-x"><div class="search">${ic('search')}<input class="inp" id="rgq" data-filter="rg_q" placeholder="Cerca tra le regole" value="${esc(UI.f.rg_q || '')}" autocomplete="off"></div></div>
-  <form id="regForm" class="tablewrap etab"><table><thead><tr><th class="t">#</th><th class="t">Parola chiave</th><th class="t">Fornitore o cliente</th><th class="t">Categoria</th><th class="t">Tipo</th><th class="t"></th></tr></thead><tbody>${reg.map((r, i) => `<tr data-i="${i}"${q && !r.join(' ').toLowerCase().includes(q) ? ' hidden' : ''}><td class="t">${i + 1}</td><td class="t"><input class="cell-in wide" name="kw" value="${esc(r[0])}"></td><td class="t"><input class="cell-in wide" name="fo" value="${esc(r[1])}"></td><td class="t"><input class="cell-in wide" name="cat" list="dlcat-${r[3] || 'Acquisto'}" value="${esc(r[2])}"></td><td class="t"><select class="cell-in" name="tp"><option value=""${!r[3] ? ' selected' : ''}>Entrambi</option><option${r[3] === 'Acquisto' ? ' selected' : ''}>Acquisto</option><option${r[3] === 'Vendita' ? ' selected' : ''}>Vendita</option></select></td><td class="t" style="white-space:nowrap"><button type="button" class="iconbtn" data-act="c-regMove" data-i="${i}" data-d="-1" aria-label="Su">${ic('chevron-left', 'rot90')}</button><button type="button" class="iconbtn" data-act="c-regMove" data-i="${i}" data-d="1" aria-label="Giù">${ic('chevron-right', 'rot90')}</button><button type="button" class="iconbtn" data-act="c-regDel" data-i="${i}" aria-label="Elimina">${ic('trash-2')}</button></td></tr>`).join('')}</tbody></table></form>
+  <form id="regForm" class="tablewrap etab"><table><thead><tr><th class="t">#</th><th class="t">Parola chiave</th><th class="t">Fornitore o cliente</th><th class="t">Categoria</th><th class="t">Tipo</th><th class="t"></th></tr></thead><tbody>${vis.map((r, i) => `<tr data-i="${i}"${q && !r.join(' ').toLowerCase().includes(q) ? ' hidden' : ''}><td class="t">${i + 1}</td><td class="t"><input class="cell-in wide" name="kw" value="${esc(r[0])}"></td><td class="t"><input class="cell-in wide" name="fo" value="${esc(r[1])}"></td><td class="t"><input class="cell-in wide" name="cat" list="dlcat-${r[3] || 'Acquisto'}" value="${esc(r[2])}"></td><td class="t"><select class="cell-in" name="tp"><option value=""${!r[3] ? ' selected' : ''}>Entrambi</option><option${r[3] === 'Acquisto' ? ' selected' : ''}>Acquisto</option><option${r[3] === 'Vendita' ? ' selected' : ''}>Vendita</option></select></td><td class="t" style="white-space:nowrap"><button type="button" class="iconbtn" data-act="c-regMove" data-i="${i}" data-d="-1" aria-label="Su">${ic('chevron-left', 'rot90')}</button><button type="button" class="iconbtn" data-act="c-regMove" data-i="${i}" data-d="1" aria-label="Giù">${ic('chevron-right', 'rot90')}</button><button type="button" class="iconbtn" data-act="c-regDel" data-i="${i}" aria-label="Elimina">${ic('trash-2')}</button></td></tr>`).join('')}</tbody></table></form>${altre}
   <div class="factions pad-x" style="padding-bottom:16px"><button class="btn sm ghost" data-act="c-regAdd">${ic('plus')}Aggiungi regola</button><button class="btn sm ghost" data-act="c-regReset">${ic('rotate-ccw')}Ripristina le predefinite</button><span class="sp"></span><button class="btn sm" data-act="c-regSave">${ic('check')}Salva</button><button class="btn sm primary" data-act="c-regApply">${ic('refresh-cw')}Salva e riapplica a tutte le righe</button></div></section>
   <section class="card"><div class="card-h"><h2>Categorie usate</h2></div>${tabella('catuse', { title: 'Categorie usate', cols: [{ k: 'c', h: 'Categoria' }, { k: 'n', h: 'Righe', fmt: 'int' }], rows: [...nc.entries()].map(([c, n]) => ({ c, n })).sort((a, b) => b.n - a.n) })}</section>${datalistCat()}`;
 }
-function leggiRegole() { return $$('#regForm tbody tr').map(tr => [tr.querySelector('[name=kw]').value.trim(), tr.querySelector('[name=fo]').value.trim(), tr.querySelector('[name=cat]').value.trim(), tr.querySelector('[name=tp]').value]).filter(r => r[2] && (r[0] || r[1])); }
+const leggiRegole = () => leggiRegoleConVuote().filter(r => r[2] && (r[0] || r[1]));
 
 /* ---------------- esportazione completa ---------------- */
 export async function esportaTutto(y) {
@@ -301,6 +311,7 @@ export async function onAct(a, b, d) {
   if (/^c-pr[A-Z]/.test(a)) return proprietaAct(a, b, d, rerender);
   switch (a) {
     case 'tsort': ordina(d.id, d.k); return rerender();
+    case 'c-tAltre': mostraAltre(d.id, !!d.tutte); return rerender();
     case 'texp': try { await esporta(d.ids.split(','), d.nome, d.fmt); } catch (e) { toast(e.message, 'err'); } return;
     case 'c-go': UI.tab = 'conti'; UI.sub.conti = d.sub; UI.detail = null; if (d.f) UI.f[d.f] = d.v; rerender(); return window.scrollTo(0, 0);
     case 'c-fatt': return schedaFattura(d.id);
@@ -309,7 +320,7 @@ export async function onAct(a, b, d) {
     case 'c-goCp': UI.sub.conti = 'fatture'; Object.assign(UI.f, { cf_cp: d.cp, cf_tipo: d.tipo, cf_q: '', cf_cat: '', cf_stato: '', cf_vista: 'fatture' }); rerender(); return window.scrollTo(0, 0);
     case 'c-goCat': UI.sub.conti = 'fatture'; Object.assign(UI.f, { cf_cat: d.cat, cf_tipo: d.tipo, cf_cp: '', cf_q: '', cf_stato: '', cf_vista: 'righe' }); rerender(); return window.scrollTo(0, 0);
     case 'c-prod': return schedaProdotto(d.k, d.tipo);
-    case 'c-cfreset': Object.assign(UI.f, { cf_cp: '', cf_cat: '', cf_q: '', cf_mese: '', cf_stato: '' }); return rerender();
+    case 'c-cfreset': Object.assign(UI.f, { cf_cp: '', cf_cat: '', cf_q: '', cf_mese: '', cf_stato: '', cf_anni: '' }); return rerender();
     case 'c-catAll': await catTutte(d.desc, d.cat); { const h = $('#catHint'); if (h) h.innerHTML = ''; } return;
     case 'c-catRule': { const kw = d.desc.toUpperCase().split(/\s+/).filter(w => w.length > 3)[0] || d.desc.toUpperCase().slice(0, 12); await salvaCfg({ regole: [[kw, '', d.cat, d.tipo], ...regole()] }); toast(`Regola creata: "${kw}" → ${d.cat}`); closeSheet(); UI.sub.conti = 'regole'; return rerender(); }
     case 'c-impSave': b.disabled = true; try { await salvaImport(); } catch (e) { toast(e.message, 'err'); b.disabled = false; } return;
@@ -351,7 +362,12 @@ export async function onAct(a, b, d) {
     case 'c-regReset': return arm(b, 'Conferma: torna alle predefinite', async () => { await salvaCfg({ regole: REGOLE_PREDEFINITE.map(r => [...r]) }); toast('Regole predefinite ripristinate'); });
   }
 }
-function leggiRegoleConVuote() { return $$('#regForm tbody tr').map(tr => [tr.querySelector('[name=kw]').value.trim(), tr.querySelector('[name=fo]').value.trim(), tr.querySelector('[name=cat]').value.trim(), tr.querySelector('[name=tp]').value]); }
+/** Le regole come sono scritte nella pagina; quelle non ancora disegnate ("Mostra altre") restano come sono salvate. */
+function leggiRegoleConVuote() {
+  const r = regole().map(x => [0, 1, 2, 3].map(k => String(x[k] || '').trim()));
+  for (const tr of $$('#regForm tbody tr')) r[+tr.dataset.i] = ['kw', 'fo', 'cat', 'tp'].map(n => tr.querySelector(`[name=${n}]`).value.trim());
+  return r;
+}
 
 export async function onChange(t) {
   const a = t.dataset.act;

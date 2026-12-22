@@ -4,6 +4,7 @@ import { S, UI, D, bus, get, azienda, COLS } from './state.js';
 import { $, $$, esc, N, nf, fd, today, addDays, yearOf, byDate, byName, lsSet, debounce, sum, minuscolo as norm } from './util.js';
 import { ic } from './icons.js';
 import { derive, razioneInfo, allAlerts, extraAlerts, campoHa, cropOf, capoI, kgUnita, segnoMov, giac, mezzoOre, prodottiOp } from './domain.js';
+import { tabelleAdatte } from './tabelle-adatte.js';
 import * as store from './store.js';
 import { sync, onSync } from './store.js';
 import { openSheet, closeSheet, sheetOpen, toast, arm, addLine, formDelete } from './ui.js';
@@ -187,8 +188,10 @@ const BNAV = {
   conti: [['conti', 'panoramica', 'layout-dashboard', 'Home'], ['conti', 'fatture', 'receipt', 'Fatture'], null, ['conti', 'ce', 'scale', 'Bilancio'], ['conti', 'analisi', 'gauge', 'Analisi']],
   archivio: [['archivio', 'scaffale', 'book-open', 'Scaffale'], ['archivio', 'cerca', 'search', 'Cerca'], null, ['archivio', 'rivedere', 'list-checks', 'Rivedere'], ['archivio', 'ponte', 'smartphone', 'PC']],
 };
+// "Bilancio" resta acceso in tutte le sue pagine, tranne Analisi che ha la sua voce
+const bilancioAperto = sub => sub === 'ce' && UI.tab === 'conti' && UI.sub.conti !== 'analisi' && GRUPPI_CONTI[1].includes(UI.sub.conti);
 function bnavHTML() {
-  return BNAV[UI.area].map(x => x ? `<button data-act="nav" data-tab="${x[0]}"${x[1] ? ` data-sub="${x[1]}"` : ''} aria-current="${!UI.detail && isCur(x[0], x[1]) ? 'page' : 'false'}">${ic(x[2])}<span>${x[3]}</span></button>` : `<button class="bn-plus" data-act="quick" aria-label="Registra"><span>${ic('plus')}</span></button>`).join('');
+  return BNAV[UI.area].map(x => x ? `<button data-act="nav" data-tab="${x[0]}"${x[1] ? ` data-sub="${x[1]}"` : ''} aria-current="${!UI.detail && (isCur(x[0], x[1]) || bilancioAperto(x[1])) ? 'page' : 'false'}">${ic(x[2])}<span>${x[3]}</span></button>` : `<button class="bn-plus" data-act="quick" aria-label="Registra"><span>${ic('plus')}</span></button>`).join('');
 }
 // Menu in alto sul computer (dalla 1.32.0): una voce per pagina o per gruppo di pagine, sempre su una riga sola.
 // Le pagine di un gruppo sono le schede sotto il titolo (tabs() nelle viste), così nessuna voce compare due volte:
@@ -255,9 +258,12 @@ function render() {
   document.title = (t ? t + ' · ' : '') + 'Cecutti Hub';
   // Le tabelle con scorrimento proprio restano dov'erano (1.64.3): prima dopo ogni casella salvata tornavano tutte a sinistra
   const scorr = [...$('#view').querySelectorAll('.tablewrap, .ch-tab')].map(w => [w.scrollLeft, w.scrollTop]);
+  const alta = stessa ? window.scrollY : null;
   $('#view').innerHTML = r.html;
   tabelleLarghe();   // subito, non 80 ms dopo: per un attimo le tabelle lunghe si aprivano a tutta altezza e la pagina lampeggiava
   if (scorr.some(s => s[0] || s[1])) { const ws = $('#view').querySelectorAll('.tablewrap, .ch-tab'); if (ws.length === scorr.length) ws.forEach((w, i) => { w.scrollLeft = scorr[i][0]; w.scrollTop = scorr[i][1]; }); }
+  // sul telefono le schede sono più alte della tabella appena scritta: per un attimo la pagina è più corta e il telefono risalirebbe
+  if (alta !== null && Math.abs(window.scrollY - alta) > 1) window.scrollTo(0, alta);
   if (stessa) rimetti($('#view'), foto);   // testo non ancora salvato, cursore e riquadri aperti (1.98.2)
   barre();
 }
@@ -275,13 +281,10 @@ function barre() {
   }
 }
 
-// Tabelle più larghe dello schermo (es. riepilogo per dipendente): la classe .tw-largo dà al riquadro un'altezza massima
-// pari allo schermo e uno scorrimento proprio, così la barra orizzontale resta in vista senza scendere in fondo alla tabella
-// (intestazione fissa in alto). Si ricontrolla a ogni cambio del contenuto (anche nei fogli) e quando cambia la finestra.
+// Tabelle più larghe del riquadro: ci pensa js/tabelle-adatte.js (colonne che si chiudono, schede sul telefono).
+// Si ricontrolla a ogni cambio del contenuto (anche nei fogli) e quando cambia la larghezza.
 let twT = 0;
-function tabelleLarghe() {
-  for (const w of document.querySelectorAll('.tablewrap, .ch-tab')) w.classList.toggle('tw-largo', w.scrollWidth > w.clientWidth + 2);
-}
+const tabelleLarghe = () => tabelleAdatte(twDopo);
 const twDopo = () => { clearTimeout(twT); twT = setTimeout(tabelleLarghe, 80); };
 new MutationObserver(twDopo).observe(document.body, { childList: true, subtree: true });
 window.addEventListener('resize', twDopo, { passive: true });
@@ -481,7 +484,8 @@ async function markDone(id) {
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-act]'), prima = chieste;
   // un pulsante della pagina si prende quello che c'è scritto nel suo riquadro (Aggiungi, Salva, Ripristina…): al ridisegno non si rimette
-  const tolto = b && /^(BUTTON|A)$/.test(b.tagName) && $('#view').contains(b) ? dimentica(b.closest('.card') || b.closest('form') || $('#view')) : null;
+  // ("Mostra altre" allunga solo l'elenco: quello che è scritto resta)
+  const tolto = b && b.dataset.act !== 'c-tAltre' && /^(BUTTON|A)$/.test(b.tagName) && $('#view').contains(b) ? dimentica(b.closest('.card') || b.closest('form') || $('#view')) : null;
   const p = clic(e); if (tolto) Promise.resolve(p).catch(() => { }).then(() => { if (chieste === prima) ricorda(tolto); });   // niente ridisegno: il testo è ancora lì, non salvato
   if (b && !String(b.dataset.act).startsWith('au-')) mano(p);
 });
