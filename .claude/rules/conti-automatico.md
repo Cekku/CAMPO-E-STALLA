@@ -27,7 +27,16 @@ paths:
 
 - Prima `pareBonifico` scartava ogni testo con la parola "fattura", quindi tutti i bonifici ai fornitori ("Saldo fattura n. …"): finivano `ignorato`. Dettagli del lettore e degli abbinamenti in `conti-banca-paghe.md`.
 - **Rilettura**: `daRileggere(r)` prende solo Bonifico e Distinta-bonifici `ignorato` con uno dei due messaggi `NON_LETTA` / `NON_LETTA_COPERTA` (all'inizio del testo: quelli annullati dal Centro no) e `lettore` minore di `LETTORE_BONIFICI` (`bonifici-parse.js`). `note()` non li conta fra i conosciuti, il record nuovo tiene `lettore`. Se il file non si trova il record non cambia e si riprova. Per far rileggere di nuovo le contabili fuori: aumentare `LETTORE_BONIFICI`.
-- **Giorni coperti da un estratto** (scelta di Marco): la contabile si salta se il pagamento è già registrato; se la sua fattura risulta ancora da pagare vale come le altre. Motivo: `movimentiDaParole` perde circa 4 movimenti su 10 delle liste movimenti 2025 e 2026 (data e importo hanno altezze diverse e finiscono in due righe). **Da correggere a parte.**
+- **Giorni coperti da un estratto** (scelta di Marco): la contabile si salta se il pagamento è già registrato; se la sua fattura risulta ancora da pagare vale come le altre. Motivo: fino alla 1.101.2 `movimentiDaParole` perdeva circa 4 movimenti su 10 delle liste movimenti (corretto nella 1.101.3, qui sotto).
 - Righe rimaste in `dubbi`: alla revisione (`c-auRivedi`) `aggiornaDaControllare` segna quelle arrivate intanto da un altro documento.
 - Prova a secco sulla copia di sicurezza e sui PDF veri (copie in AZIENDA ORGANIZZATA: tutti trovati, impronta uguale): 569 riletti, 173 collegati, 35 da controllare, 272 in formati che l'app non legge (soprattutto distinte di effetti).
 - Prove: `prove/contabili-fatture.test.mjs` (45, ponte finto).
+
+### Rilettura una volta sola degli estratti conto (1.101.3, 22/12/2026, chiesto da Marco)
+
+- `estrattoDaRileggere(r)`: Estratto-conto in PDF, non `ignorato`, con `lettore` minore di `LETTORE_ESTRATTI` (2). `note()` li toglie dai conosciuti anche se i loro movimenti sono già salvati. Per farli rileggere di nuovo: aumentare `LETTORE_ESTRATTI` (ma `recuperato` in `banca.js` dice solo che cosa perdeva il lettore 1).
+- `soloRecuperati`: valgono solo i movimenti `recuperato` non ancora registrati né in attesa in altri documenti (stesso giorno, importo, verso e persona: `dip` uguale, o IBAN, o due parole del nome). Un pagamento registrato senza data vale con lo stesso importo e la stessa persona. Banca contata una a una.
+- Rilettura non riuscita: il record resta com'era, cambia solo `lettore`. File non trovato: si riprova. Le righe già da controllare restano.
+- `unaSolaPersona`: una lista filtrata su una persona o ditta (oltre l'80% dei movimenti) è `parziale`, non copre il periodo.
+- I movimenti che non sono né persone, né fatture, né banca non si registrano e non si segnalano: come per ogni estratto.
+- Prova a secco sui dati veri: 637 recuperati, 138 pagamenti di fatture, 72 F24, 29 di banca, 43 da controllare, nessun doppione.
