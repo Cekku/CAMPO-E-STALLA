@@ -49,7 +49,7 @@ export function mostraAltre(id, tutte) {
 /**
  * Tabella: id univoco nella vista, def = { title, cols: [{ k, h, fmt, cls, html(r) }], rows, tot, rowAttr(r), sort: true, note, piede (piè di pagina del PDF) }.
  * Oltre le 120 righe si vedono le prime 100 e "Mostra altre"; mai nelle tabelle con le caselle da spuntare (colonna 'sel': si
- * applicherebbero scelte non viste) e con `tutte: true`.
+ * applicherebbero scelte non viste) e con `tutte: true` (da mettere nelle finestre: lì "Mostra altre" non ridisegna).
  * Le righe possono avere _cls (classe css) e _ind (rientro della prima colonna).
  */
 export function tabella(id, def) {
