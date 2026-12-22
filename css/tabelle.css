@@ -1,0 +1,64 @@
+/* Tabelle che stanno nello schermo senza scorrere di lato (js/tabelle-adatte.js, 1.99.1). Dopo app.css. */
+.card.flush { overflow: clip; }   /* come hidden, ma l'intestazione della tabella può restare ferma in alto */
+
+/* 1. tabella stretta: intestazioni e testi a capo, meno margini */
+.tw-stretta:not(.tw-largo) { overflow: visible; }
+.tw-stretta table { font-size: 13px; }
+.tw-stretta th, .tw-stretta td { padding: 8px 8px; }
+.tw-stretta th { white-space: normal; letter-spacing: .03em; font-size: 11px; line-height: 1.25; vertical-align: bottom; }
+.tw-stretta .th-s { text-align: inherit; }
+.tw-stretta td { font-size: 12.5px; }
+.tw-stretta td:first-child, .tw-stretta td.t, .tw-stretta td.h { font-size: 13px; white-space: normal; min-width: 0; }
+.tw-stretta td.t.nw { white-space: nowrap; }
+.tw-stretta td.t.clip { max-width: none; white-space: normal; }
+.tw-stretta td.tw-lungo { white-space: normal; min-width: 150px; overflow-wrap: anywhere; }
+.tw-stretta td.tw-corto { white-space: nowrap; }
+.tw-fitta th, .tw-fitta td { padding-left: 4px !important; padding-right: 4px !important; }
+.tw-stretta .cell-in { min-width: 130px; }
+.tw-stretta .tw-no { display: none; } .tw-stretta .tw-via { display: none !important; }
+.tw-stretta:not(.tw-largo):not(.tw-schede) thead th { position: sticky; top: calc(var(--top-h) + var(--sat) + var(--tn-h)); z-index: 3; }
+.sheet .tw-stretta:not(.tw-largo) thead th { top: 0; }
+
+/* riga con le colonne chiuse */
+.tw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 8px 14px; font-size: 12.5px; color: var(--muted); position: sticky; left: 0; }
+.tw-bar .tw-nomi { flex: 1 1 260px; min-width: 0; }
+.tw-bar label { display: flex; align-items: center; gap: 6px; }
+.tw-bar select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-s); padding: 6px 8px; max-width: 170px; }
+.tw-link { border: 0; background: none; padding: 6px 0; font: inherit; font-weight: 600; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.tw-tutte { margin-left: auto; }
+.tw-schede .tw-bar .tw-nomi { flex-basis: 100%; }
+.tw-piu { float: left; border: 1px solid var(--line-2); background: var(--surface); color: var(--accent); border-radius: var(--r-s); width: 22px; height: 22px; padding: 0; margin: -1px 7px -1px 0; display: grid; place-items: center; cursor: pointer; }
+.tw-stretta:not(.tw-schede) td:has(> .tw-piu), .tw-stretta:not(.tw-schede) td.tw-posto { padding-left: 36px !important; } .tw-stretta:not(.tw-schede) .tw-piu { margin-left: -28px; margin-right: 0; }
+.tw-piu svg { width: 14px; height: 14px; transition: transform .12s; }
+.tw-aperta .tw-piu svg { transform: rotate(180deg); }
+.tw-det > td { background: var(--sunk); padding: 10px 14px !important; }
+.tw-det dl { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 0; }
+.tw-det dt { font-size: 11px; color: var(--muted); font-weight: 600; } .tw-det dd { margin: 2px 0 0; font-size: 13px; }
+
+/* tabella intera (scelta da chi usa l'app): prima colonna ferma mentre si scorre */
+.tw-ferma td:first-child, .tw-ferma thead th:first-child { position: sticky; left: 0; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
+.tw-ferma td:first-child { z-index: 1; max-width: 45vw; }
+.tw-ferma thead th:first-child { z-index: 4; background: var(--sunk); }
+.tw-ferma tr.tot td:first-child { background: var(--brand-soft); z-index: 3; } .tw-ferma tr.sez td:first-child { background: var(--bar); position: static; }
+
+/* 2. telefono: una scheda per riga */
+.tw-schede table, .tw-schede tbody, .tw-schede tfoot { display: block; }
+.tw-schede thead { display: none; }
+.tw-schede tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 12px 14px; border-bottom: 1px solid var(--line-2); }
+.tw-schede.tw-periodi tr { grid-template-columns: 1fr 1fr 1fr; }
+.tw-schede td, .tw-schede td:first-child, .tw-schede td.t { display: block; padding: 0; border: 0; min-width: 0; text-align: left; font-size: 13.5px; overflow-wrap: anywhere; background: none; white-space: normal !important; }
+.tw-schede td select, .tw-schede td input:not([type=checkbox]) { max-width: 100%; }
+.tw-schede td[data-l]:not([data-l=""])::before { content: attr(data-l); display: block; font: 500 12px/1.3 var(--f-body); letter-spacing: 0; color: var(--muted); }
+.tw-schede td.tw-tit { order: -1; grid-column: 1 / -1; font: 650 15px/1.3 var(--f-body); }
+.tw-schede td.tw-tit::before { display: none !important; }
+.tw-schede td.tw-lungo, .tw-schede td:has(input:not([type=checkbox]), select, textarea), .tw-schede td[colspan]:not([colspan="1"]) { grid-column: 1 / -1; }
+.tw-schede td.tw-vuota, .tw-schede td.tw-no { display: none; }
+.tw-schede tr.tw-aperta td.tw-no:not(.tw-vuota) { display: block; }
+.tw-schede .tw-piu { float: right; width: 34px; height: 34px; margin: -6px -6px 0 8px; }
+.tw-schede .tw-piu svg { width: 18px; height: 18px; }
+.tw-schede .cell-in { width: 100%; }
+.tw-schede.etab tr.sez { padding: 0; } .tw-schede.etab tr.sez td { padding: 8px 14px; background: var(--bar); }
+.tw-schede tr.tot, .tw-schede.etab tfoot tr.tot { background: var(--brand-soft); } .tw-schede.etab tr.grp { background: color-mix(in srgb, var(--bar-soft) 55%, transparent); }
+.tw-schede.blk tr.b1 { background: var(--zebra); }
+.tw-schede.pmat tr { gap: 8px; }
+.tw-schede.pmat td.pm-c { min-width: 0; }
