@@ -5,7 +5,7 @@
 // Il WFS accetta solo richieste per riquadro (BBOX): per cercare foglio e particella si trova prima il riquadro del comune,
 // poi i fogli del comune, poi le particelle del foglio, e si filtra per numero.
 import { cloudConfig } from './store.js';
-import { lsGet, lsSet } from './util.js';
+import { lsGet, lsSet, soloParole as norm } from './util.js';
 
 export const WFS = 'https://wfs.cartografia.agenziaentrate.gov.it/inspire/wfs/owfs01.php';
 export const WMS = 'https://wms.cartografia.agenziaentrate.gov.it/inspire/wms/ows01.php';
@@ -63,7 +63,6 @@ export function rifFoglio(codice, foglio, sezione = '') {
   return `${codice.toUpperCase()}${(sezione || '_').toUpperCase()}${n.padStart(4, '0')}${all}${svi}`;
 }
 const normPart = p => { const s = String(p || '').trim().toUpperCase(); return /^\d+$/.test(s) ? String(parseInt(s, 10)) : s; };
-export const testoCatasto = r => `Fg. ${r.foglioTxt || r.foglio} mapp. ${r.particella}`;
 
 /* ---------------- GML del WFS ---------------- */
 const dec = s => String(s).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
@@ -139,7 +138,6 @@ export async function comuni() {
   const r = await fetch(new URL('../data/comuni.json', import.meta.url)); const j = await r.json();
   COMUNI = j.comuni.map(([codice, nome, sigla, regione]) => ({ codice, nome, sigla, regione })); return COMUNI;
 }
-const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 export async function trovaComune(testo) {
   const cs = await comuni(); const t = String(testo || '').trim();
   const cod = /^[A-Z]\d{3}$/i.test(t) && cs.find(c => c.codice === t.toUpperCase()); if (cod) return cod;

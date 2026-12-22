@@ -3,7 +3,7 @@
 // Un movimento al giorno per alimento, con id fisso rz-<razione>-<prodotto>-<data>: due dispositivi non fanno doppioni.
 // Recupera i giorni in cui l'app è rimasta chiusa; la razione ricorda l'ultimo giorno fatto (autoFino),
 // così uno scarico cancellato a mano non torna. Un giorno già scaricato (anche a mano) non si scarica due volte.
-import { S, UI, get } from './state.js';
+import { S, get } from './state.js';
 import { N, nf, today, addDays, diff, okD } from './util.js';
 import { giac, kgUnita, razioneInfo, extraAlerts } from './domain.js';
 import * as store from './store.js';
@@ -44,18 +44,6 @@ export async function scaricaRazioni() {
   } finally { inCorso = false; }
 }
 
-/** All'avvio, quando i dati sono pronti (e scaricati dal cloud), poi una volta all'ora per il cambio di giorno. */
-export function avviaScaricoRazioni(avvisa) {
-  let n = 0;
-  // senza azienda condivisa basta il caricamento; con l'azienda si aspetta la fine della sincronizzazione
-  const pronto = () => UI.loaded && (!store.sync.farm || (store.sync.status === 'ok' && !store.sync.pending));
-  const prova = async () => {
-    if (!pronto()) { if (++n <= 30) setTimeout(prova, 10000); return; }
-    try { const k = await scaricaRazioni(); if (k && avvisa) avvisa(k); } catch (e) { console.warn('scarico delle razioni', e); if (++n <= 30) setTimeout(prova, 10000); }
-  };
-  setTimeout(prova, 3000);
-  setInterval(() => { n = 0; prova(); }, 3600e3);
-}
 
 /** Consumo dalle razioni e giorni che restano per un prodotto. cons in unità del prodotto al giorno. */
 export function previsione(p) {

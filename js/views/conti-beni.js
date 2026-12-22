@@ -1,16 +1,14 @@
 // Conti → Bilancio → Beni e ammortamenti (dalla 1.38.0): registro dei beni con le quote calcolate dall'app,
 // proposte dalle fatture di investimento. Calcoli in conti/beni.js; le quote entrano nel conto economico da calc() di dati.js.
 import { S, UI } from '../state.js';
-import { esc, nf, fd, N, okD, today } from '../util.js';
+import { esc, fd, N, okD, today } from '../util.js';
 import { ic } from '../icons.js';
 import { toast, arm, openForm } from '../ui.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
+import { tabella, bottoniExport, kpi, e0 } from '../conti/tabelle.js';
 import { calc, fatture } from '../conti/dati.js';
 import * as B from '../conti/beni.js';
 
 const ST = { scelte: new Map(), tutte: false };
-const e0 = v => fmtVal(v, 'eur');
-const kpi = (l, v, s, cls = '') => `<div class="kpi static"><span class="k-l">${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`;
 const catOpts = sel => B.ORDINE.map(k => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(B.CATEGORIE[k].nome)}</option>`).join('');
 const scelta = p => { let s = ST.scelte.get(p.fid); if (!s) { s = { on: false, cat: p.cat, anni: p.anni, nome: p.nome }; ST.scelte.set(p.fid, s); } return s; };
 

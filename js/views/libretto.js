@@ -6,10 +6,10 @@ import { ic } from '../icons.js';
 import { mezzoOre } from '../domain.js';
 import * as store from '../store.js';
 import { openSheet, closeSheet, toast, chip, exChip, fact, tabs, FORM, setVal } from '../ui.js';
-import { CATALOGO, COMP, GRUPPI_COMP, MODELLI, compDi, intervallo, stato, riepilogo, modelloDi, isTrattore, ultimo, trovaMezzo, JD_CATALOGO, AGCO_PARTS, PONTE_FATTURE } from '../trattori.js';
+import { CATALOGO, COMP, GRUPPI_COMP, MODELLI, compDi, intervallo, stato, riepilogo, modelloDi, isTrattore, trovaMezzo, JD_CATALOGO, AGCO_PARTS, PONTE_FATTURE } from '../trattori.js';
 import * as ALL from '../allegati.js';
 import { consumoTesto } from '../gasolio.js';
-const consumoFact = m => { const c = consumoTesto(S, m); return fact('Consumo gasolio', c ? `<span class="num">${nf(c.lh, 1)} l/h</span> <small>${esc(c.nota)}</small>` : '—'); };
+export const consumoFact = m => { const c = consumoTesto(S, m); return fact('Consumo gasolio', c ? `<span class="num">${nf(c.lh, 1)} l/h</span> <small>${esc(c.nota)}</small>` : '—'); };
 
 const oreTxt = h => nf(h, 0) + ' h';
 const trattori = () => S.mezzi.filter(isTrattore).sort(byName);

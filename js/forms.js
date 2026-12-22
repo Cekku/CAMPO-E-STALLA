@@ -4,7 +4,7 @@ import { N, nf, fd, today, addDays, byName, okD, yearOf } from './util.js';
 import * as store from './store.js';
 import { openForm, openSheet, closeSheet, setVal, setHint, setUnit, toast, FORM, readForm } from './ui.js';
 import { ic } from './icons.js';
-import { COLTURE, coltureNote, TIPI_OP, OP_PROD, CATEGORIE, UNITA, TIPI_MEZZO, TIPI_MAN, TIPI_MOV, TIPOLOGIE, TIPI_NOTA, giacAl, prodottiOp, RAZZE, GRUPPI, TIPI_EV, giac, capoI, campoHa, numCapo, nomeCapoLungo, cropOf, colturaOf, kgUnita, colturaAlla, pluriDi, finePluri } from './domain.js';
+import { COLTURE, coltureNote, TIPI_OP, OP_PROD, CATEGORIE, UNITA, TIPI_MEZZO, TIPI_MAN, TIPI_MOV, TIPOLOGIE, TIPI_NOTA, giacAl, prodottiOp, RAZZE, GRUPPI, TIPI_EV, giac, capoI, campoHa, numCapo, nomeCapoLungo, colturaOf, kgUnita, colturaAlla, pluriDi } from './domain.js';
 import { areaHa } from './geo.js';
 import { allinea, primaColtura, copreOggi, annataSemina } from './colture.js';
 import { VOCI_SUOLO, tessitura, reazione, rapportoCN, erroreSuolo } from './suolo.js';

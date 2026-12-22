@@ -2,26 +2,24 @@
 import { S, UI, D } from '../state.js';
 import { docsCard } from '../archivio-link.js';
 import { btnOrig } from './conti-documenti.js';
-import { esc, nf, fd, N, yearOf } from '../util.js';
+import { esc, nf, fd, N, yearOf, MESI_NOMI as MESI_L } from '../util.js';
 import { ic } from '../icons.js';
-import { chip, empty, openSheet } from '../ui.js';
-import { fatture, righe, regole, cfg, anniFatture, DA_CLASSIFICARE, CAT_LATTE, CAT_PREMI, CAT_RETTIFICA, litriRiga } from '../conti/dati.js';
+import { empty, openSheet } from '../ui.js';
+import { fatture, righe, regole, cfg, anniFatture, DA_CLASSIFICARE, CAT_LATTE, CAT_PREMI, CAT_RETTIFICA, litriRiga, letturaOk as ok } from '../conti/dati.js';
 import { categorie } from '../conti/regole.js';
 import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
 import { colonne, linee, barre, torta, PALETTE, COL, coloreAnno } from '../conti/grafici.js';
 import { statoPagamento } from '../conti/banca.js';
 import { aiConfig } from '../nlp.js';
 import { lsGet } from '../util.js';
+import { r2 } from '../numeri.js';
 
 /** Stato della classificazione con un modello di linguaggio (per mostrare l'avanzamento anche dopo i ridisegni). */
 export const IA = { attiva: false, motore: '', viste: 0, totale: 0 };
 
 export const MESI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
-const MESI_L = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const tipoF = () => UI.f.cf_tipo || '';
 const tipoNome = t => (t === 'Vendita' ? 'Vendite' : t === 'Acquisto' ? 'Acquisti' : 'Tutte');
-export const ok = f => String(f.controllo || '').startsWith('OK');
-const r2 = v => Math.round(v * 100) / 100;
 
 export function miniTabs(f, items, cur) { return `<div class="mini-tabs" role="group">${items.map(([v, l]) => `<button data-act="chip" data-f="${f}" data-v="${esc(v)}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`; }
 export const datalistCat = () => ['Acquisto', 'Vendita'].map(t => { const s = new Set(categorie(regole(), t)); righe().filter(r => r.tipo === t && !r.rett).forEach(r => s.add(r.categoria)); s.add(DA_CLASSIFICARE); return `<datalist id="dlcat-${t}">${[...s].sort((a, b) => a.localeCompare(b, 'it')).map(c => `<option value="${esc(c)}">`).join('')}</datalist>`; }).join('');

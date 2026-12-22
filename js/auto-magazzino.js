@@ -3,7 +3,7 @@
 // prodotto che c'è con la quantità convertita, oppure "crea il prodotto nuovo e caricalo"; resi e correzioni di prezzo delle note di credito.
 // Il riconoscimento è in js/magriconosci.js, il salvataggio in js/magfatture.js.
 import { S } from './state.js';
-import { nf, fd, eur } from './util.js';
+import { nf, fd, eur, plural as quante } from './util.js';
 import { registra } from './automazioni.js';
 import { contiVisibili } from './views/conti.js';
 import * as MF from './magfatture.js';
@@ -11,7 +11,6 @@ import { importoNetto } from './magriconosci.js';
 
 const pagMag = { area: 'campagna', tab: 'magazzino', sub: 'fatture' };
 const qu = (q, u) => `${nf(q, 3)} ${u || ''}`.trim();
-const quante = (n, uno, tanti) => n === 1 ? '1 ' + uno : n + ' ' + tanti;
 /** Carico d'origine di una correzione: «prodotto» del gg/mm/aa (fatt. N). */
 function descOrig(k) {
   const m = S.movimenti.find(y => y.fattRiga === k && y.tipo === 'Carico'); const p = m && S.prodotti.find(y => y.id === m.prodottoId);

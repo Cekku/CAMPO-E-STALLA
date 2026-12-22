@@ -2,9 +2,9 @@
 import { S, UI, get, azienda } from './state.js';
 import { $, esc, nf, N, fd, lsGet, lsSet, debounce } from './util.js';
 import { ic } from './icons.js';
-import { areaHa, centroid, bbox, perimeterM, parseGeoFile } from './geo.js';
-import { cropColor, cropColorName, cropOf, cropOra, VUOTO, campoInfo, campoHa, storicoColture } from './domain.js';
-import { getMeteo, wmo, farmPosition } from './meteo.js';
+import { areaHa, centroid, bbox, parseGeoFile } from './geo.js';
+import { cropColorName, cropOra, VUOTO, campoInfo, campoHa, storicoColture } from './domain.js';
+import { getMeteo, wmo } from './meteo.js';
 import { openSheet, closeSheet } from './ui.js';
 import { diff, today } from './util.js';
 import * as store from './store.js';
@@ -812,6 +812,4 @@ export function showMap() {
   if (!map) buildMap();
   setTimeout(() => map.invalidateSize(), 60); renderWeather();
 }
-export const mapInfo = () => ({ mode, selected });
-export function perimeterOf(c) { return c.geom ? perimeterM(c.geom) : 0; }
 

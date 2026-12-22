@@ -2,7 +2,7 @@
 // La logica è in js/tracciabilita.js; qui ci sono la pagina e le azioni.
 import { contiVisibili } from './conti.js';
 import { S, UI } from '../state.js';
-import { esc, nf, fd } from '../util.js';
+import { esc, nf, fd, valoreDi as val } from '../util.js';
 import { ic } from '../icons.js';
 import { empty, openSheet, closeSheet, toast, arm } from '../ui.js';
 import * as T from '../tracciabilita.js';
@@ -125,7 +125,6 @@ function foglioProdotto(p = {}, nomeIniziale = '') {
 }
 
 /* ---------------- azioni ---------------- */
-const val = id => (document.getElementById(id) || {}).value || '';
 const pid = () => UI.f.tr_p;
 
 export async function trAct(a, b, d) {

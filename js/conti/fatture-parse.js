@@ -1,24 +1,19 @@
 // Lettura delle fatture: FatturaPA XML (anche firmate .p7m) e PDF
 // (visualizzazione standard dell'Agenzia delle Entrate, stampa TeamSystem/GAMMA, prospetto del latte del caseificio).
 import { leggiPdf, righeParole, testo } from './pdftext.js';
+import { leggiNumero, r2 } from '../numeri.js';
+import { due as eu } from '../util.js';
 
 export const NOTE_CREDITO = new Set(['TD04', 'TD08']);
 const DATA = /^\d{2}-\d{2}-\d{4}$/;
 const NUM = /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/;
 const DATA_SL = /^\d{2}\/\d{2}\/\d{4}$/;
 
-export function numIt(s) {
-  s = String(s ?? '').trim(); if (!s) return null;
-  const neg = s.startsWith('-') || s.endsWith('-');
-  s = s.replace(/^-+|-+$/g, '').replace(/\./g, '').replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(s)) return null;
-  const v = parseFloat(s); return neg ? -v : v;
-}
+export const numIt = s => leggiNumero(s);
 const iso = (d, m, y) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const valida = s => { const t = Date.parse(s + 'T00:00:00Z'); return isFinite(t) && new Date(t).toISOString().slice(0, 10) === s ? s : null; };
 export const dataIt = s => { const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(String(s).trim()); return m ? valida(iso(m[1], m[2], m[3])) : null; };
 export const dataSl = s => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s).trim()); return m ? valida(iso(m[1], m[2], m[3])) : null; };
-const r2 = v => Math.round(v * 100) / 100;
 
 function campiAnagrafica(righe, xMin, xMax) {
   const campi = {}; let ultimo = null;
@@ -359,7 +354,7 @@ function totaliDocumento(fatt, h, dopo) {
 // acquisto. Nella stampa del gestionale l'azienda compare in alto come chi emette e l'agricoltore come "Spett.le": si scambiano,
 // così la chiave (P.IVA del venditore | numero | data) è la stessa della visualizzazione dell'Agenzia e non nasce un doppione.
 const testoPagine = pagine => pagine.map(p => p.map(testo).join('\n')).join('\n');
-const RE_AUTOF = /\bauto\s?fattur/i, RE_ESON = /esonerat|art\.?\s*34\b[^\n]{0,12}(c\.|comma)\s*6\b/i;
+export const RE_AUTOF = /\bauto\s?fattur/i, RE_ESON = /esonerat|art\.?\s*34\b[^\n]{0,12}(c\.|comma)\s*6\b/i;
 /** Riconosce un'autofattura per acquisti da esonerati dal testo; con `emessaInAlto` scambia venditore e compratore.
  *  Toglie dalla descrizione delle righe la frase dell'autofattura (resta il prodotto, per le categorie). */
 export function autofattura(f, testoTutto, emessaInAlto) {
@@ -459,7 +454,6 @@ export function leggiFatturaXml(bytes, p7m = false) {
   return out;
 }
 
-const eu = v => v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Ritenuta d'acconto che spiega un totale più basso di imponibile + IVA (veterinari, agronomi, professionisti):
  *  20% (o 23%, 4%, 11,5%) sul compenso, con la cassa previdenziale del 2% (ENPAV) o del 4% già dentro l'imponibile. */

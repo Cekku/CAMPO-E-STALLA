@@ -2,7 +2,7 @@
 // Mercati (grafici dei prezzi del latte e delle materie prime, legami fra le serie, analisi) e Portali (quelli da leggere).
 // Dati e azioni in js/notizie.js; lettori e calcoli in supabase/functions/_shared/mercati.js. Azioni nz-* (nzAct, da app.js).
 import { S, UI, bus } from '../state.js';
-import { esc, nf, fd, fdLong, today } from '../util.js';
+import { esc, nf, fd, fdLong, today, dataOra as ora } from '../util.js';
 import { ic } from '../icons.js';
 import { toast, arm, tabs, empty, openSheet, closeSheet } from '../ui.js';
 import * as store from '../store.js';
@@ -12,10 +12,10 @@ import { linee, PALETTE } from '../conti/grafici.js';
 import { tabella, bottoniExport } from '../conti/tabelle.js';
 import * as N from '../notizie.js';
 import { ARGOMENTI, SERIE, meseIt, mesiFra, andamento, latteSuMangime, MIX } from '../../supabase/functions/_shared/mercati.js';
+import { localeConfigurato } from '../chiedi/motori.js';
 
 const SCHEDE = [['panoramica', 'Panoramica'], ['rassegna', 'Rassegna'], ['mercati', 'Prezzi e grafici'], ['portali', 'Portali']];
 const sub = () => (SCHEDE.some(s => s[0] === UI.sub.notizie) ? UI.sub.notizie : 'panoramica');
-const ora = iso => { const d = new Date(iso); return isNaN(d) ? '' : fd(iso.slice(0, 10)) + ' alle ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
 const pct = v => (v == null ? '' : `<span class="${v > 0 ? 'nz-su' : v < 0 ? 'nz-giu' : 'muted'}">${v > 0 ? '+' : ''}${nf(v, 1)}%</span>`);
 const testo = s => esc(s || '').replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
 const sicuro = u => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '#');   // niente javascript: nei link salvati
@@ -43,7 +43,7 @@ function barraPagina(pp, p) {
 function azioniAggiorna(p) {
   const online = !!(sync.farm && store.cloudReady());
   return `${online ? `<button class="btn sm" data-act="nz-aggiorna">${ic('refresh-cw')}Aggiorna adesso</button>` : ''}
-    ${p && N.pcConfigurato() && (p.articoli || []).length ? `<button class="btn sm ghost" data-act="nz-pc" data-g="${p.id}">${ic('cpu')}${p.motore === 'claude' ? 'Seconda opinione (IA del PC)' : 'Riassunto con l\'IA del PC'}</button>` : ''}`;
+    ${p && localeConfigurato() && (p.articoli || []).length ? `<button class="btn sm ghost" data-act="nz-pc" data-g="${p.id}">${ic('cpu')}${p.motore === 'claude' ? 'Seconda opinione (IA del PC)' : 'Riassunto con l\'IA del PC'}</button>` : ''}`;
 }
 function articoloHTML(a) {
   const imp = a.importanza === 'alta' ? '<span class="chip warn">Importante</span>' : '';
@@ -76,7 +76,7 @@ function rassegna() {
   let html = barraPagina(pp, p);
   if (p.motore === 'claude' || p.motore === 'pc') html += contenuto(p, p.motore);
   else {
-    html += `<section class="card corpo nz-avviso"><p>${p.erroreIA ? `Il riassunto non è riuscito: ${esc(p.erroreIA)}.` : 'Per oggi ci sono gli articoli ma non il riassunto: su Supabase manca la chiave di Claude (vedi LEGGIMI, "Rassegna e mercati: collegare Supabase").'} ${N.pcConfigurato() ? 'Puoi farlo con l\'IA del PC.' : ''}</p></section>`;
+    html += `<section class="card corpo nz-avviso"><p>${p.erroreIA ? `Il riassunto non è riuscito: ${esc(p.erroreIA)}.` : 'Per oggi ci sono gli articoli ma non il riassunto: su Supabase manca la chiave di Claude (vedi LEGGIMI, "Rassegna e mercati: collegare Supabase").'} ${localeConfigurato() ? 'Puoi farlo con l\'IA del PC.' : ''}</p></section>`;
     if (art.length) html += `<section class="card corpo"><div class="card-h"><h2>${ic('newspaper')}Articoli nuovi</h2><span class="chip num">${art.length}</span></div><ul class="nz-arts">${art.map(a => articoloHTML(Object.assign({}, a, { sintesi: (a.testo || '').slice(0, 220) + ((a.testo || '').length > 220 ? '…' : '') }))).join('')}</ul></section>`;
   }
   if (p.secondo) html += `<details class="card corpo nz-secondo"><summary>${ic('cpu')}Seconda opinione dell'IA del PC</summary>${contenuto(p.secondo, 'pc')}</details>`;

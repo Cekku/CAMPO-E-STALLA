@@ -1,12 +1,11 @@
 // Attività: completate e pianificate, filtri per campo e tipologia, quaderno esportabile
 import { S, UI } from '../state.js';
-import { esc, nf, sum, byDate, byName, yearOf, today } from '../util.js';
+import { esc, nf, sum, byDate, byName, yearOf, MESI_MIN as MESI } from '../util.js';
 import { ic } from '../icons.js';
 import { TIPI_OP, campoHa, cropOf } from '../domain.js';
 import { tabs, empty, newBtn } from '../ui.js';
 import { opRow } from './oggi.js';
 
-const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 
 export function render() {
   const sub = UI.sub.attivita === 'pianificate' ? 'pianificate' : 'completate';

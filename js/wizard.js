@@ -1,8 +1,8 @@
 // Registrazione guidata di un'attività: tipologia → campi (anche più di uno) → dettagli
-import { S, UI, get } from './state.js';
+import { S, get } from './state.js';
 import { esc, nf, N, uid, byName } from './util.js';
 import { ic } from './icons.js';
-import { TIPI_OP, campoHa, cropOf, cropColor } from './domain.js';
+import { campoHa, cropOf, cropColor } from './domain.js';
 import { thumb } from './geo.js';
 import { openSheet, openForm, toast } from './ui.js';
 import { SPEC, runChecks, erroreFine, meteoAuto, chiudeAuto, listaSottotipi, oreDaOrari, volumeIrrAuto, etichettaAuto } from './forms.js';

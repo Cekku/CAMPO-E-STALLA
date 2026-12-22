@@ -2,7 +2,7 @@
 // Le risposte seguono il contratto scritto in CLAUDE.md ("Archivio documenti" → "Archivio nell'app"). I dati di prova
 // sono inventati: servono a vedere la sezione senza il ponte acceso, mai nomi o documenti veri.
 import { bus } from '../state.js';
-import { lsGet, lsSet } from '../util.js';
+import { lsGet, lsSet, base64 } from '../util.js';
 
 export const PONTE_PREDEFINITO = 'http://127.0.0.1:1236';
 export const conf = () => Object.assign({ url: PONTE_PREDEFINITO, prova: false }, lsGet('ces.archivio', {}) || {});
@@ -78,7 +78,6 @@ export async function testoIntero(imp, { tempo = 15000 } = {}) {
   if (conf().prova || !imp || !pcVicino()) return null;
   try { const r = await chiama('/testo/' + encodeURIComponent(imp), { tempo }); return (r && r.testo) || null; } catch (e) { return null; }
 }
-const base64 = b => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
 /** Lettura ottica di un PDF con PP-OCR sul PC (POST /ocr, ponte versione 3): pagine con le parole e la posizione,
  *  come ocrPagine di conti/ocr-testo.js. null se il ponte è spento, di una versione vecchia o senza il motore:
  *  allora l'app legge da sola con Tesseract. Il ponte non salva il file. */

@@ -7,13 +7,14 @@
 // Un record per foglio di mappa (non per particella): qualche migliaio di terreni sta in poche decine di record.
 import { S } from '../state.js';
 import { areaHa, bbox, insidePoint, pointInGeom } from '../geo.js';
+import { r4 } from '../numeri.js';
+import { ordineNumeri as num } from '../util.js';
 
 export const PRE = 'pr-', PRE_GEO = 'prg-';
 const testo = (v, max = 200) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const normPart = p => { const s = testo(p, 20).toUpperCase(); return /^\d+$/.test(s) ? String(parseInt(s, 10)) : s; };
 export const codiceFoglio = r => `${r.codice}${r.sezione || '_'}-${r.foglio}`;
 export const idFoglio = r => PRE + codiceFoglio(r);
-export const idGeoFoglio = r => PRE_GEO + codiceFoglio(r);
 export const chiave = r => `${r.codice}${r.sezione || '_'}|${r.foglio}|${r.particella}`;
 const maiusc = t => testo(t, 80).toLowerCase().replace(/(^|[\s'(-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/ (Di|Del|Della|Dei|Degli|Delle|In|Al|Sul|E) /g, m => m.toLowerCase());
 /** "Proprieta'" delle visure → "Proprietà" */
@@ -91,7 +92,6 @@ export function quotaNum(q) {
   const v = n / d; return v <= 1.0001 ? Math.min(1, v) : null;
 }
 export const testoQuota = q => { const v = quotaNum(q); return v === null ? 'quota non indicata' : v > .9999 ? 'per intero' : String(q); };
-const r4 = v => Math.round(v * 1e4) / 1e4;
 /** Superficie del terreno: quella della visura; quella del disegno del catasto se manca o se differisce molto (oltre il 25% e 200 m²). */
 export function superficie(mq, haGeo) {
   const v = (mq || 0) / 1e4;
@@ -157,7 +157,6 @@ function colora(terreni, persone, gruppi) {
 /** Il terreno è solo di questa persona (per intero, o unico proprietario con la quota non letta); altrimenti è in comune o in usufrutto. */
 export const soloSuo = (t, k) => t.quote.some(q => q.p === k && (q.intera || (q.prop && t.stato === 'ignota')));
 
-const num = new Intl.Collator('it', { numeric: true });
 const perPosto = (a, b) => num.compare(a.comune, b.comune) || num.compare(a.sezione, b.sezione) || num.compare(a.foglio, b.foglio) || num.compare(a.particella, b.particella);
 
 /** Collega il terreno ai suoi titolari: t.quote = [{ p, prop, q, intera }] (una voce per persona, anche se nella visura ha più righe). */

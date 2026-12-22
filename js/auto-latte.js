@@ -5,9 +5,9 @@
 //  - 'latte-caseificio-conti' (solo titolare): prezzo, premi, trattenute, imponibile e analisi del mese
 //    in econfig (record `lf-…`, tipo 'latte-fattura'); memoria in econfig.
 // Il lettore e i controlli sono in latte-fattura.js. Un dato che non torna non si salva: diventa un dubbio.
-import { S } from './state.js';
+import { S, get as memRec } from './state.js';
 import * as store from './store.js';
-import { nf, fd } from './util.js';
+import { nf, fd, MESI_MIN as MESI, euroDue as euro } from './util.js';
 import { registra, controllaPonte } from './automazioni.js';
 import { contiVisibili } from './views/conti.js';
 import { eFatturaLatte, leggiFatturaLatte } from './latte-fattura.js';
@@ -16,15 +16,12 @@ export const MEM_Q = 'latte-fatture';          // config: documenti già visti d
 export const MEM_C = 'latte-fatture-conti';    // econfig: documenti già visti dall'automazione dei prezzi
 export const PRE_C = 'lf-';                    // econfig: un record per fattura del latte
 const PAGINA = { area: 'stalla', tab: 'stalla', sub: 'latte' };
-const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 export const nomeMese = m => (m ? MESI[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4) : '');
 const litri = v => nf(v, 0) + ' l';
-const euro = v => (v == null ? '—' : Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €');
 const chiaveF = f => String(f.numero || '').replace(/\D/g, '').replace(/^0+/, '') + '|' + f.data;
 const idFattura = f => PRE_C + chiaveF(f).replace('|', '-');
 
 /* ---------- memoria dei documenti visti: { tipo, docs: { impronta: { esito, n, data, mese, … } } } ---------- */
-const memRec = (col, id) => S[col].find(r => r.id === id);
 const memoria = (col, id) => (memRec(col, id) || {}).docs || {};
 async function segna(col, id, agg) {
   const docs = Object.assign({}, memoria(col, id), agg);

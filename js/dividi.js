@@ -9,7 +9,7 @@
 //    al campo riunito.
 import { N, yearOf } from './util.js';
 import { colturaOf, finePluri, campoHa, isFatto } from './domain.js';
-import { allinea, annataSemina } from './colture.js';
+import { allinea, annataSemina, ordina, stessa } from './colture.js';
 import { particelleDi, catastoDa, testoUguale } from './particelle.js';
 import { pointInGeom } from './geo.js';
 import { stabile } from './unione.js';
@@ -30,8 +30,6 @@ export function ripartisci(v, pesi, minDec = 2) {
 export const superfici = (c, aree) => ripartisci(campoHa(c), aree, 4);
 
 /* ---------- colture ---------- */
-const ordina = l => l.sort((p, q) => q.anno - p.anno);
-const stessa = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 /** Campo con un'altra coltura da quell'annata; prima resta tutto uguale. Stessa coltura = la riga non cambia.
  *  Una pluriennale che c'era già finisce a dicembre dell'anno prima. Coltura vuota = annata ancora da decidere. */
 export function conColturaDa(c, anno, nome) {

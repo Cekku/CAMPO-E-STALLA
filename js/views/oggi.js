@@ -2,12 +2,12 @@
 import { S, D, UI, azienda, get } from '../state.js';
 import { esc, nf, eur, fd, fdPeriodo, fineDi, fdShort, fdLong, today, sum, byDate, N, plural, yearOf, diff, okD, addDays, testoSu } from '../util.js';
 import { ic } from '../icons.js';
-import { allAlerts, campoHa, capoI, giac, cropColor, cropColorName, cropOf, colturaOf, colturaAlla, cropOra, cropColorOra, VUOTO, opCosto, mezzoOre, mezzoTagliando, segnoMov, prodottiOp } from '../domain.js';
+import { allAlerts, campoHa, capoI, cropColor, cropColorName, cropOf, colturaOf, colturaAlla, cropOra, cropColorOra, VUOTO, opCosto, mezzoOre, mezzoTagliando, segnoMov, prodottiOp } from '../domain.js';
 import { isTrattore, compDi, stato } from '../trattori.js';
-import { farmSvg, thumb, satSvg } from '../geo.js';
+import { thumb, satSvg } from '../geo.js';
 import { getMeteo, wmo } from '../meteo.js';
-import { latteChart, spark, donut, columns } from './charts.js';
-import { empty, newBtn, chip } from '../ui.js';
+import { latteChart, spark, columns } from './charts.js';
+import { empty, newBtn } from '../ui.js';
 import { canInstall } from '../install.js';
 import { capoRow } from './stalla.js';
 import { indici, siloInfo, quotaSilo, capiIn } from '../herd.js';

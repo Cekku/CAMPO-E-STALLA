@@ -42,10 +42,6 @@ export function spark(values, w = 120, h = 32) {
 }
 
 // Anello percentuale
-export function donut(pct, label, color = 'var(--bar)') {
-  const r = 30, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct));
-  return `<div class="donut"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="${r}" fill="none" stroke="var(--sunk)" stroke-width="9"/><circle cx="40" cy="40" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(c * p / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 40 40)"/></svg><span><b>${Math.round(p)}%</b><small>${label}</small></span></div>`;
-}
 
 // Colonne verticali con etichette (es. ettari per coltura)
 export function columns(items, unit = 'ha') {

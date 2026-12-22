@@ -2,10 +2,10 @@
 // si confronta con le fatture caricate per trovare quelle che mancano, quelle in più e gli importi diversi.
 import { S } from '../state.js';
 import * as store from '../store.js';
-import { N, okD, today } from '../util.js';
+import { N, okD, today, soloCifre, dataIntera as gg } from '../util.js';
 import { serialeAData } from './xlsx.js';
+import { leggiNumero, r2 } from '../numeri.js';
 
-const r2 = v => Math.round(v * 100) / 100;
 const testa = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Colonne riconosciute (intestazione normalizzata → campo). */
@@ -58,10 +58,7 @@ export function trovaElenco(fogli, nome = '') {
   return null;
 }
 const testoCella = v => (v === null || v === undefined ? '' : typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(v)) : String(v).trim());
-function numCella(v) {
-  if (typeof v === 'number') return v; let s = String(v ?? '').replace(/[€\s]/g, ''); if (!s) return null;
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = parseFloat(s); return isFinite(n) ? n : null;
-}
+const numCella = v => leggiNumero(v, { resto: true });
 function dataCella(v) {
   if (typeof v === 'number') return serialeAData(v);
   const s = String(v ?? '').trim(); if (okD(s.slice(0, 10))) return s.slice(0, 10);
@@ -80,7 +77,6 @@ export async function salvaElenco(x) {
 export const togliElenco = (tipo, anno) => store.remove('econfig', idElenco(tipo, anno));
 
 /* ---------------- confronto ---------------- */
-const soloCifre = s => String(s || '').replace(/\D/g, '');
 /** Partita IVA senza "IT" e senza spazi; se manca, il codice fiscale. */
 const chiaveCp = (piva, cf) => { const p = soloCifre(piva); return p.length >= 11 ? p.slice(-11) : String(cf || piva || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
 /** Numero di fattura senza spazi, barre e trattini: "1257 /FT-A" = "1257FTA". */
@@ -128,7 +124,6 @@ export function confronta(el, fattureCaricate) {
 
 /* ---------------- spiegazioni per le fatture da controllare e quelle non nell'elenco ---------------- */
 const euro = v => Math.abs(N(v)).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-const gg = d => String(d || '').split('-').reverse().join('/');
 /** Perché una riga dell'elenco è "da controllare": testo semplice. */
 export function spiegaDiversa(r) {
   const f = r.caricata || {}; const out = [];

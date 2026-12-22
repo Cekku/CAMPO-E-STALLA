@@ -12,14 +12,14 @@ export function allinea(upd, prima) {
   else if (copreOggi(prima)) { upd.coltura = ''; upd.varieta = ''; }
   return upd;
 }
-const ordina = l => l.sort((p, q) => q.anno - p.anno);
+export const ordina = l => l.sort((p, q) => q.anno - p.anno);
 const righe = c => (Array.isArray(c.colture) ? c.colture : []);
 
 // Dati che valgono anche l'anno dopo. Non si copiano le date (semina, impianto) e quello che arriva dai file della PAC
 const COPIA = ['varieta', 'resa', 'resaUnita', 'periodo', 'lotta', 'ogm', 'destinazione', 'qualita', 'uso'];
 const COPIA2 = ['coltura', 'varieta', 'resa', 'destinazione', 'uso'];
 const prendi = (r, ks) => { const o = {}; ks.forEach(k => { if (r[k] !== undefined && r[k] !== null && r[k] !== '') o[k] = r[k]; }); return o; };
-const stessa = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+export const stessa = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
 /** Una casella campo × anno di arrivo.
  *  stato: 'bloccata' = c'è una pluriennale (si cambia solo dal campo), 'occupata' = c'è già una coltura, 'nuova' = vuota.

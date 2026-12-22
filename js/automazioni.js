@@ -50,7 +50,6 @@ export function registra(def) {
 export const elenco = () => [...REG.values()];
 export const puoVedere = d => !!d && (!d.soloTitolare || contiVisibili());
 export const visibili = () => elenco().filter(puoVedere);
-export const areaNome = k => (AREE.find(a => a[0] === k) || [k, k])[1];
 /** Dati pronti: caricati e, con l'azienda collegata, scaricati dal cloud senza modifiche in attesa. */
 export const pronto = () => UI.loaded && (!store.sync.farm || (store.sync.status === 'ok' && !store.sync.pending));
 const colDi = d => (d && d.soloTitolare ? 'econfig' : 'config');

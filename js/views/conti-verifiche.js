@@ -4,7 +4,7 @@ import { esc, nf, fd } from '../util.js';
 import { ic } from '../icons.js';
 import { empty, toast } from '../ui.js';
 import { fatture, anniFatture } from '../conti/dati.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
+import { tabella, bottoniExport, fmtVal, kpi, num2 } from '../conti/tabelle.js';
 import { elenco, elenchi, confronta, spiegaDiversa, spiegaInPiu, spiegaManca } from '../conti/elenco.js';
 import { btnOrig } from './conti-documenti.js';
 import * as OR from '../conti/originali.js';
@@ -36,7 +36,6 @@ async function caricaDalPc(b, imps) {
 import { rls, giudizio, VOCI, SOGLIE } from '../conti/rls.js';
 
 const miniTabs = (f, items, cur) => `<div class="mini-tabs" role="group">${items.map(([v, l]) => `<button data-act="chip" data-f="${f}" data-v="${esc(v)}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
-const kpi = (l, v, s, cls = '') => `<div class="kpi static"><span class="k-l">${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`;
 const nomeTipo = t => (t === 'Vendita' ? 'emesse' : 'ricevute');
 
 /* ---------------- fatture mancanti ---------------- */
@@ -86,7 +85,6 @@ export function vMancanti() {
 }
 
 /* ---------------- reddito lordo standard ---------------- */
-const num2 = v => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('it-IT', { maximumFractionDigits: 2 }));
 const campo = (y, k, v, ph) => `<input class="cell-in" inputmode="decimal" data-act="c-val" data-col="rls" data-campo="${k}" data-y="${y}" value="${esc(num2(v))}" placeholder="${esc(ph ?? '')}" style="max-width:150px">`;
 
 export function vRls() {

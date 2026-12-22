@@ -6,17 +6,15 @@
 //      oppure si tolgono se la stessa fattura c'è già fra gli acquisti (stessa partita IVA, numero e data).
 import { S } from '../state.js';
 import * as store from '../store.js';
-import { N } from '../util.js';
+import { N, soloCifre } from '../util.js';
 import { regole, pivaPropria, DA_CLASSIFICARE } from './dati.js';
 import { classificaConMemoria, impara } from './regole.js';
-import { pulisciAutofattura } from './fatture-parse.js';
+import { pulisciAutofattura, RE_AUTOF, RE_ESON } from './fatture-parse.js';
 import { idFattura } from './importa.js';
+import { numNorm as numN } from './elenco.js';
 
 export const CAT_ANIMALI = 'Animali domestici';
 const CAT_BESTIAME = 'Acquisto bestiame', IMPORTO_ALTO = 5000;
-const RE_AUTOF = /\bauto\s?fattur/i, RE_ESON = /esonerat|art\.?\s*34\b[^\n]{0,12}(c\.|comma)\s*6\b/i;
-const soloCifre = s => String(s || '').replace(/\D/g, '');
-const numN = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const COME = { '': 'regola', descrizione: 'memoria (stessa descrizione)', simile: 'memoria (descrizione simile)', fornitore: 'memoria (stesso fornitore)', ia: 'IA', regola: 'regola' };
 
 /** È un'autofattura per acquisti da esonerati? (dal segno salvato o dal testo delle righe) */

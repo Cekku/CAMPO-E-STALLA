@@ -9,7 +9,7 @@
 // - aggiungiSezione(def): punto di aggancio per le altre parti dell'app (latte dal caseificio, F24, scadenze…).
 import { S, D } from './state.js';
 import * as store from './store.js';
-import { N, okD, today, addDays, yearOf } from './util.js';
+import { N, okD, today, addDays, yearOf, MESI_MIN as MESI, mesePrima } from './util.js';
 import { capoI, cropOf, colturaAlla, campoHa, chiudeColtura, TIPI_EV, giacAl, segnoMov } from './domain.js';
 import { righeTrattamenti } from './registro.js';
 import { fatture, righe, litriRiga } from './conti/dati.js';
@@ -26,13 +26,11 @@ const r2 = v => Math.round(N(v) * 100) / 100;
 const r1 = v => Math.round(N(v) * 10) / 10;
 
 /* ---------------- mesi ---------------- */
-export const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 export const okM = m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 export const nomeMese = m => (okM(m) ? MESI[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4) : '');
 export const soloMese = m => (okM(m) ? MESI[+m.slice(5, 7) - 1] : '');
 /** "di ottobre" (sempre "di": è l'italiano più semplice). */
 export const diMese = m => 'di ' + soloMese(m);
-export const mesePrima = m => { const [y, k] = m.split('-').map(Number); return k === 1 ? `${y - 1}-12` : `${y}-${String(k - 1).padStart(2, '0')}`; };
 export const meseDopo = m => { const [y, k] = m.split('-').map(Number); return k === 12 ? `${y + 1}-01` : `${y}-${String(k + 1).padStart(2, '0')}`; };
 /** L'ultimo mese finito (a novembre: ottobre). */
 export const meseChiuso = (t = today()) => mesePrima(t.slice(0, 7));
@@ -385,3 +383,4 @@ export async function togli(m) {
   if (S.config.some(x => x.id === idPub(m))) await store.remove('config', idPub(m));
   if (contiVisibili() && S.econfig.some(x => x.id === idRis(m))) await store.remove('econfig', idRis(m));
 }
+export { mesePrima };

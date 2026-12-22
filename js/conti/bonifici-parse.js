@@ -1,9 +1,9 @@
 // Lettura delle contabili di bonifico in PDF (home banking): beneficiario, IBAN, data, importo, causale.
 // Una distinta può contenere più disposizioni: ogni "Beneficiario" apre un bonifico nuovo.
 import { leggiPdf, testoPagina } from './pdftext.js';
-import { MESI_NOMI } from './paghe-parse.js';
+import { leggiNumero } from '../numeri.js';
+import { MESI_NOMI } from '../util.js';
 
-const numIt = s => { s = String(s || '').replace(/[^\d.,]/g, ''); if (!s) return null; const v = parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return isFinite(v) ? v : null; };
 const dataIt = s => { const m = /(\d{2})[/.-](\d{2})[/.-](\d{4})/.exec(s || ''); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 
 /** Riconosce il testo di una contabile di bonifico. */
@@ -70,7 +70,7 @@ export async function leggiBonifici(bytes, pagine) {
     if (!cur) { const d = val(r, /Data (?:esecuzione|valuta|addebito)\s*:?\s*(\d{2}[/.-]\d{2}[/.-]\d{4})/i); if (d) comune.data = dataIt(d); continue; }
     if ((v = val(r, /\bIBAN(?: beneficiario)?\s*:?\s*([A-Z]{2}\d{2}[A-Z0-9 ]{10,32})/i))) cur.iban = v.replace(/\s/g, '').toUpperCase();
     if ((v = val(r, /Data (?:esecuzione|valuta|addebito|regolamento)\s*:?\s*(\d{2}[/.-]\d{2}[/.-]\d{4})/i))) cur.data = dataIt(v);
-    if ((v = val(r, /^Importo(?: bonifico| disposizione)?\s*:?\s*-?\s*(?:EUR|€)?\s*([\d.]+,\d{2})/i))) cur.importo = numIt(v);
+    if ((v = val(r, /^Importo(?: bonifico| disposizione)?\s*:?\s*-?\s*(?:EUR|€)?\s*([\d.]+,\d{2})/i))) cur.importo = leggiNumero(v);
     if ((v = val(r, /^Causale bancaria\s+(.+)$/i))) cur.causaleBancaria = v;
     else if ((v = val(r, /^(?:Causale|Descrizione|Motivazione)(?: del bonifico| pagamento)?\s*:?\s+(.+)$/i))) cur.causale = (cur.causale ? cur.causale + ' ' : '') + v;
     if ((v = val(r, /^(?:Identificativo disposizione|CRO|TRN|Transaction ID|Codice riferimento)\s*:?\s*(\S+)/i)) && !cur.id) cur.id = v;

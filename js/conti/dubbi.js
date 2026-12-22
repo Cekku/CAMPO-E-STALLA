@@ -6,13 +6,12 @@
 // I dubbi si ricalcolano ogni volta dai dati: conferma e scarta rileggono i dati prima di scrivere.
 import { S } from '../state.js';
 import * as store from '../store.js';
-import { N } from '../util.js';
+import { N, dataIntera as fd, hash } from '../util.js';
 import * as P from './paghe.js';
 import { scarta as ricordaScarto, scartato } from './scarti.js';
 import { NOTE_CREDITO } from './fatture-parse.js';
 
 const eu = v => Number(v || 0).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-const fd = d => String(d || '').split('-').reverse().join('/');
 const fonte = p => (p.fonte && p.fonte !== 'a mano' ? p.fonte : 'scritto a mano');
 // apre una scheda dell'app con un'azione data-act (come un pulsante)
 const azione = (act, dati = {}) => () => {
@@ -25,7 +24,6 @@ async function aggiornaPagamento(pid, campi) {
   const p = S.pagamenti.find(x => x.id === pid); if (!p) return false;
   const { id, ...data } = p; await store.put('pagamenti', id, Object.assign(data, campi)); return true;
 }
-const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
 
 /** Dubbi del personale: pagamenti forse doppi, cedolini in attesa, abbinamenti dei pagamenti agli stipendi non sicuri. */
 export function dubbiPaghe() {

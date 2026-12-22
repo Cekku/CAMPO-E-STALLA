@@ -1,8 +1,9 @@
 // Gasolio consumato dai mezzi: consumo in litri all'ora imparato dai rifornimenti dalla cisterna (o scritto nel libretto)
 // e scarico dal magazzino proposto per le operazioni con le ore. Le ore dei mezzi non cambiano (mezzoOre in domain.js).
 // Modulo senza interfaccia: si prova anche in Node (S passato come argomento).
+import { r1 } from './numeri.js';
+import { isFatto as fatta } from './domain.js';
 const N = x => { const v = typeof x === 'number' ? x : parseFloat(String(x ?? '').replace(',', '.')); return isFinite(v) ? v : 0; };
-const r1 = x => Math.round(x * 10) / 10;
 
 export const ID = 'gasolio-auto';   // config: { dal, prodottoId, fatti: { opId: 'fatto' | 'scartato' | 'annullato' } }
 export const PRE = 'gs-';           // id dei movimenti scritti da questa automazione: gs-<id operazione>
@@ -11,7 +12,6 @@ export const SICURO = { misure: 3, ore: 30, cv: 0.25 };
 
 export const isGasolio = p => !!p && p.categoria === 'Gasolio';
 const prodotto = (S, id) => S.prodotti.find(p => p.id === id);
-const fatta = o => o.stato !== 'Pianificata';
 
 /** Rifornimenti di un mezzo: scarichi di gasolio dalla cisterna con il mezzo indicato (campo mezzoId del movimento). */
 export function rifornimenti(S, mezzoId) {

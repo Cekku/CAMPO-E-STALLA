@@ -1,8 +1,8 @@
 // Analisi dell'azienda da latte: parametri tecnico-economici per litro, per vacca, per ettaro e per unità di lavoro.
 // I dati tecnici arrivano da soli dalla stalla, dai campi e dalle fatture; ognuno si può correggere a mano.
+import { N } from './schema.js';
 
 const div = (a, b) => (a == null || !b ? null : a / b);
-const N = v => (typeof v === 'number' && isFinite(v) ? v : 0);
 
 // Dati tecnici: [chiave, etichetta, formato, nota, origine automatica]
 export const DATI = [

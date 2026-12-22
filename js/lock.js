@@ -1,6 +1,6 @@
 // Blocco dell'app con codice: all'apertura e dopo un periodo di inattività serve il codice per vedere i dati.
 // Il codice non viene salvato: sul dispositivo resta solo la sua impronta (PBKDF2).
-import { lsGet, lsSet, esc } from './util.js';
+import { lsGet, lsSet } from './util.js';
 import { ic } from './icons.js';
 
 const KEY = 'ces.lock';
@@ -41,7 +41,6 @@ export function blocca() {
   };
 }
 function sblocca() { bloccata = false; ultimo = Date.now(); document.documentElement.classList.remove('app-locked'); const el = document.getElementById('lockScreen'); if (el) { el.hidden = true; el.innerHTML = ''; } }
-export const isBloccata = () => bloccata;
 
 export function avviaBlocco() {
   if (lockAttivo()) blocca();
