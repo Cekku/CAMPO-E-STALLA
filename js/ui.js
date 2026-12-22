@@ -279,4 +279,4 @@ export const exChip = o => o && o.esempio ? '<span class="chip ghost">Esempio</s
 export const fact = (l, v) => `<div class="fact"><dt>${esc(l)}</dt><dd>${v}</dd></div>`;
 export const empty = (icon, t, s, btn = '') => `<div class="empty">${ic(icon, 'big')}<b>${esc(t)}</b><p>${esc(s)}</p>${btn}</div>`;
 export const tabs = (sec, items, cur) => `<div class="tabs" role="tablist">${items.map(([k, l, n]) => `<button role="tab" data-act="sub" data-sec="${sec}" data-sub="${k}" aria-selected="${cur === k}">${esc(l)}${n !== undefined ? `<span class="n">${n}</span>` : ''}</button>`).join('')}</div>`;
-export const newBtn = (form, label, attrs = '', cls = 'primary') => `<button class="btn ${cls} sm" data-act="new" data-form="${form}" ${attrs}>${ic('plus')}${esc(label)}</button>`;
+export const newBtn = (form, label, attrs = '', cls = 'action') => `<button class="btn ${cls} sm" data-act="new" data-form="${form}" ${attrs}>${ic('plus')}${esc(label)}</button>`;

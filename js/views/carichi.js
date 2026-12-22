@@ -11,7 +11,7 @@ const dove = c => { const s = get('silos', c.siloId); return s ? s.nome : (c.des
 
 export function render() {
   const Y = UI.anno, tutti = S.carichi.filter(c => yearOf(c.data) === Y);
-  const nuova = newBtn('carichi', 'Nuova pesata', '', 'primary');
+  const nuova = newBtn('carichi', 'Nuova pesata', '', 'action');
   if (!tutti.length) return { title: 'Pesate del raccolto', html: `<section class="card">${empty('scale', 'Nessuna pesata nel ' + Y, 'Registra ogni carico che arriva dal campo: peso, campo, trincea o silo e documento. Avrai i totali e la resa per ettaro.', nuova)}</section>` };
 
   const colDi = c => { const campo = get('campi', c.campoId); return (campo && (colturaAlla(campo, c.data) || {}).coltura) || 'Senza coltura'; };

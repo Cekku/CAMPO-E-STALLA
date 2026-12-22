@@ -4,7 +4,7 @@
 import { S, UI, bus } from '../state.js';
 import { esc, nf, fd, fdLong, today, dataOra as ora } from '../util.js';
 import { ic } from '../icons.js';
-import { toast, arm, tabs, empty, openSheet, closeSheet } from '../ui.js';
+import { toast, arm, empty, openSheet, closeSheet } from '../ui.js';
 import * as store from '../store.js';
 import { sync } from '../store.js';
 import { contiVisibili } from './conti.js';
@@ -14,7 +14,7 @@ import * as N from '../notizie.js';
 import { ARGOMENTI, SERIE, meseIt, mesiFra, andamento, latteSuMangime, MIX } from '../../supabase/functions/_shared/mercati.js';
 import { localeConfigurato } from '../chiedi/motori.js';
 
-const SCHEDE = [['panoramica', 'Panoramica'], ['rassegna', 'Rassegna'], ['mercati', 'Prezzi e grafici'], ['portali', 'Portali']];
+const SCHEDE = [['panoramica', 'Notizie e mercati'], ['rassegna', 'Rassegna del giorno'], ['mercati', 'Prezzi e grafici'], ['portali', 'Portali']];   // le voci stanno nel menu (in alto sul computer, in basso sul telefono): qui solo i titoli
 const sub = () => (SCHEDE.some(s => s[0] === UI.sub.notizie) ? UI.sub.notizie : 'panoramica');
 const pct = v => (v == null ? '' : `<span class="${v > 0 ? 'nz-su' : v < 0 ? 'nz-giu' : 'muted'}">${v > 0 ? '+' : ''}${nf(v, 1)}%</span>`);
 const testo = s => esc(s || '').replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
@@ -24,7 +24,7 @@ const sito = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } ca
 export function render() {
   const s = sub();
   const corpo = s === 'mercati' ? mercati() : s === 'portali' ? portali() : s === 'rassegna' ? rassegna() : panoramica();
-  return { title: 'Notizie e mercati', html: tabs('notizie', SCHEDE, s) + corpo };
+  return { title: SCHEDE.find(x => x[0] === s)[1], html: corpo };
 }
 
 /* ================= rassegna ================= */
@@ -68,7 +68,7 @@ function analisiMercati(m) {
 }
 
 function rassegna() {
-  if (!S.fonti.length) return `<section class="card corpo">${empty('rss', 'Nessun portale da leggere', 'Ogni mattina l\'app legge i portali scelti, tiene gli articoli nuovi e scrive il riassunto con l\'analisi. Comincia con i portali consigliati (CLAL, Teseo, Ruminantia e altri sei), poi aggiungi o togli quelli che vuoi.', `<button class="btn primary" data-act="nz-consigliate">${ic('plus')}Aggiungi i portali consigliati</button>`)}</section>`;
+  if (!S.fonti.length) return `<section class="card corpo">${empty('rss', 'Nessun portale da leggere', 'Ogni mattina l\'app legge i portali scelti, tiene gli articoli nuovi e scrive il riassunto con l\'analisi. Comincia con i portali consigliati (CLAL, Teseo, Ruminantia e altri sei), poi aggiungi o togli quelli che vuoi.', `<button class="btn action" data-act="nz-consigliate">${ic('plus')}Aggiungi i portali consigliati</button>`)}</section>`;
   const pp = N.pagine();
   if (!pp.length) return `<section class="card corpo">${empty('newspaper', 'La prima rassegna non c\'è ancora', sync.farm ? 'La prima pagina arriva domattina, oppure premi "Aggiorna adesso" (ci vuole un minuto o due).' : 'Per leggere i portali ogni mattina serve la sincronizzazione online (La mia azienda → Sincronizzazione).', azioniAggiorna(null))}</section>`;
   const p = pp.find(x => x.id === UI.f.nz_g) || pp[0];
@@ -207,7 +207,7 @@ function portali() {
   const ci = new Set(ff.map(f => String(f.url || '').toLowerCase()));
   const mancano = N.FONTI_CONSIGLIATE.filter(f => !ci.has(f.url.toLowerCase()));
   const sel = (f) => `<select data-nz="nz-argomento" data-id="${esc(f.id)}" aria-label="Argomento">${Object.entries(ARGOMENTI).map(([k, l]) => `<option value="${k}"${f.argomento === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  return `<section class="card corpo"><div class="card-h"><h2>${ic('rss')}Portali da leggere</h2><button class="btn sm primary" data-act="nz-nuova">${ic('plus')}Aggiungi</button></div>
+  return `<section class="card corpo"><div class="card-h"><h2>${ic('rss')}Portali da leggere</h2><button class="btn sm action" data-act="nz-nuova">${ic('plus')}Aggiungi</button></div>
     ${ff.length ? `<ul class="nz-portali">${ff.map(f => `<li class="${f.attiva === false ? 'off' : ''}">
       <label class="nz-on"><input type="checkbox" data-act="nz-attiva" data-id="${esc(f.id)}"${f.attiva === false ? '' : ' checked'}><span><b>${esc(f.nome || sito(f.url))}</b><small>${esc(f.url)}</small></span></label>
       ${sel(f)}<button class="btn sm ghost" data-act="nz-togli" data-id="${esc(f.id)}" aria-label="Togli ${esc(f.nome || '')}">${ic('trash-2')}</button></li>`).join('')}</ul>` : '<p class="muted">Nessun portale.</p>'}
