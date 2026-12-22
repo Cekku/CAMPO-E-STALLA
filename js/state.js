@@ -1,7 +1,7 @@
 // Stato condiviso dell'app: dati, interfaccia, valori derivati
 import { lsGet } from './util.js';
 
-export const COLS = ['campi', 'operazioni', 'prodotti', 'movimenti', 'mezzi', 'manutenzioni', 'capi', 'eventi', 'latte', 'razioni', 'note', 'operatori', 'strutture', 'silos', 'misure', 'config', 'fatture', 'bilanci', 'econfig', 'paghe', 'pagamenti', 'invii', 'tracciabilita', 'carichi', 'fonti', 'rassegna', 'mercati', 'sicurezza', 'errori', 'pac', 'suolo', 'divisioni', 'satellite'];
+export const COLS = ['campi', 'operazioni', 'prodotti', 'movimenti', 'mezzi', 'manutenzioni', 'capi', 'eventi', 'latte', 'razioni', 'note', 'operatori', 'strutture', 'silos', 'misure', 'config', 'fatture', 'bilanci', 'econfig', 'paghe', 'pagamenti', 'invii', 'tracciabilita', 'carichi', 'fonti', 'rassegna', 'mercati', 'sicurezza', 'errori', 'pac', 'suolo', 'divisioni', 'satellite', 'fotovoltaico'];
 // Raccolte dei Conti e del Personale (le stesse riservate di js/conti/dati.js): con l'apertura veloce si leggono per ultime
 export const COLS_DOPO = ['fatture', 'bilanci', 'econfig', 'paghe', 'pagamenti'];
 export const S = {};
