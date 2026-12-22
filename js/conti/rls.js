@@ -4,7 +4,7 @@
 //   RLS = PLV − spese varie − affitti dei terreni − salari pagati
 //   Spese varie / PLV: intorno al 25% nella media; oltre il 40% l'azienda è in difficoltà
 import { N } from '../util.js';
-import { righe, cfg, bilancio, calc, DA_CLASSIFICARE } from './dati.js';
+import { righeAnno, cfg, bilancio, calc, DA_CLASSIFICARE } from './dati.js';
 import { r2 } from '../numeri.js';
 
 export const VOCI = {
@@ -28,8 +28,7 @@ export function voce(tipo, categoria) {
 /** Tutti i numeri del calcolo per un anno. */
 export function rls(y) {
   const per = new Map();
-  for (const r of righe()) {
-    if (r.anno !== y) continue;
+  for (const r of righeAnno(y)) {
     const k = r.tipo + '|' + r.categoria; const o = per.get(k) || { tipo: r.tipo, categoria: r.categoria, importo: 0, n: 0, voce: voce(r.tipo, r.categoria) };
     o.importo += N(r.importo); o.n++; per.set(k, o);
   }

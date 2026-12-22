@@ -1,6 +1,6 @@
 // Tabelle ordinabili ed esportabili (Excel, CSV, stampa/PDF) usate in tutto il modulo Conti
 import { UI, azienda } from '../state.js';
-import { esc, nf, fd } from '../util.js';
+import { esc, nf, fd, scriviNumero } from '../util.js';
 import { ic } from '../icons.js';
 import { scriviXlsx } from './xlsx.js';
 import { nativa, stampaHtml } from '../nativo.js';
@@ -12,9 +12,9 @@ export function fmtVal(v, f) {
   if (v === null || v === undefined || v === '' || (typeof v === 'number' && !isFinite(v))) return '';
   switch (f) {
     case 'eur': return v === 0 ? '–' : nf(v, 0) + ' €';
-    case 'eur2': if (v === 0) return '–'; return Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-    case 'eur3': return Number(v).toLocaleString('it-IT', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' €';
-    case 'eur4': return Number(v).toLocaleString('it-IT', { minimumFractionDigits: 4, maximumFractionDigits: 4 }) + ' €';
+    case 'eur2': if (v === 0) return '–'; return scriviNumero(Number(v), 2, 2) + ' €';
+    case 'eur3': return scriviNumero(Number(v), 3, 3) + ' €';
+    case 'eur4': return scriviNumero(Number(v), 4, 4) + ' €';
     case 'num': case 'n': return nf(v, 0); case 'num1': case 'n1': return nf(v, 1); case 'num2': case 'n2': return nf(v, 2); case 'qta': return nf(v, 3);
     case 'pct': return v === 0 ? '–' : nf(v * 100, 1) + '%';
     case 'x2': return nf(v, 2);

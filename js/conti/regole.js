@@ -374,22 +374,37 @@ const RE_KW = new Map();
 function reParola(kw) {
   let re = RE_KW.get(kw); if (re) return re;
   const intera = /^"[^"]+"$/.test(kw); const k = intera ? kw.slice(1, -1).trim() : kw;
-  re = new RegExp('(?<![A-Z0-9])' + escRe(k) + (intera ? '(?![A-Z0-9])' : '')); RE_KW.set(kw, re); return re;
+  re = { k, re: new RegExp('(?<![A-Z0-9])' + escRe(k) + (intera ? '(?![A-Z0-9])' : '')) }; RE_KW.set(kw, re); return re;
+}
+/** La parola chiave c'è? Prima la ricerca semplice, molto più veloce: quasi tutte le regole si fermano lì. */
+const contiene = (d, p) => d.includes(p.k) && p.re.test(d);
+/** Le regole di un tipo già pulite (maiuscole, senza spazi), preparate una volta sola per ogni elenco di regole: quelle con la sola
+ *  parola chiave e quelle legate a una controparte, con il loro posto nell'elenco. `trovate` = descrizione → prima regola con la sola
+ *  parola chiave che corrisponde: la stessa descrizione torna in molte fatture.
+ *  Un elenco di regole non si modifica mai sul posto: chi le cambia ne salva uno nuovo. */
+const PRONTE = new WeakMap();
+function pronte(regole, tipo) {
+  let per = PRONTE.get(regole); if (!per) PRONTE.set(regole, per = new Map());
+  const t = String(tipo || '').toLowerCase(); let v = per.get(t); if (v) return v;
+  const tutte = regole.filter(r => !r[3] || r[3].trim().toLowerCase() === t)
+    .map(r => ({ kw: String(r[0] || '').toUpperCase().trim(), forn: String(r[1] || '').toUpperCase().trim(), cat: r[2] }))
+    .map((r, i) => ({ i, parola: r.kw ? reParola(r.kw) : null, forn: r.forn, cat: r.cat }));
+  v = { sole: tutte.filter(r => r.parola && !r.forn), conForn: tutte.filter(r => r.forn), trovate: new Map() };
+  per.set(t, v); return v;
 }
 /** Categoria di una riga: vince la prima regola che corrisponde (come nel foglio Fatture-Categorie). */
 export function classifica(descrizione, controparte, regole, tipo = 'Acquisto') {
   const d = ' ' + String(descrizione || '').toUpperCase() + ' ';
   const fo = String(controparte || '').toUpperCase();
-  for (const r of regole) {
-    const [kw0, forn0, cat, tp] = r;
-    if (tp && tp.trim().toLowerCase() !== String(tipo || '').toLowerCase()) continue;
-    const kw = String(kw0 || '').toUpperCase().trim(), forn = String(forn0 || '').toUpperCase().trim();
-    if (forn && !fo.includes(forn)) continue;
-    if (kw && !reParola(kw).test(d)) continue;
-    if (!kw && !forn) continue;
-    return cat;
+  const { sole, conForn, trovate } = pronte(regole, tipo);
+  let prima = trovate.get(d);
+  if (prima === undefined) { prima = sole.find(r => contiene(d, r.parola)) || null; if (trovate.size > 20000) trovate.clear(); trovate.set(d, prima); }
+  // una regola legata alla controparte vince solo se nell'elenco viene prima
+  for (const r of conForn) {
+    if (prima && r.i > prima.i) break;
+    if (fo.includes(r.forn) && (!r.parola || contiene(d, r.parola))) return r.cat;
   }
-  return DA_CLASSIFICARE;
+  return prima ? prima.cat : DA_CLASSIFICARE;
 }
 const normDesc = s => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
 // parole che non dicono cosa è il prodotto: confezioni, unità di misura, parole di collegamento
@@ -411,7 +426,7 @@ const GENERICHE = new Set(('IMPORTO IMPORTI TOTALE TOTALI CORPO SALDO ACCONTO AC
   'COME VOSTRA RICHIESTA ORDINE RIFERIMENTO DETRARRE DEDURRE NOTA CREDITO STORNO').split(' '));
 /** Descrizione generica (meno di due parole che dicono qualcosa): la memoria la usa solo per lo stesso fornitore. */
 export const generica = s => parole(s).filter(w => !GENERICHE.has(w)).length < 2;
-const chiaveDesc = (tipo, controparte, d) => (generica(d) ? tipo + '|' + normDesc(controparte) + '|' : tipo + '|') + normDesc(d);
+const chiaveDesc = (tipo, controparte, d, gen = generica(d)) => (gen ? tipo + '|' + normDesc(controparte) + '|' : tipo + '|') + normDesc(d);
 /** Le righe da cui imparare: scelte a mano o dalle regole (non quelle decise in automatico, per non ripetere un errore a catena).
  *  Con `regole` (più tipo e controparte della fattura) una riga data da una regola conta solo se le regole di oggi le danno
  *  ancora la stessa categoria: così una regola corretta (es. "CAT" → animali domestici) non torna dalla memoria. */
@@ -423,11 +438,13 @@ export const daImparare = (r, regole = null, tipo = '', controparte = '') => !!r
 export function impara(fatture, regole = null) {
   const desc = new Map(), simili = new Map(), forn = new Map();
   const conta = (map, k, cat, peso) => { const v = map.get(k) || new Map(); v.set(cat, (v.get(cat) || 0) + peso); map.set(k, v); };
+  const lette = new Map();   // la stessa descrizione torna in molte fatture: si divide in parole una volta sola
+  const leggi = d => { let x = lette.get(d); if (!x) { const gen = generica(d); lette.set(d, x = { gen, simile: gen ? '' : chiaveSimile(d) }); } return x; };
   for (const f of fatture) for (const r of f.righe || []) {
     if (!daImparare(r, regole, f.tipo, f.controparte)) continue;
-    const peso = r.catManuale ? 3 : 1;
-    conta(desc, chiaveDesc(f.tipo, f.controparte, r.descrizione), r.categoria, peso);
-    const ks = !generica(r.descrizione) && chiaveSimile(r.descrizione); if (ks) conta(simili, f.tipo + '|' + ks, r.categoria, peso);
+    const { gen, simile: ks } = leggi(r.descrizione); const peso = r.catManuale ? 3 : 1;
+    conta(desc, chiaveDesc(f.tipo, f.controparte, r.descrizione, gen), r.categoria, peso);
+    if (ks) conta(simili, f.tipo + '|' + ks, r.categoria, peso);
     conta(forn, f.tipo + '|' + normDesc(f.controparte), r.categoria, 1);
   }
   const prima = (m, quota, minimo) => { const tot = [...m.values()].reduce((t, n) => t + n, 0); const [c, n] = [...m.entries()].sort((a, b) => b[1] - a[1])[0]; return tot >= minimo && n / tot >= quota ? c : null; };

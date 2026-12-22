@@ -6,7 +6,7 @@
 //   Spese accessorie e differenze non dettagliate seguono le altre righe della stessa fattura.
 import { S } from '../state.js';
 import { N, yearOf } from '../util.js';
-import { righe, cfg, bilancio, calc, datiTecnici, DA_CLASSIFICARE, CAT_RETTIFICA } from './dati.js';
+import { righeAnno, cfg, bilancio, calc, datiTecnici, memo, dipendenze, DA_CLASSIFICARE, CAT_RETTIFICA } from './dati.js';
 import { r2 } from '../numeri.js';
 
 export const CENTRI = {
@@ -84,8 +84,9 @@ export const datiBanca = r => ({ tipo: 'banca', data: r.data, importo: Math.abs(
 const vuotoC = () => ({ costi: 0, ricavi: 0, perVoce: new Map() });
 const haVal = v => v !== undefined && v !== null && v !== '';
 
-/** Tutti i numeri dei centri di costo di un anno. */
-export function centri(y) {
+/** Tutti i numeri dei centri di costo di un anno. Si rifanno solo se cambiano i dati: il risultato non va modificato. */
+export const centri = y => memo('centri' + y, dipendenze(), () => calcolaCentri(y));
+function calcolaCentri(y) {
   const man = (bilancio(y) || {}).cdc || {};
   const voci = [];   // { centro (anche comuni/pers), tipo: 'costo'|'ricavo', voce, importo, fonte }
   const perCat = new Map(); // tipo|categoria → { tipo, categoria, centro, importo, n, manuali, suggerite }
@@ -93,14 +94,15 @@ export function centri(y) {
   const fuori = { inv: 0, no: 0, noVen: 0 };
   // righe delle fatture, fattura per fattura (le righe "segue" vanno come le altre)
   const perFatt = new Map();
-  for (const r of righe()) { if (r.anno !== y) continue; const a = perFatt.get(r.fid) || []; a.push(r); perFatt.set(r.fid, a); }
+  for (const r of righeAnno(y)) { const a = perFatt.get(r.fid) || []; a.push(r); perFatt.set(r.fid, a); }
+  const centroDi = new Map();   // centro di ogni categoria, cercato una volta sola
   for (const rs of perFatt.values()) {
     const tipo = rs[0].tipo; const segno = tipo === 'Vendita' ? 'ricavo' : 'costo';
     const scelte = rs.map(r => {
-      const cat = centroCategoria(tipo, r.categoria);
+      const k = tipo + '|' + r.categoria; let cat = centroDi.get(k); if (cat === undefined) centroDi.set(k, cat = centroCategoria(tipo, r.categoria));
       let c = r.cdc || cat, sugg = null;
       if (!r.cdc && (c === 'comuni') && tipo !== 'Vendita') { sugg = suggerimento(r.descrizione); if (sugg) c = sugg; }
-      const k = tipo + '|' + r.categoria; const o = perCat.get(k) || { tipo, categoria: r.categoria, centro: cat, importo: 0, n: 0, manuali: 0, suggerite: 0 };
+      const o = perCat.get(k) || { tipo, categoria: r.categoria, centro: cat, importo: 0, n: 0, manuali: 0, suggerite: 0 };
       o.importo += N(r.importo); o.n++; if (r.cdc) o.manuali++; if (sugg) o.suggerite++; perCat.set(k, o);
       if (tipo !== 'Vendita' && !r.rett && (cat === 'comuni' || r.categoria === DA_CLASSIFICARE || r.cdc)) daRivedere.push(Object.assign({ centro: c, sugg, catCentro: cat }, r));
       return { r, c };
