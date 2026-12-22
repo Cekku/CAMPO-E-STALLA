@@ -13,6 +13,7 @@
 //               esempi di js/esempi.js), con l'orologio fermo al suo giorno, e misura quanto ci mette ogni pagina ad aprirsi:
 //               è un problema una pagina oltre il suo limite (LIMITI qui sotto; gli altri siti sono staccati).
 //               Solo con il server locale, mai sul sito pubblicato.
+//   --veloce    con l'apertura veloce accesa (js/avvio-veloce.js)
 // Esce con 1 se trova problemi, con 2 se il giro non è riuscito a partire.
 
 import { spawn } from 'node:child_process';
@@ -28,7 +29,7 @@ const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.arg
 const URL_SITO = arg('--url');
 const USCITA = arg('--out');
 const SOLO = arg('--solo');
-const AZIENDA = process.argv.includes('--azienda');
+const AZIENDA = process.argv.includes('--azienda'), VELOCE = process.argv.includes('--veloce');
 // Limiti in millisecondi: circa il doppio o il triplo dei tempi misurati il 22/12/2026, perché i computer di GitHub non vanno
 // sempre alla stessa velocità. Servono a vedere un peggioramento grosso, non le differenze piccole (per quelle: --out e confronto).
 // Salute, Regime IVA e Beni sono lente oggi: quando si velocizzano (fase 5 del piano) si abbassano i loro limiti.
@@ -159,7 +160,7 @@ async function giro(cdp, base, modo) {
     await cdp.manda('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   }
   // niente finestre di stampa; app nuova ogni volta
-  await cdp.manda('Page.addScriptToEvaluateOnNewDocument', { source: "try{localStorage.setItem('ces.prova.nostampa','1')}catch(e){}" });
+  await cdp.manda('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage.setItem('ces.prova.nostampa','1');${VELOCE ? "localStorage.setItem('ces.avvioVeloce','true')" : ''}}catch(e){}` });
   // controprova del giro: CES_GIRO_GUASTO=1 mette tre guasti finti, che devono comparire fra i problemi
   if (process.env.CES_GIRO_GUASTO) await cdp.manda('Page.addScriptToEvaluateOnNewDocument', { source: "setTimeout(()=>{console.error('guasto di prova');fetch('./js/manca-di-prova.js');setTimeout(()=>{throw new TypeError('guasto di prova')},10)},4000)" });
   if (AZIENDA) await cdp.manda('Page.addScriptToEvaluateOnNewDocument', { source: OROLOGIO });
@@ -174,7 +175,7 @@ async function giro(cdp, base, modo) {
     if (!(messe > 21000)) { aggiungi('azienda finta non caricata', messe); return { problemi, pagine: [], tempi: [], esterni: [...esterni] }; }
     // si riapre l'app, che ora legge tutto dall'archivio del browser: il tempo fino alla prima pagina disegnata è l'avvio
     pagina = 'avvio'; await cdp.manda('Page.reload'); await pausa(300); await aspetta();
-    const lette = pronta ? await valuta("import('./js/state.js').then(m => m.COLS.reduce((t, c) => t + m.S[c].length, 0))") : 0;
+    const lette = pronta ? await valuta("import('./js/store.js').then(s => s.tutto).then(() => import('./js/state.js')).then(m => m.COLS.reduce((t, c) => t + m.S[c].length, 0))") : 0;
     if (!(lette >= messe)) aggiungi('dati persi alla riapertura', `${messe} registrazioni scritte, ${lette} rilette`);
     avvio = Math.round(await valuta('window.__pronta || 0') || 0);
     if (!avvio || avvio > LIMITI.avvio) aggiungi('avvio lento', `${avvio || '?'} ms (massimo ${LIMITI.avvio})`);

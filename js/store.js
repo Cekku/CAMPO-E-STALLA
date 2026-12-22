@@ -1,9 +1,10 @@
 // Archivio local-first: IndexedDB sul dispositivo, sincronizzazione con Supabase quando configurata
-import { S, COLS, UI, bus } from './state.js';
+import { S, COLS, COLS_DOPO, UI, bus } from './state.js';
 import { uid, lsGet, lsSet, debounce, today, diff, attendi as P } from './util.js';
 import { CONFIG } from './config.js';
 import { indirizzoPubblico } from './nativo.js';
 import { stabile, decidi, unisci } from './unione.js';
+import { avvioVeloce, spegniPerGuasto } from './avvio-veloce.js';
 
 const DBN = 'campoestalla', VER = 1;
 let idb = null;
@@ -40,17 +41,47 @@ function rebuild(cols) { (cols || COLS).forEach(c => { S[c] = [...mem[c].values(
 const schedule = () => bus.render();
 const clean = o => { const r = {}; for (const k in o) { if (k === 'id' || o[k] === undefined) continue; r[k] = o[k]; } return JSON.parse(JSON.stringify(r)); };
 
+// Dati tutti in memoria: risolta alla fine della lettura. Con l'apertura veloce c'è un momento in cui mancano ancora i Conti
+// (UI.parziale): chi scrive o copia tutto aspetta questa promessa, altrimenti lavorerebbe su un archivio a metà.
+let segnaTutto, segnaGuasto;
+export const tutto = new Promise((ok, ko) => { segnaTutto = ok; segnaGuasto = ko; });
+tutto.catch(() => { });
+const inMemoria = recs => recs.forEach(r => { if (!r.deleted && mem[r.col]) mem[r.col].set(r.id, Object.assign({}, r.data, { id: r.id })); });
+function statoSalvato(coda, ultima, farm) { sync.pending = coda; sync.lastSync = ultima || null; if (farm) { sync.farm = farm; sync.perm = lsGet(permKey(), null); } }
+
+// Lettura in due tempi, in una sola transazione: campagna, stalla e Conti sono la stessa fotografia dell'archivio, anche se
+// un'altra scheda sta scrivendo. Le richieste si servono in ordine: `prima` arriva senza aspettare i Conti.
+function leggiInDueTempi() {
+  const t = idb.transaction(['records', 'outbox', 'meta'], 'readonly'), rs = t.objectStore('records'), m = t.objectStore('meta');
+  const righe = cols => Promise.all(cols.map(c => P(rs.getAll(IDBKeyRange.bound(c + '/', c + '0', false, true)))));   // '0' viene subito dopo '/'
+  const prima = Promise.all([P(t.objectStore('outbox').count()), P(m.get('lastSync')), P(m.get('farm')), righe(COLS.filter(c => !COLS_DOPO.includes(c)))]);
+  const poi = righe(COLS_DOPO); poi.catch(() => { });
+  return { prima, poi };
+}
+
 export async function initStore() {
   try { idb = await openIDB(); } catch (e) { console.warn('IndexedDB non disponibile', e); }
-  if (idb) {
-    const recs = await getAll('records');
-    recs.forEach(r => { if (!r.deleted && mem[r.col]) mem[r.col].set(r.id, Object.assign({}, r.data, { id: r.id })); });
-    sync.pending = (await getAll('outbox')).length;
-    sync.lastSync = await metaGet('lastSync') || null;
-    const farm = await metaGet('farm'); if (farm) { sync.farm = farm; sync.perm = lsGet(permKey(), null); }
+  if (idb && avvioVeloce()) {
+    let chiusa = false; window.addEventListener('pagehide', () => { chiusa = true; }, { once: true });   // chiudendo la pagina la lettura si interrompe: non è un guasto
+    try {
+      const l = leggiInDueTempi(), [coda, ultima, farm, recs] = await l.prima;
+      recs.forEach(inMemoria); statoSalvato(coda, ultima, farm);
+      sync.conflitti = conflitti().length;
+      rebuild(); UI.parziale = true; UI.loaded = true; schedule();
+      (await l.poi).forEach(inMemoria);
+      rebuild(COLS_DOPO); UI.parziale = false;
+    } catch (e) {
+      // lettura non riuscita: non si resta con i dati a metà. Si torna all'apertura di sempre, ricaricando
+      segnaGuasto(new Error('Non sono riuscito a leggere tutti i dati: chiudi e riapri l\'app.'));
+      if (!chiusa && spegniPerGuasto()) location.reload();
+      throw e;
+    }
+  } else {
+    if (idb) { inMemoria(await getAll('records')); statoSalvato((await getAll('outbox')).length, await metaGet('lastSync'), await metaGet('farm')); }
+    sync.conflitti = conflitti().length;
+    rebuild(); UI.loaded = true;
   }
-  sync.conflitti = conflitti().length;
-  rebuild(); UI.loaded = true; schedule();
+  segnaTutto(); schedule();
   proteggiDati();
   initCloud();
 }
@@ -90,7 +121,7 @@ export async function segnaCopia() {
 // Promemoria: ogni 14 giorni se i dati stanno solo su questo dispositivo, ogni 60 se c'è anche la sincronizzazione;
 // la prima volta quando ci sono almeno 20 registrazioni vere. → { giorni (null = mai fatta), ogni } oppure null
 export function copiaDaFare() {
-  if (!titolare() || soloLettura()) return null;
+  if (UI.parziale || !titolare() || soloLettura()) return null;
   const u = ultimaCopia(), ogni = sync.farm ? 60 : 14;
   if (!u) return contaVeri() >= 20 ? { giorni: null, ogni } : null;
   const giorni = diff(u, today());
@@ -107,6 +138,7 @@ function osserva(col, id, deleted) {
 }
 async function writeLocal(col, id, data, deleted) {
   if (soloLettura()) throw new Error(NO_SCRITTURA);
+  if (UI.parziale) await tutto;
   if (col !== 'errori') osserva(col, id, deleted);   // il registro degli errori non va nel diario del Centro automatico
   const k = col + '/' + id; const rec = { k, col, id, data, deleted, ts: Date.now() };
   if (deleted) mem[col].delete(id); else mem[col].set(id, Object.assign({}, data, { id }));
@@ -137,6 +169,7 @@ export async function remove(col, id) { await writeLocal(col, id, {}, true); }
 // righe: [{ col, id, data }] oppure [{ col, id, via: true }] per cancellare
 export async function scriviInsieme(righe) {
   if (soloLettura()) throw new Error(NO_SCRITTURA);
+  if (UI.parziale) await tutto;
   const ts = Date.now(), recs = righe.map(r => ({ k: r.col + '/' + r.id, col: r.col, id: r.id, data: r.via ? {} : clean(r.data), deleted: !!r.via, ts }));
   if (idb) await tx(['records', 'outbox'], 'readwrite', t => {
     const rs = t.objectStore('records'), os = t.objectStore('outbox');
@@ -160,6 +193,7 @@ export async function scriviInsieme(righe) {
 // Importazione in blocco (backup o dati di esempio)
 export async function bulkPut(rows) {
   if (soloLettura()) throw new Error(NO_SCRITTURA);
+  if (UI.parziale) await tutto;
   rows.forEach(({ col, id }) => osserva(col, id, false));
   rows.forEach(({ col, id, data }) => mem[col].set(id, Object.assign({}, data, { id })));
   rebuild(); schedule();
@@ -311,7 +345,7 @@ function stopRealtime() { if (channel) { sb.removeChannel(channel); channel = nu
 
 const syncSoon = debounce(() => syncNow(), 900);
 export async function syncNow() {
-  if (!sb || !sync.user || !sync.farm || !idb) return;
+  if (UI.parziale || !sb || !sync.user || !sync.farm || !idb) return;
   if (syncing) { again = true; return; }
   if (!navigator.onLine) { sync.status = 'offline'; emitSync(); return; }
   syncing = true; sync.status = 'syncing'; emitSync();
@@ -439,7 +473,7 @@ async function applyRemote(rows) {
 }
 
 export async function schemaVersion() { if (!sb || !sync.farm) return null; try { const { data, error } = await sb.rpc('ces_schema_version'); return error ? 1 : data; } catch (e) { return null; } }
-export async function exportAll() { const o = {}; COLS.forEach(c => (o[c] = S[c])); return o; }
+export async function exportAll() { if (UI.parziale) await tutto; const o = {}; COLS.forEach(c => (o[c] = S[c])); return o; }
 export async function wipeLocal() {
   await tx(['records', 'outbox', 'meta'], 'readwrite', t => { t.objectStore('records').clear(); t.objectStore('outbox').clear(); t.objectStore('meta').clear(); });
   location.reload();

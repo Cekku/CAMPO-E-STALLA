@@ -152,6 +152,7 @@ export async function rpAct(a, b, d) {
 /* ---------------- riquadro della dashboard ---------------- */
 /** L'ultimo report salvato (o, se non c'è ancora, quello del mese finito): mese, completezza e tre numeri. */
 export function reportCard() {
+  if (UI.parziale) return '';   // apertura veloce: arriva con i Conti
   // solo la copia senza Conti (config 'rp-'): la dashboard si guarda anche con altre persone vicino
   const mc = R.meseChiuso(); const u = R.mesiSalvati().map(x => R.istantanea(x, false)).find(Boolean) || null;
   const conDati = S.capi.length || S.operazioni.length || S.latte.length || S.prodotti.length || S.fatture.length;

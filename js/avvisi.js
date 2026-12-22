@@ -91,7 +91,7 @@ async function salvaCoda(col, voci) {
 /** Ricalcola e salva la coda se serve. Solo con l'azienda collegata, dati pronti e permesso di scrivere. */
 export async function aggiornaCoda() {
   const s = store.sync;
-  if (!UI.loaded || !s.farm || store.soloLettura() || s.status === 'error') return false;
+  if (!UI.loaded || UI.parziale || !s.farm || store.soloLettura() || s.status === 'error') return false;
   let n = 0;
   if (await salvaCoda('config', vociTutti())) n++;
   if (s.perm && s.perm.role === 'titolare' && contiVisibili() && await salvaCoda('econfig', vociConti())) n++;
