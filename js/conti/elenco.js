@@ -96,9 +96,10 @@ export const eAcconto = e => /^\s*TD0?2\b|accont|anticip/i.test(String(e.tipolog
 export function confronta(el, fattureCaricate) {
   const annoDi = d => +String(d || '').slice(0, 4) || null;
   const pool = fattureCaricate.filter(f => f.tipo === el.tipo).map(f => ({ f, anno: annoDi(f.data), cp: chiaveCp(f.piva), n: numNorm(f.numero), c: numCifre(f.numero), tot: Math.abs(N(f.totale)), usata: false }));
+  const perAnno = new Map(); for (const p of pool) { const a = perAnno.get(p.anno); if (a) a.push(p); else perAnno.set(p.anno, [p]); }
   const out = el.righe.map(e => {
-    const anno = annoDi(e.data) || el.anno;
-    const prova = (e, test) => pool.find(p => !p.usata && p.anno === anno && test(p));
+    const anno = annoDi(e.data) || el.anno; const dellAnno = perAnno.get(anno) || [];
+    const prova = (e, test) => dellAnno.find(p => !p.usata && test(p));
     const cp = chiaveCp(e.piva, e.cf), n = numNorm(e.numero), c = numCifre(e.numero), tot = Math.abs(N(e.totale));
     const stessoImporto = p => p.tot > 0 && Math.abs(p.tot - tot) <= 0.02;
     let p = prova(e, p => cp && p.cp === cp && n && p.n === n);

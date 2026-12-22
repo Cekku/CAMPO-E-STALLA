@@ -104,6 +104,7 @@ async function archivioPc(imp, file) {
 /* ---------------- pagina Documenti originali ---------------- */
 export function vDocumenti() {
   const gruppi = OR.perFile(); const conImp = gruppi.filter(g => g.imp); const senza = gruppi.filter(g => !g.imp);
+  const perImp = new Map(); for (const g of conImp) if (!perImp.has(g.imp)) perImp.set(g.imp, g);
   const tenuti = OR.originali(); const copie = tenuti.filter(o => o.copia).length;
   const docs = OR.catalogoPronto();
   const P = docs ? OR.proposteArchivio(docs) : null;
@@ -135,7 +136,7 @@ export function vDocumenti() {
   const ten = tenuti.length ? tabella('docten', {
     title: 'Originali tenuti', sheet: 'Originali',
     cols: [{ k: 'nome', h: 'File', cls: 'w' }, { k: 'caricato', h: 'Caricato', fmt: 'date' }, { k: 'kb', h: 'kB', fmt: 'n' }, { k: 'copiaT', h: "Copia nell'app" }, { k: 'regs', h: 'Registrazioni', fmt: 'n' }, { k: 'apri', h: '', sort: false, html: r => btnOrig(r.nome, r.impronta), x: () => '' }],
-    rows: tenuti.map(o => Object.assign({}, o, { copiaT: o.copia ? 'sì' : 'no (sul PC)', regs: (gruppi.find(g => g.imp === o.impronta) || { regs: [] }).regs.length })).sort((a, b) => String(b.caricato).localeCompare(String(a.caricato))),
+    rows: tenuti.map(o => Object.assign({}, o, { copiaT: o.copia ? 'sì' : 'no (sul PC)', regs: (perImp.get(o.impronta) || { regs: [] }).regs.length })).sort((a, b) => String(b.caricato).localeCompare(String(a.caricato))),
   }) : `<div class="empty slim">Ancora nessuno: carica un documento e lo ritrovi qui.</div>`;
   return `${intro}${kp}
   <section class="card"><div class="card-h"><h2>${ic('link')}Collega i documenti caricati prima</h2>${docs && P.length ? bottoniExport(['docprop'], 'Documenti da collegare') : ''}</div>${prop}</section>

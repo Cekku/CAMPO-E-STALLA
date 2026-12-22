@@ -12,13 +12,17 @@ import { centri } from './centri.js';
 import { annoRegistro } from './beni.js';
 
 export const RISERVATE = ['fatture', 'bilanci', 'econfig', 'paghe', 'pagamenti'];
-export const cfg = () => S.econfig.find(x => x.id === 'cfg') || {};
+// L'impostazione dei Conti si legge per ogni riga di fattura: si cerca in econfig (migliaia di registrazioni) solo quando l'elenco cambia
+// (store.js fa sempre un elenco nuovo a ogni scrittura).
+/** @type {any} */ let CFG = {};
+let cfgDi = null;
+export const cfg = () => { if (cfgDi !== S.econfig) { CFG = S.econfig.find(x => x.id === 'cfg') || {}; cfgDi = S.econfig; } return CFG; };
 export const regole = () => (cfg().regole && cfg().regole.length ? cfg().regole : REGOLE_PREDEFINITE);
 export const pivaPropria = () => { const c = cfg(); const a = String(azienda().iva || '').replace(/\D/g, ''); return c.piva || (a.length >= 11 ? a.slice(-11) : ''); };
 
 // memoria dei calcoli: si ricalcola solo quando cambiano le raccolte usate
 const cache = new Map();
-function memo(key, deps, fn) {
+export function memo(key, deps, fn) {
   const c = cache.get(key); if (c && c.deps.length === deps.length && c.deps.every((d, i) => d === deps[i])) return c.v;
   const v = fn(); cache.set(key, { deps, v }); return v;
 }
@@ -37,6 +41,9 @@ export const righe = () => memo('righe', [S.fatture], () => {
   }
   return out;
 });
+
+/** Le righe di un anno solo: l'elenco per anno si prepara una volta, non si rilegge tutto a ogni anno. Da non modificare. */
+export const righeAnno = y => memo('righeAnno', [S.fatture], () => { const m = new Map(); for (const r of righe()) { const a = m.get(r.anno); if (a) a.push(r); else m.set(r.anno, [r]); } return m; }).get(y) || [];
 
 export const anniFatture = () => memo('anniF', [S.fatture], () => [...new Set(fatture().map(f => f.anno).filter(Boolean))].sort());
 export const bilancio = y => S.bilanci.find(b => b.id === String(y)) || null;
@@ -119,7 +126,7 @@ function campi(y) {
 export const litriRiga = r => { const q = N(r.quantita), u = String(r.um || '').trim().toLowerCase(); return /^(kg|chil)/.test(u) ? q / 1.032 : /^(hl|ett)/.test(u) ? q * 100 : /^(q|ql|qli|quint)\b/.test(u) ? q * 100 / 1.032 : q; };
 /** Riepilogo delle vendite di latte, vitelli e bovini dalle fatture. */
 export function fattureStalla(y) {
-  const rs = righe().filter(r => r.anno === y && r.tipo === 'Vendita');
+  const rs = righeAnno(y).filter(r => r.tipo === 'Vendita');
   const s = (cat, campo) => rs.filter(r => r.categoria === cat).reduce((t, r) => t + N(r[campo]), 0);
   const lit = Math.round(rs.filter(r => r.categoria === CAT_LATTE).reduce((t, r) => t + litriRiga(r), 0));
   return { latteLitri: lit || null, latteEuro: s(CAT_LATTE, 'importo') + s(CAT_PREMI, 'importo'), vitelli: s('Vitelli', 'quantita') || null, bovini: s('Bovini', 'quantita') || null };
@@ -145,14 +152,17 @@ export function datiTecnici(y) {
 }
 export const dim = y => { const d = datiTecnici(y).val; return { sau: d.sau, ula: d.ula, capi: d.capi }; };
 export const ind = y => memo('ind' + y, [S.bilanci, S.paghe, S.econfig, S.capi, S.eventi, S.campi, S.latte, S.fatture], () => indici(calc(y), dim(y)));
-export const parametri = y => memo('par' + y, [S.bilanci, S.paghe, S.capi, S.eventi, S.campi, S.latte, S.fatture, S.config, S.econfig], () => { const t = datiTecnici(y); return calcolaParametri(calc(y), ind(y), t.val, Object.assign({}, t.F, plvAnno(y))); });
+/** Tutte le raccolte da cui dipendono i prospetti dell'anno (conto economico, dati tecnici, fatture, scelte del titolare). */
+export const dipendenze = () => [S.bilanci, S.paghe, S.capi, S.eventi, S.campi, S.latte, S.fatture, S.config, S.econfig];
+export const parametri = y => memo('par' + y, dipendenze(), () => { const t = datiTecnici(y); return calcolaParametri(calc(y), ind(y), t.val, Object.assign({}, t.F, plvAnno(y))); });
 
 // alimenti comprati: categorie delle fatture di acquisto (mangimi, materie prime, integratori, foraggi)
 const ALIMENTI = /mangim|materie prime|integrat|additiv|foragg|alimen/i;
 /** PLV, spese varie, reddito lordo standard e costi della campagna dell'anno (dalle fatture e dai centri di costo). */
-export function plvAnno(y) {
+export const plvAnno = y => Object.assign({}, memo('plv' + y, dipendenze(), () => calcolaPlv(y)));
+function calcolaPlv(y) {
   const r = rls(y); if (!r.plv) return {};
-  const alimAcq = righe().filter(x => x.anno === y && x.tipo === 'Acquisto' && ALIMENTI.test(x.categoria || '')).reduce((t, x) => t + N(x.importo), 0);
+  const alimAcq = righeAnno(y).filter(x => x.tipo === 'Acquisto' && ALIMENTI.test(x.categoria || '')).reduce((t, x) => t + N(x.importo), 0);
   let campagna = null; try { campagna = centri(y).R.campagna.costi; } catch (e) { campagna = null; }
   return { plv: r.plv, sv: r.sv, rls: r.rls, pac: r.pac, alimAcq: alimAcq || null, campagna };
 }

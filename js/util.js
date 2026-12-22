@@ -9,10 +9,18 @@ export const testoSu = hex => {
   const l = 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05, bianco = 1.05 / l, scuro = l / 0.0678;   // contrasti; 0.0678 = luminosità di #1C2530 + 0.05
   return bianco >= 4.5 || bianco >= scuro ? '#fff' : '#1C2530';
 };
-export const N = v => { if (v === null || v === undefined || v === '') return 0; const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; };
+export const N = v => { if (typeof v === 'number') return Number.isFinite(v) ? v + 0 : 0; if (v === null || v === undefined || v === '') return 0; const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; };
 export const has = v => v !== null && v !== undefined && v !== '';
-export const nf = (v, d = 1) => Number(v || 0).toLocaleString('it-IT', { maximumFractionDigits: d });
-export const eur = (v, d = 0) => Number(v || 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: d, minimumFractionDigits: d });
+// Preparare il formato dei numeri costa molto più che usarlo: uno per ogni numero di decimali, tenuto pronto (le tabelle dei Conti ne scrivono migliaia)
+const FORMATI = new Map();
+/** Numero in italiano con i decimali da `min` a `max`; `euro` = come valuta. Stesso testo di toLocaleString. */
+export function scriviNumero(v, max, min = 0, euro = false) {
+  const k = max + '|' + min + '|' + euro; let f = FORMATI.get(k);
+  if (!f) FORMATI.set(k, f = new Intl.NumberFormat('it-IT', Object.assign({ minimumFractionDigits: min, maximumFractionDigits: max }, euro ? { style: 'currency', currency: 'EUR' } : {})));
+  return f.format(v);
+}
+export const nf = (v, d = 1) => scriviNumero(Number(v || 0), d);
+export const eur = (v, d = 0) => scriviNumero(Number(v || 0), d, d, true);
 export const isoOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 export const today = () => isoOf(new Date());
 export const okD = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -64,7 +72,7 @@ export const dataIntera = d => String(d || '').split('-').reverse().join('/');
 /** "2026-12-22T10:54…" → "22/12/26 alle 11:54" */
 export const dataOra = iso => { const d = new Date(iso); return isNaN(d) ? '' : fd(iso.slice(0, 10)) + ' alle ' + d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
 /** Numero con sempre due decimali ("1.234,50"). */
-export const due = v => v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const due = v => scriviNumero(v, 2, 2);
 /** Come due, con €; "—" se manca. */
 export const euroDue = v => (v == null ? '—' : due(Number(v)) + ' €');
 /** Impronta breve di un testo (FNV-1a), per gli id: non cambiarla, gli id già salvati ne dipendono. */
