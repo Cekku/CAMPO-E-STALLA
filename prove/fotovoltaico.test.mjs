@@ -29,6 +29,12 @@ t('data di Excel e solo il totale', uguale([...serie.giorni], [['2026-01-01', { 
 t('MWh rifiutati', /kWh/.test(await errore(() => leggi([riga('Data', 'Produzione (MWh)'), riga('01/03/2026', 1)]))));
 t('foglio senza produzione rifiutato', /Data/.test(await errore(() => leggi(mesi))));
 
+const parte = await leggi([riga('Data', 'Prelevata dalla rete (kWh)', 'Consumo totale (kWh)', 'Immessa in rete (kWh)', 'Produzione (kWh)'), riga('01/03/2026', 50, 120, 30, 100)]);
+t('energia comprata ignorata, totale scritto rispettato', uguale(parte.giorni.get('2026-03-01'), { r: 30, t: 100, c: 70 }));
+t('solo immessa in rete: rifiutato', /Data/.test(await errore(() => leggi([riga('Data', 'Immessa in rete (kWh)'), riga('01/03/2026', 30)]))));
+const due = await leggi([riga('Data', 'Produzione (kWh)'), riga('01/03/2025', 5)], [riga('Data', 'Produzione (kWh)'), riga('01/03/2026', 6)]);
+t('un foglio per anno: letti tutti e due', due.giorni.size === 2);
+
 sezione('2. Unione senza doppioni');
 const u1 = F.unisciProduzione(l.giorni, []);
 t('primo carico: un record al mese', uguale([u1.nuovi, u1.mesi.map(m => m.id)], [3, ['fv-2026-01', 'fv-2026-02']]));
@@ -39,6 +45,9 @@ t('nuovo, aggiornato e lasciato', uguale([u3.nuovi, u3.aggiornati, u3.tenuti], [
 const feb = u3.mesi[0].giorni;
 t('parziale completato, valore più basso ignorato', uguale([feb['01'], feb['02'].t, feb['04'].t], [{ r: 5, c: 5, t: 10 }, 1234.5, 7]));
 t('i record salvati non si toccano', u1.mesi[1].giorni['01'].t === 6 && !u1.mesi[1].giorni['04']);
+
+const u4 = F.unisciProduzione(new Map([['2026-01-30', { t: 30.8 }]]), u1.mesi);
+t('un file con il solo totale non cancella la divisione salvata', u4.uguali === 1 && !u4.mesi.length);
 
 sezione('3. Totali e giorni mancanti');
 const g = F.giorniProduzione([u3.mesi[0], u1.mesi[0]]);

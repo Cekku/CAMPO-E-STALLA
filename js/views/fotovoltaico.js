@@ -65,8 +65,8 @@ export function render() {
     tot: { mese: 'Totale', t: t.t, c: t.c, r: t.r, q: quota(t), n: t.n, prima: prima.length ? totali(prima).t : null },
   });
   const giornoPerGiorno = righe => ({
-    cols: [{ k: 'data', h: 'Data', fmt: 'date' }, ...colonne.map(c => Object.assign({}, c, { fmt: 'num2' })), { k: 'nota', h: 'Nota' }],
-    rows: [...righe].reverse().map(g => ({ data: g.data, t: g.t, c: g.c ?? null, r: g.r ?? null, nota: g.p ? 'Giornata parziale' : '' })),
+    cols: [{ k: 'data', h: 'Data', fmt: 'date' }, ...colonne.map(c => Object.assign({}, c, { fmt: 'num2' })), ...(t.s ? [{ k: 's', h: 'Non ripartita (kWh)', fmt: 'num2' }] : []), { k: 'nota', h: 'Nota' }],
+    rows: [...righe].reverse().map(g => ({ data: g.data, t: g.t, c: g.c ?? null, r: g.r ?? null, s: g.s ?? null, nota: g.p ? 'Giornata parziale' : '' })),
   });
   tabella('fv_giorni', Object.assign({ title: 'Fotovoltaico giorno per giorno ' + Y }, giornoPerGiorno(lista)));   // tutto l'anno: solo per l'esportazione
   const tGiorni = tabella('fv_mese', Object.assign({ title: `Fotovoltaico ${MESI_NOMI[scelto.m - 1]} ${Y}` }, giornoPerGiorno(lista.filter(g => +g.data.slice(5, 7) === scelto.m))));

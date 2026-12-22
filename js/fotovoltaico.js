@@ -9,8 +9,9 @@ import { serialeAData } from './conti/xlsx.js';
 export const idMese = (anno, mese) => `fv-${anno}-${String(mese).padStart(2, '0')}`;
 const MASSIMO = 50000;   // kWh in un giorno: oltre è un file con un'altra unità di misura
 
-const COLONNE = [   // la prima che va bene vince: "Consumata direttamente" e "Non ripartita" prima di "Produzione"
-  ['data', /^(data|giorno)\b/], ['nota', /^nota/], ['s', /non ripartit/], ['c', /consumat|autoconsumo/], ['r', /immess|\brete\b/], ['t', /produzione|totale/],
+// la prima che va bene vince. L'energia comprata ("Prelevata dalla rete") e i consumi totali non sono produzione: colonne ignorate
+const COLONNE = [
+  ['data', /^(data|giorno)\b/], ['nota', /^nota/], [null, /%|prelev|acquist|\bdalla rete\b/], ['s', /non ripartit/], ['c', /consumat\w* dirett|autoconsum/], ['r', /immess|(nella|alla|verso la) rete\b/], ['t', /produzione|prodott|^totale/],
 ];
 
 function giornoDi(v) {
@@ -28,7 +29,8 @@ const valore = v => { if (!has(v)) return null; const n = typeof v === 'number' 
 
 /** Legge i fogli dati da leggiXlsx: trova da sola il foglio con una riga di intestazione "Data" e almeno una colonna di energia. */
 export function leggiProduzione(fogli) {
-  for (const celle of Object.values(fogli || {})) {
+  const tutto = { giorni: new Map(), senza: 0, scartate: 0 }; let trovato = false;
+  fogli: for (const celle of Object.values(fogli || {})) {
     const righe = new Map();
     for (const [k, v] of Object.entries(celle)) { const m = /^([A-Z]+)(\d+)$/.exec(k); if (!m) continue; const n = +m[2]; if (!righe.has(n)) righe.set(n, {}); righe.get(n)[m[1]] = v; }
     const numeri = [...righe.keys()].sort((a, b) => a - b);
@@ -36,18 +38,21 @@ export function leggiProduzione(fogli) {
       const col = {};
       for (const [lettera, v] of Object.entries(righe.get(n))) {
         if (typeof v !== 'string') continue;
-        const nome = minuscolo(v).trim(), c = COLONNE.find(([k, re]) => !col[k] && re.test(nome)); if (!c) continue;
+        const nome = minuscolo(v).trim(), c = COLONNE.find(([k, re]) => !col[k] && re.test(nome)); if (!c || !c[0]) continue;
         if (c[0] !== 'data' && /\(?\b(mwh|wh)\b\)?/.test(nome)) throw new Error('I valori devono essere in kWh: nel file la colonna "' + v + '" ha un\'altra unità.');
         col[c[0]] = lettera;
       }
-      if (!col.data || !(col.c || col.r || col.t)) continue;
-      return leggiRighe(numeri.filter(x => x > n).map(x => righe.get(x)), col);
+      if (!col.data || !(col.t || (col.c && col.r))) continue;   // con una parte sola la produzione non si sa
+      leggiRighe(numeri.filter(x => x > n).map(x => righe.get(x)), col, tutto); trovato = true;
+      continue fogli;   // un foglio per anno: si leggono tutti
     }
   }
-  throw new Error('Non trovo la produzione giorno per giorno: serve un foglio con la colonna Data e le colonne dei kWh.');
+  if (!trovato) throw new Error('Non trovo la produzione giorno per giorno: serve un foglio con la colonna Data e i kWh prodotti (oppure consumati direttamente e immessi in rete).');
+  if (!tutto.giorni.size) throw new Error('Nel file non ci sono giorni con la produzione.');
+  return tutto;
 }
-function leggiRighe(righe, col) {
-  const giorni = new Map(); let senza = 0, scartate = 0;
+function leggiRighe(righe, col, tutto) {
+  const { giorni } = tutto; let senza = 0, scartate = 0;
   for (const r of righe) {
     if (!has(r[col.data])) continue;
     const g = giornoDi(r[col.data]);
@@ -56,17 +61,19 @@ function leggiRighe(righe, col) {
     for (const k of ['r', 'c', 's', 't']) { const x = col[k] ? valore(r[col[k]]) : null; if (x === null) continue; if (!(x >= 0 && x <= MASSIMO)) sbagliata = true; else v[k] = r2(x); }
     if (sbagliata) { scartate++; continue; }
     const parti = ['r', 'c', 's'].filter(k => k in v);
-    if (parti.length) v.t = r2(parti.reduce((t, k) => t + v[k], 0));   // le parti contano più del totale scritto: è una formula, può non essere calcolata
+    // il totale scritto può essere una formula non calcolata (0): vale la somma delle parti se è più alta
+    if (parti.length) v.t = Math.max(v.t || 0, r2(parti.reduce((t, k) => t + v[k], 0)));
+    if (!col.c && 'r' in v) v.c = r2(v.t - v.r - (v.s || 0)); else if (!col.r && 'c' in v) v.r = r2(v.t - v.c - (v.s || 0));   // manca una colonna: è la differenza
     if (!('t' in v)) { senza++; continue; }
     if (!parti.length && !v.t && col.nota && /nessun dato/.test(minuscolo(r[col.nota]))) { senza++; continue; }
     if (col.nota && /parzial/.test(minuscolo(r[col.nota]))) v.p = 1;
     const gia = giorni.get(g); if (!gia || v.t >= gia.t) giorni.set(g, v);
   }
-  if (!giorni.size) throw new Error('Nel file non ci sono giorni con la produzione.');
-  return { giorni, senza, scartate };
+  tutto.senza += senza; tutto.scartate += scartate;
 }
 
-const stessi = (a, b) => ['r', 'c', 's', 't', 'p'].every(k => (a[k] ?? null) === (b[k] ?? null));
+const divisa = v => 'r' in v || 'c' in v;
+const stessi = (a, b) => (divisa(a) && !divisa(b) && Math.abs(a.t - b.t) <= a.t * 0.005) || /* il file ha solo il totale: resta la divisione salvata */ ['r', 'c', 's', 't', 'p'].every(k => (a[k] ?? null) === (b[k] ?? null));
 /** Confronta i giorni letti con quelli già salvati. La produzione di un giorno può solo crescere: se il file ha un valore più
  *  basso (scaricato a metà giornata) resta quello salvato. Dà i record da scrivere, solo per i mesi che cambiano. */
 export function unisciProduzione(letti, salvati = S.fotovoltaico) {
