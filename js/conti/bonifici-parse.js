@@ -6,8 +6,14 @@ import { MESI_NOMI } from '../util.js';
 
 const dataIt = s => { const m = /(\d{2})[/.-](\d{2})[/.-](\d{4})/.exec(s || ''); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 
-/** Riconosce il testo di una contabile di bonifico. */
-export const pareBonifico = t => /bonific/i.test(t) && /beneficiario/i.test(t) && /\bIBAN\b/i.test(t) && /importo/i.test(t) && !/fattura|cedente\/prestatore/i.test(t);
+/** Il testo ha le righe di una contabile: Beneficiario e Importo a inizio riga, e una voce che c'è solo nei documenti della banca. */
+const strutturaContabile = t => /^\s*Beneficiario\b/im.test(t) && /^\s*Importo\b/im.test(t) && (/Data esecuzione\s*:?\s*\d{2}[/.-]\d{2}[/.-]\d{4}/i.test(t) || /^\s*(Causale bancaria|DATI BONIFICO)\b/im.test(t));
+/** Riconosce il testo di una contabile di bonifico. La parola "fattura" sta spesso nella causale ("Saldo fattura n. …"):
+ *  in quel caso devono esserci le righe della contabile e nessuna voce propria di una fattura. */
+export const pareBonifico = t => /bonific/i.test(t) && /beneficiario/i.test(t) && /\bIBAN\b/i.test(t) && /importo/i.test(t) && !/cedente\s*\/\s*prestatore/i.test(t)
+  && (!/fattura/i.test(t) || (strutturaContabile(t) && !/\bimponibile\b|\baliquota\b|totale\s+documento/i.test(t)));
+/** Versione del lettore delle contabili: aumentarla fa rileggere una volta sola le contabili lasciate fuori (automatico.js). */
+export const LETTORE_BONIFICI = 2;
 
 /**
  * Mese di competenza dalla causale ("stipendio mese Dicembre 2025", "stip. 12/2025", "tredicesima", "stipendio febbraio").
@@ -63,14 +69,22 @@ export async function leggiBonifici(bytes, pagine) {
   const comune = { data: null, ordinante: '' };
   const out = []; let cur = null;
   const val = (r, re) => { const m = re.exec(r); return m ? m[1].trim() : null; };
+  // nelle contabili del 2026 la causale sta sulla riga sopra la parola "Causale" (che resta sola): si tiene da parte
+  let sopra = [], sotto = false; const VOCE = /^(Transaction|TRN|CRO|Stato|Identificativo|Data|Importo|Causale|Beneficiario|IBAN|DATI|Denominazione|Codice|Pagina|\d{2}[/.-]\d{2}[/.-]\d{4} -)/i;
   for (const r of righe) {
     let v;
     if ((v = val(r, /^Denominazione Ordinante\s+(.+)$/i))) comune.ordinante = v;
-    if ((v = val(r, /^Beneficiario\s*:?\s+(.+)$/i)) && !/^(IBAN|BIC)/i.test(v)) { cur = { beneficiario: v.replace(/\s+IBAN.*$/i, ''), iban: '', importo: null, data: null, causale: '', causaleBancaria: '', id: '', stato: '' }; out.push(cur); continue; }
+    if ((v = val(r, /^Beneficiario\s*:?\s+(.+)$/i)) && !/^(IBAN|BIC)/i.test(v)) { cur = { beneficiario: v.replace(/\s+IBAN.*$/i, ''), iban: '', importo: null, data: null, causale: '', causaleBancaria: '', id: '', stato: '' }; out.push(cur); sopra = []; sotto = false; continue; }
     if (!cur) { const d = val(r, /Data (?:esecuzione|valuta|addebito)\s*:?\s*(\d{2}[/.-]\d{2}[/.-]\d{4})/i); if (d) comune.data = dataIt(d); continue; }
     if ((v = val(r, /\bIBAN(?: beneficiario)?\s*:?\s*([A-Z]{2}\d{2}[A-Z0-9 ]{10,32})/i))) cur.iban = v.replace(/\s/g, '').toUpperCase();
     if ((v = val(r, /Data (?:esecuzione|valuta|addebito|regolamento)\s*:?\s*(\d{2}[/.-]\d{2}[/.-]\d{4})/i))) cur.data = dataIt(v);
     if ((v = val(r, /^Importo(?: bonifico| disposizione)?\s*:?\s*-?\s*(?:EUR|€)?\s*([\d.]+,\d{2})/i))) cur.importo = leggiNumero(v);
+    if (/^Importo\b/i.test(r)) { sopra = []; sotto = false; }
+    else if (/^Causale\s*:?$/i.test(r)) { if (!cur.causale) { cur.causale = sopra.join(' '); sotto = true; } sopra = []; continue; }
+    else if (VOCE.test(r)) sotto = false;
+    // sotto si prende una riga sola, e solo se continua la causale (una data, un numero, un elenco lasciato a metà): non il piè di pagina
+    else if (sotto) { sotto = false; if (cur.causale && (/(?:\bdel|\bn\.?|\be|[,+-])$/i.test(cur.causale) || /^(?:\d|n\.|del\b)/i.test(r))) cur.causale += ' ' + r; }
+    else if (cur.importo) sopra.push(r);
     if ((v = val(r, /^Causale bancaria\s+(.+)$/i))) cur.causaleBancaria = v;
     else if ((v = val(r, /^(?:Causale|Descrizione|Motivazione)(?: del bonifico| pagamento)?\s*:?\s+(.+)$/i))) cur.causale = (cur.causale ? cur.causale + ' ' : '') + v;
     if ((v = val(r, /^(?:Identificativo disposizione|CRO|TRN|Transaction ID|Codice riferimento)\s*:?\s*(\S+)/i)) && !cur.id) cur.id = v;
