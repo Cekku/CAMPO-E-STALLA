@@ -1,5 +1,6 @@
 // Dati del modulo Conti: configurazione, fatture con righe, bilanci per anno, dati tecnici automatici
 import { S, D, azienda } from '../state.js';
+import * as store from '../store.js';
 import { N, okD, diff, yearOf, addDays, today } from '../util.js';
 import { campoHa, cropOf } from '../domain.js';
 import { REGOLE_PREDEFINITE, RETTIFICA, CAT_RETTIFICA, CAT_LATTE, CAT_PREMI, DA_CLASSIFICARE } from './regole.js';
@@ -163,3 +164,7 @@ export function anniProspetto(fino, conFatture = false) {
   return out;
 }
 export { DA_CLASSIFICARE, CAT_LATTE, CAT_PREMI, CAT_RETTIFICA };
+/** Cambia solo le voci di `patch` nelle impostazioni dei Conti. */
+export async function salvaCfg(patch) { await store.put('econfig', 'cfg', Object.assign({}, cfg(), patch)); }
+/** Fattura letta senza problemi. */
+export const letturaOk = f => String(f.controllo || '').startsWith('OK');

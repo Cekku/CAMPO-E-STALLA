@@ -131,10 +131,6 @@ export function render() {
   return { title: 'Impostazioni', html };
 }
 
-export function renderAltro() {
-  const items = [['magazzino', 'package', 'Magazzino', S.prodotti.length + ' prodotti'], ['mezzi', 'tractor', 'Mezzi', S.mezzi.length + ' mezzi e attrezzi'], ['impostazioni', 'settings', 'Impostazioni', sync.farm ? sync.farm.name : 'Azienda, sincronizzazione, dati']];
-  return { title: 'Altro', html: `<header class="pagehead"><h1>Altro</h1></header><section class="card"><div class="list">${items.map(([t, i, l, s]) => `<button class="row" data-act="tab" data-tab="${t}"><span class="r-icon">${ic(i)}</span><span class="r-main"><b>${l}</b><span>${esc(s)}</span></span>${ic('chevron-right', 'chev')}</button>`).join('')}</div></section>${canInstall() ? `<section class="card set"><div class="set-h">${ic('smartphone')}<div><h2>Installa l'app</h2><p>Aggiungila alla schermata Home per aprirla a schermo intero, anche senza rete.</p></div></div><button class="btn primary" data-act="install">Installa</button></section>` : ''}` };
-}
 
 function operatoriSection() {
   const T = today(); const list = [...S.operatori].sort(byName);

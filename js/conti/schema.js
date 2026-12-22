@@ -108,10 +108,8 @@ export const CESPITI = [
   { row: 22, l: 'Totale immobilizzazioni materiali', sum: [13, 21] },
   { row: 23, l: 'TOTALE IMMOBILIZZAZIONI IMMATERIALI E MATERIALI', sum: [7, 21], tot: true },
 ];
-export const CESP_CAMPI = [['c', 'Costo storico'], ['f', 'Fondo ammortamento'], ['n', 'Valore netto'], ['a', "Acquisti dell'anno"]];
 
-export const ROWS_IN = { ce: CE.filter(x => x.in).map(x => x.row), sp: SP.filter(x => x.in).map(x => x.row) };
-const N = v => (typeof v === 'number' && isFinite(v) ? v : 0);
+export const N = v => (typeof v === 'number' && isFinite(v) ? v : 0);
 
 /** Calcola tutte le voci di un anno: ritorna { ce, sp, cesp, has } con i valori per riga. */
 export function calcolaAnno(rec) {

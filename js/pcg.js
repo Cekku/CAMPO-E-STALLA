@@ -1,7 +1,7 @@
 // Piano Colturale Grafico (AGEA / organismi pagatori): shapefile degli appezzamenti dichiarati con coltura e varietà.
 // Gli appezzamenti si associano ai campi già disegnati che si sovrappongono, gli altri diventano campi nuovi.
 import { S } from './state.js';
-import { esc, nf, N } from './util.js';
+import { esc, nf } from './util.js';
 import { ic } from './icons.js';
 import { areaHa, insidePoint, pointInGeom } from './geo.js';
 import { COLTURE, cropColorName } from './domain.js';

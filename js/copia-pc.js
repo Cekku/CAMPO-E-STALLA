@@ -6,7 +6,7 @@
 // così si vede in La mia azienda → Dati anche dal telefono).
 import { S, COLS } from './state.js';
 import * as store from './store.js';
-import { today, isoOf } from './util.js';
+import { today, isoOf, base64 } from './util.js';
 import { VERSION } from './version.js';
 import { allegatiDi, dovuta, registrazioniVere } from './copia-conta.js';
 import { registra, controllaPonte } from './automazioni.js';
@@ -21,7 +21,6 @@ const NON_COLLEGATA = "La copia sul PC si fa solo con l'azienda collegata: su qu
 const ASPETTA = "Prima aspetta la fine della sincronizzazione.";
 const collegata = () => store.sync.mode === 'cloud' && !!store.sync.farm;
 const sincronizzata = () => store.sync.status === 'ok' && !store.sync.pending;
-const base64 = b => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
 
 async function salvaStato(agg) {
   const { id, ...prima } = stato() || {};

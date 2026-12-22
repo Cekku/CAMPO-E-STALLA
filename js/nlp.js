@@ -1,12 +1,12 @@
 // Registrazione rapida in linguaggio naturale: "diserbo pradone erbicida 1,5 l/ha ieri con Marco".
 // Interprete locale (funziona senza rete); con una chiave Anthropic salvata sul dispositivo usa Claude per i casi difficili.
-import { S, UI } from './state.js';
-import { today, addDays, isoOf, lsGet, N } from './util.js';
+import { S } from './state.js';
+import { today, addDays, isoOf, lsGet, MESI_MIN as MESI } from './util.js';
 import { cropOf, capoI } from './domain.js';
+import { leggiNumero } from './numeri.js';
 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
-const num = s => N(String(s).replace(/\.(?=\d{3}\b)/g, ''));
-const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const num = s => leggiNumero(s) ?? 0;
 const GIORNI = ['domenica', 'lunedi', 'martedi', 'mercoledi', 'giovedi', 'venerdi', 'sabato'];
 
 const TIPI = [

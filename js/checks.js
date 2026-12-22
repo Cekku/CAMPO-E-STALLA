@@ -1,7 +1,7 @@
 // Controlli automatici sui trattamenti: autorizzazione, coltura in etichetta, dose, numero di interventi,
 // intervallo, carenza, giacenza, patentino dell'operatore, controllo funzionale dell'irroratrice, meteo
 import { S, get } from './state.js';
-import { N, okD, addDays, diff, fd, nf, today, yearOf, esc } from './util.js';
+import { N, okD, addDays, diff, fd, nf, today, yearOf, esc, soloParole as norm } from './util.js';
 import { ic } from './icons.js';
 import { giac, campoHa, colturaAlla, prodottiOp } from './domain.js';
 import { getMeteo } from './meteo.js';
@@ -10,7 +10,6 @@ import { fitoLookup } from './fitodb.js';
 export const FITO = ['Fitofarmaco', 'Diserbante'];
 export const isFitoOp = tipo => tipo === 'Trattamento fitosanitario' || tipo === 'Diserbo';
 
-const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 // Famiglie di colture come scritte in etichetta
 const FAM = [
   ['mais', /\bmais\b|granoturco|\bzea\b/], ['frumento', /frumento|grano/], ['frumento tenero', /frumento tenero|grano tenero/], ['frumento duro', /frumento duro|grano duro/],

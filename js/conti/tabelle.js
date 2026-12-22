@@ -24,7 +24,7 @@ export function fmtVal(v, f) {
     default: return String(v);
   }
 }
-const isNumF = f => f && f !== 'text' && f !== 'date';
+export const isNumF = f => f && f !== 'text' && f !== 'date';
 const xFmt = f => ({ eur: 'eur', eur2: 'eur2', eur3: 'eur3', eur4: 'eur4', num: 'num', num1: 'num1', num2: 'num2', n: 'num', n1: 'num1', n2: 'num2', qta: 'num2', pct: 'pct', x2: 'num2', gg: 'num', date: 'date', int: 'int' }[f] || '');
 
 /**
@@ -108,3 +108,11 @@ export function stampa(titolo, corpo, piede = 'Prospetto gestionale: non sostitu
   fr.onload = () => { try { fr.contentWindow.focus(); if (!localStorage.getItem('ces.prova.nostampa')) fr.contentWindow.print(); } catch (e) { scarica(nomeFile(titolo, 'html'), new Blob([html], { type: 'text/html' })); } };
   fr.srcdoc = html;
 }
+
+/* ---------- pezzi uguali in tutte le pagine dei Conti ---------- */
+export const kpi = (l, v, s, cls = '', icn = '') => `<div class="kpi static"><span class="k-l">${icn ? ic(icn) : ''}${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`;
+export const card = (titolo, icona, corpo, extra = '') => `<section class="card"><div class="card-h"><h2>${ic(icona)}${esc(titolo)}</h2>${extra}</div>${corpo}</section>`;
+export const nota = t => `<p class="muted small pad-x">${t}</p>`;
+export const e0 = v => fmtVal(v, 'eur');
+/** Numero con al massimo due decimali, vuoto se manca. */
+export const num2 = v => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('it-IT', { maximumFractionDigits: 2 }));

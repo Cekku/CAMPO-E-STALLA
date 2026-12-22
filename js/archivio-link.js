@@ -4,9 +4,10 @@
 // Ogni record tiene una copia di nome, data, tipo e controparte, così la scheda collegata si legge anche a ponte spento.
 import { S, get } from './state.js';
 import { put, remove } from './store.js';
-import { esc, fd, today, diff, okD } from './util.js';
+import { esc, fd, today, diff, okD, soloParole as norm, compatto } from './util.js';
 import { ic } from './icons.js';
 import { contiVisibili } from './views/conti.js';
+import { leggiNumero } from './numeri.js';
 
 export const TIPI = {
   fatture: { l: 'Fattura', icn: 'receipt', bott: 'A una fattura' },
@@ -59,11 +60,9 @@ export function bersaglio(col, id) {
 }
 
 /* ---------- proposte: quali schede somigliano al documento ---------- */
-const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const compatto = s => norm(s).replace(/ /g, '');
 const VUOTE = new Set(['srl', 'spa', 'snc', 'sas', 'ss', 'soc', 'societa', 'coop', 'cooperativa', 'agricola', 'azienda', 'agr', 'di', 'e', 'del', 'della', 'dei', 'the', 'and', 'srls', 'sc', 'arl', 'scarl', 'ditta', 'esempio']);
 const parole = s => new Set(norm(s).split(' ').filter(w => w.length >= 3 && !VUOTE.has(w)));
-const importi = s => [...String(s || '').matchAll(/(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:,\d{1,2})?)EUR/g)].map(m => +m[1].replace(/\./g, '').replace(',', '.'));
+const importi = s => [...String(s || '').matchAll(/(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:,\d{1,2})?)EUR/g)].map(m => leggiNumero(m[1]));
 const testoDi = d => [d.nome_proposto, d.nome_file, d.controparte, d.descrizione, d.testo && d.testo.inizio].filter(Boolean).join(' ');
 
 function punti(col, x, d, T) {

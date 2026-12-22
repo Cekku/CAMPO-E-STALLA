@@ -1,16 +1,14 @@
 // Conti → Bilancio → Bilancino e fatture (dalla 1.40.0): conto economico secondo lo schema RICA del CREA, con il
 // confronto voce per voce fra il bilancino del commercialista e le fatture caricate. Calcoli in conti/rica.js.
 import { UI } from '../state.js';
-import { esc, nf } from '../util.js';
+import { esc } from '../util.js';
 import { ic } from '../icons.js';
-import * as store from '../store.js';
 import { toast } from '../ui.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
-import { cfg, anniBilancio } from '../conti/dati.js';
+import { tabella, bottoniExport, fmtVal, kpi } from '../conti/tabelle.js';
+import { cfg, anniBilancio, salvaCfg } from '../conti/dati.js';
 import * as R from '../conti/rica.js';
 
 const e0 = v => (v === null || v === undefined ? '—' : fmtVal(v, 'eur'));
-const kpi = (l, v, s, cls = '') => `<div class="kpi static"><span class="k-l">${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`;
 const COL_BIL = 'var(--c-diff)', COL_FATT = 'var(--c-acq)';
 const voceOpts = sel => R.VOCI_CONTO.map(v => `<option value="${v.k}"${v.k === sel ? ' selected' : ''}>${esc(v.l)}</option>`).join('');
 const gruppoDi = k => R.GRUPPI.find(g => g.k === k);
@@ -99,7 +97,6 @@ function categorieCard(C, y) {
 }
 
 /* ---------------- azioni ---------------- */
-async function salvaCfg(patch) { await store.put('econfig', 'cfg', Object.assign({}, cfg(), patch)); }
 async function spostaConto(chiave, riga) {
   const cu = Object.assign({}, cfg().contiUtente || {}); cu[chiave] = +riga; await salvaCfg({ contiUtente: cu });
   const { riabbinaBilancino } = await import('../conti/importa.js'); for (const y of anniBilancio()) await riabbinaBilancino(y);

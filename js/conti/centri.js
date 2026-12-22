@@ -7,6 +7,7 @@
 import { S } from '../state.js';
 import { N, yearOf } from '../util.js';
 import { righe, cfg, bilancio, calc, datiTecnici, DA_CLASSIFICARE, CAT_RETTIFICA } from './dati.js';
+import { r2 } from '../numeri.js';
 
 export const CENTRI = {
   stalla: { nome: 'Stalla', icona: 'cow', colore: '#24507A' },
@@ -80,7 +81,6 @@ export const movimentiBanca = () => S.econfig.filter(x => x.tipo === 'banca');
 export const datiBanca = r => ({ tipo: 'banca', data: r.data, importo: Math.abs(N(r.importo)), entrata: !!r.entrata, voce: r.voce || voceBanca(r), descrizione: r.descrizione || '', fonte: r.fonte || '', ...(r.imp ? { imp: r.imp } : {}) });
 
 /* ---------------- calcolo dell'anno ---------------- */
-const r2 = v => Math.round(v * 100) / 100;
 const vuotoC = () => ({ costi: 0, ricavi: 0, perVoce: new Map() });
 const haVal = v => v !== undefined && v !== null && v !== '';
 

@@ -1,10 +1,10 @@
 // Conti → In sospeso: elenco unico delle cose aperte, con le proposte che l'app sa preparare da sola
 // (conti del bilancino da spostare sugli alimenti; fatture non trovate nei movimenti della banca).
 import { UI } from '../state.js';
-import { esc, nf, fd } from '../util.js';
+import { esc, nf } from '../util.js';
 import { ic } from '../icons.js';
 import { toast, arm } from '../ui.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
+import { tabella, bottoniExport } from '../conti/tabelle.js';
 import { sospesi, contiAlimenti, applicaAlimenti, nonAbbinate, nomeRiga, RIGA_ALIMENTI, fmtMesi } from '../conti/sospesi.js';
 import { anniBilancio } from '../conti/dati.js';
 

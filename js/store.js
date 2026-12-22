@@ -1,6 +1,6 @@
 // Archivio local-first: IndexedDB sul dispositivo, sincronizzazione con Supabase quando configurata
 import { S, COLS, UI, bus } from './state.js';
-import { uid, lsGet, lsSet, debounce, today, diff } from './util.js';
+import { uid, lsGet, lsSet, debounce, today, diff, attendi as P } from './util.js';
 import { CONFIG } from './config.js';
 import { indirizzoPubblico } from './nativo.js';
 import { stabile, decidi, unisci } from './unione.js';
@@ -29,7 +29,6 @@ function openIDB() {
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
-const P = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 function tx(stores, mode, fn) {
   return new Promise((res, rej) => { const t = idb.transaction(stores, mode); let out; Promise.resolve(fn(t)).then(v => (out = v)); t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
 }
@@ -301,7 +300,6 @@ export async function leaveFarm() {
 }
 export async function removeMember(userId) { const { error } = await sb.from('farm_members').delete().eq('farm_id', sync.farm.id).eq('user_id', userId); if (error) throw error; loadMembers(); }
 export async function newJoinCode() { const { data, error } = await sb.rpc('new_join_code', { f: sync.farm.id }); if (error) throw error; sync.farm.join_code = data; await metaSet('farm', sync.farm); emitSync(); }
-export async function renameFarm(name) { const { error } = await sb.from('farms').update({ name }).eq('id', sync.farm.id); if (error) throw error; sync.farm.name = name; await metaSet('farm', sync.farm); emitSync(); }
 
 function startRealtime() {
   if (!sb || !sync.farm || channel) return;

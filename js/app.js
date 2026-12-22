@@ -1,7 +1,7 @@
 import { registra as registraErrore, sembraGuasto } from './errori.js';   // per primo: sente anche gli errori degli altri moduli mentre partono (1.77.0)
 // Avvio, navigazione (menu in alto sul computer, laterale e barra in basso sul telefono) e azioni dell'app
 import { S, UI, D, bus, get, azienda, COLS } from './state.js';
-import { $, $$, esc, N, nf, fd, today, addDays, yearOf, byDate, byName, lsSet, debounce, sum } from './util.js';
+import { $, $$, esc, N, nf, fd, today, addDays, yearOf, byDate, byName, lsSet, debounce, sum, minuscolo as norm } from './util.js';
 import { ic } from './icons.js';
 import { derive, razioneInfo, allAlerts, extraAlerts, campoHa, cropOf, capoI, kgUnita, segnoMov, giac, mezzoOre, prodottiOp } from './domain.js';
 import * as store from './store.js';
@@ -379,7 +379,6 @@ const AZIONI = [
   ['carico', 'download', 'Carico magazzino', 'tutte'], ['nota', 'pencil', 'Nuova nota', 'tutte'], ['man', 'wrench', 'Manutenzione', 'campagna'],
   ['chiedi', 'sparkles', "Chiedi all'assistente", 'tutte'], ['ev', 'cow', 'Evento di stalla', 'stalla'], ['tr', 'syringe', 'Trattamento sanitario', 'stalla'], ['latte', 'milk', 'Latte del giorno', 'stalla'], ['capo', 'baby', 'Nuovo capo', 'stalla'],
 ];
-const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function comandi() {
   const pag = []; const seen = new Set();
   Object.entries(MENU).forEach(([area, secs]) => { if ((area === 'conti' || area === 'archivio') && !contiVisibili()) return; secs.forEach(([, items]) => items.filter(permessa).forEach(([t, sb, i, l]) => { const k = area + t + sb; if (seen.has(k)) return; seen.add(k); pag.push({ kind: 'pag', area, t, sb, i, l }); })); });

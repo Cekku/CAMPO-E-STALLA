@@ -1,6 +1,7 @@
 // Lettura del bilancino (situazione contabile al 31/12) e ripartizione dei conti nelle voci del conto economico.
 // Le voci sono indicate con il numero di riga del modello Excel (vedi ROW in schema.js).
 import { leggiPdf } from './pdftext.js';
+import { leggiNumero, r2 } from '../numeri.js';
 
 export const CONTI = {
   '58/51/001': 11, '58/52/001': 10, '58/62/001': 12, '66/25/005': 37, '66/25/010': 34, '66/30/007': 36, '66/30/015': 36, '66/30/025': 36,
@@ -62,7 +63,6 @@ function segmenti(riga, spazio, colonna) {
   return segs;
 }
 
-export class BilancinoVettoriale extends Error { constructor() { super('Il PDF del bilancino non contiene testo: le lettere sono disegnate come forme.'); this.code = 'VETTORIALE'; } }
 
 export async function righeBilancino(bytes) {
   const pagine = await leggiPdf(bytes);
@@ -80,7 +80,7 @@ export async function righeBilancino(bytes) {
 
 const CONTO = /^\d{2}\/\d{2}\/\d{3}$/;
 const IMPORTO = /^-?\d{1,3}(\.\d{3})*,\d{2}-?$/;
-const num = s => { const neg = s.endsWith('-') || s.startsWith('-'); const v = parseFloat(s.replace(/^-+|-+$/g, '').replace(/\./g, '').replace(',', '.')); return Math.round((neg ? -v : v) * 100) / 100; };
+const num = s => r2(leggiNumero(s));
 function nomeColonna(t) {
   const u = t.toUpperCase().replace(/ /g, '');
   if (u.startsWith('%')) return 'perc'; if (u.startsWith('RIC') || u.startsWith('COS')) return 'periodo'; if (u.startsWith('PRO')) return 'progressivo';

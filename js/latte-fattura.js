@@ -4,18 +4,10 @@
 // di litri e prezzo per 1000 L), le analisi del mese (grasso, proteine, carica batterica, cellule
 // somatiche con media e premio o penale) e le consegne di ogni giorno (data, n. documento, litri).
 // Qui solo la lettura e i controlli: niente salvataggi. Si prova in Node (strumenti/prove/latte.mjs).
+import { leggiNumero, r2 } from './numeri.js';
 
-const num = (s) => {
-  if (s == null) return null;
-  let t = String(s).trim();
-  let neg = false;
-  if (/^-/.test(t)) { neg = true; t = t.slice(1); }
-  if (/-$/.test(t)) { neg = true; t = t.slice(0, -1); }
-  if (!/^\d[\d.]*(,\d+)?$/.test(t)) return null;
-  const v = Number(t.replace(/\./g, '').replace(',', '.'));
-  return Number.isFinite(v) ? (neg ? -v : v) : null;
-};
-const r2 = (v) => Math.round(v * 100) / 100;
+// solo numeri completi: un pezzo di testo ("5,") non deve contare fra i valori della riga
+const num = (s) => (/^-?\d[\d.]*(,\d+)?-?$/.test(String(s ?? '').trim()) ? leggiNumero(s) : null);
 const anno4 = (a) => (a.length === 2 ? '20' + a : a);
 const isoGMA = (g, m, a) => `${anno4(a)}-${m.padStart(2, '0')}-${g.padStart(2, '0')}`;
 

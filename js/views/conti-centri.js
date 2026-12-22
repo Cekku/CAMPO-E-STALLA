@@ -4,12 +4,10 @@ import { esc, nf, fd } from '../util.js';
 import { ic } from '../icons.js';
 import { empty } from '../ui.js';
 import { anniFatture, DA_CLASSIFICARE } from '../conti/dati.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
+import { tabella, bottoniExport, fmtVal, kpi, num2 } from '../conti/tabelle.js';
 import { centri, CENTRI, FINALI, SCELTE, NOME_SCELTA, VOCI_BANCA } from '../conti/centri.js';
 
-const kpi = (l, v, s, cls = '', icn = '') => `<div class="kpi static"><span class="k-l">${icn ? ic(icn) : ''}${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`;
 const eu = v => fmtVal(v, 'eur') || '0 €';
-const num2 = v => (v === null || v === undefined || v === '' ? '' : Number(v).toLocaleString('it-IT', { maximumFractionDigits: 2 }));
 const campo = (y, k, v, ph, pct) => `<input class="cell-in" inputmode="decimal" data-act="c-val" data-col="cdc" data-campo="${k}" data-y="${y}"${pct ? ' data-pct="1"' : ''} value="${esc(v === undefined || v === null || v === '' ? '' : num2(pct ? v * 100 : v))}" placeholder="${esc(ph ?? '')}" style="max-width:120px">`;
 const sel = (act, attrs, cur, opts) => `<select class="cell-in" data-act="${act}" ${attrs}>${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const pct = v => (v == null ? '—' : nf(v * 100, 0) + '%');

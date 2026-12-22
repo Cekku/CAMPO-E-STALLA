@@ -15,6 +15,7 @@ import * as store from '../store.js';
 import { righe, fatture, bilancio, anniFatture } from './dati.js';
 import { beni, CATEGORIE } from './beni.js';
 import { centroCategoria } from './centri.js';
+import { r2 } from '../numeri.js';
 
 // Percentuali di compensazione (DM 12/5/1992 e successivi): latte fresco 10% (DM 26/1/2016), bovini vivi 7% dal 2023
 // (non più prorogato il 9,5%), cereali 4%. Si cambiano nella pagina se un decreto nuovo le modifica.
@@ -26,7 +27,6 @@ export const GRUPPI = [
 ];
 export const SOGLIA_BENE = 516.46; // sotto questo costo il bene non entra nella rettifica
 
-const r2 = v => Math.round(v * 100) / 100;
 export const conf = () => S.econfig.find(x => x.id === 'regime-iva') || {};
 export async function salvaConf(patch) { const { id, ...c } = conf(); await store.put('econfig', 'regime-iva', Object.assign({}, c, patch)); }
 export const perc = k => { const p = (conf().perc || {})[k]; return p === undefined || p === null || p === '' ? GRUPPI.find(g => g.k === k).perc : N(p); };

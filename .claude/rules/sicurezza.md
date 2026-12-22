@@ -28,3 +28,7 @@ Chiesto da Marco: un'automazione che controlli le falle di sicurezza di tutte le
 - Dopo la revisione: azienda diversa → 403, segreto sbagliato → 401, parte del PC salvata solo nell'azienda del segreto; collaudo della pagina nel browser con dati finti (escape, link solo https, ordine, tendina, esportazioni, avviso, Guida, 375 px, tema scuro).
 - 24/11 dopo il rilascio: aggiornati Pillow 12.3.0 → 13.0.0 e pypdf 6.19.0 → 7.1.1 (nessun file del progetto importa pypdf o PyPDF2; `pip check` pulito). Python 3.14.10 non installato: servono chiusi tutti i programmi Python (ponte, avanzi fermi della lettura ottica del 19 e 21/11 rimasti senza padre, server delle prove di altre chat su 8769/8791 aperti a tutta la rete).
 - **Non provato**: la funzione pubblicata, pg_cron, Claude vero, l'invio dal PC a Supabase.
+
+## Spostato da CLAUDE.md (22/12/2026)
+
+- Controllo del 26/10/2026: regole RLS corrette, nella storia git solo la chiave anon, librerie in `vendor/` senza problemi noti dopo l'aggiornamento di supabase-js (prima 2.45.4 con auth-js 2.65.0, avviso GHSA-8r88-6cj9-9fh5). La nuova build UMD è un solo file (`591.supabase.js` tolto) e crea lo stesso `window.supabase`.

@@ -5,23 +5,18 @@
 // ('r>…' = riga di una nota di credito che corregge il prezzo di quel carico). Sul prodotto quello che ha imparato: vedi magriconosci.js.
 import { S, get } from './state.js';
 import * as store from './store.js';
-import { N, okD, uid } from './util.js';
+import { N, okD, uid, maiuscolo as norm } from './util.js';
 import { righe } from './conti/dati.js';
 import { leggiDdt } from './tracciabilita.js';
 import { contiVisibili } from './views/conti.js';
 import { fitoLookup, fitoMeta } from './fitodb.js';
-import { toast } from './ui.js';
 import * as MR from './magriconosci.js';
+import { r3 } from './numeri.js';
 
 export const ID = 'mag-fatture';
 export const CAT_MAG = MR.CAT_MAG;
-export const CAT_CAMPAGNA = MR.CAT_MAG;   // nome di prima (1.59.0)
-/** Categoria dei Conti → categoria del magazzino per un prodotto nuovo. */
-export const CAT_FATT = Object.fromEntries(Object.entries(MR.FAMIGLIE).map(([k, v]) => [k, v.cat]));
 export const { paroleDa, unitaPer, categoriaPer, daFatture } = MR;
 
-const norm = MR.norm;
-const r3 = x => Math.round(x * 1000) / 1000;
 let _ridisegna = () => {};
 export const setRender = fn => { _ridisegna = fn; };
 const ridisegna = () => { try { _ridisegna(); } catch (e) { console.warn(e); } };
@@ -240,7 +235,7 @@ async function pulisci() {
 }
 
 /* ---------------- automatico ---------------- */
-let corre = 0, ultimo = null;
+let corre = 0;
 /** Pulsante "Controlla le fatture": scarica le novità dal cloud (se collegato) e carica le righe pronte. Ritorna quante. */
 export async function controllaOra() {
   if (corre) throw new Error('Sto già controllando: aspetta un momento.');
@@ -248,16 +243,7 @@ export async function controllaOra() {
   try {
     try { await store.syncNow(); } catch (e) { console.warn(e); }   // senza rete si controlla quello che c'è sul dispositivo
     return await caricaPronte();
-  } finally { corre--; ultimo = null; ridisegna(); }
-}
-/** Da chiamare a ogni disegno della pagina: se sono cambiate fatture, prodotti o impostazioni, carica le righe pronte. */
-export function autoSeServe() {
-  if (corre || !contiVisibili() || !S.fatture.length) return;
-  if (!pulito) { corre++; pulisci().catch(e => { pulito = false; console.warn(e); }).finally(() => { corre--; ridisegna(); }); return; }
-  const dep = [S.fatture, S.prodotti, S.econfig]; if (ultimo && dep.every((d, i) => d === ultimo[i])) return; ultimo = dep;
-  corre++;
-  caricaPronte().then(n => { if (n) ridisegna(); if (n) toast(n === 1 ? 'Caricata in magazzino 1 riga di fattura' : `Caricate in magazzino ${n} righe di fattura`); })
-    .catch(e => console.warn(e)).finally(() => { corre--; });
+  } finally { corre--; ridisegna(); }
 }
 /** Per il Centro automatico (js/automazioni-agganci.js): la sistemazione dei carichi della 1.59.0 (una volta sola)
  *  e se c'è un abbinamento a mano in corso. */

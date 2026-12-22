@@ -46,7 +46,6 @@ export const COMP = Object.fromEntries(CATALOGO.map(c => [c.id, c]));
 
 // Catalogo ricambi ufficiale John Deere: pubblico, con le tavole esplose e i codici. jd = [id del catalogo, descrizione].
 export const JD_CATALOGO = id => 'https://partscatalog.deere.com/jdrc/navigation/equipment/' + id;
-export const JD_CERCA = 'https://partscatalog.deere.com/jdrc/';
 // Fendt: catalogo AGCO Parts Books, con accesso dato dal concessionario
 export const AGCO_PARTS = 'https://www.agcopartsandservice.com/eame/en/parts/brands/fendt/parts-books.html';
 // Pagina ponte su claude.ai che legge le fatture con l'account Claude dell'utente (sorgente: strumenti/ponte-fatture-trattori.html)

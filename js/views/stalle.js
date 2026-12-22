@@ -1,5 +1,5 @@
 // Stalle con box, silos, indici della mandria, benessere dai sensori e importazione dai sistemi di stalla
-import { S, D, UI, get } from '../state.js';
+import { S, get } from '../state.js';
 import { esc, nf, eur, fd, byName, N, today, diff, plural } from '../util.js';
 import { ic } from '../icons.js';
 import { capoI } from '../domain.js';

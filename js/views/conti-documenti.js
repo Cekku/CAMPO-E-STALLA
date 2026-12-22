@@ -1,18 +1,16 @@
 // Conti → Documenti originali: aprire il file da cui viene una fattura, un bilancino, una dichiarazione IVA, un cedolino,
 // un pagamento; collegare all'archivio del PC i documenti caricati prima della 1.35.0 (proposte con prima e dopo,
 // niente cambia finché il titolare non conferma con due tocchi).
-import { S, UI } from '../state.js';
 import { esc, nf, fd } from '../util.js';
 import { ic } from '../icons.js';
 import { sync } from '../store.js';
 import { toast, arm, openSheet } from '../ui.js';
-import { tabella, bottoniExport } from '../conti/tabelle.js';
+import { tabella, bottoniExport, kpi } from '../conti/tabelle.js';
 import * as OR from '../conti/originali.js';
 
 const DOC = { carico: false, passo: '', err: '', no: new Set(), si: new Set(), letto: false };
 // le proposte sicure partono con la spunta, quelle "da controllare" senza
 const scelto = p => (p.dubbio ? DOC.si.has(p.key) : !DOC.no.has(p.key));
-const kpi = (l, v, s, cls = '') => `<div class="kpi static"><span class="k-l">${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`;
 
 /** Pulsante "Apri l'originale" accanto al nome di un file (imp = impronta, se c'è). */
 export function btnOrig(file, imp, label = 'Apri') {

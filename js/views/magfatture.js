@@ -1,7 +1,7 @@
 // Magazzino → Da fatture: righe delle fatture d'acquisto da caricare in magazzino (solo titolare).
 // La logica è in js/magfatture.js (salvataggio) e js/magriconosci.js (riconoscimento); i dubbi sono anche nel Centro automatico.
 import { S, get } from '../state.js';
-import { esc, nf, eur, fd, N } from '../util.js';
+import { esc, nf, eur, fd, N, valoreDi as val, plural as quanti } from '../util.js';
 import { ic } from '../icons.js';
 import { empty, openSheet, closeSheet, toast, arm } from '../ui.js';
 import { UNITA } from '../domain.js';
@@ -9,7 +9,6 @@ import * as MF from '../magfatture.js';
 import { importoNetto, gruppi, qta } from '../magriconosci.js';
 import { movRow } from './magazzino.js';
 
-const quanti = (n, uno, tanti) => n === 1 ? '1 ' + uno : n + ' ' + tanti;
 const info = x => `${fd(x.data)} · ${esc(x.r.controparte || '')} · ${nf(x.r.quantita, 2)} ${esc(x.r.um || '')} · ${eur(importoNetto(x.r), 2)}`;
 const TIPO = { reso: ' · <b>reso (nota di credito)</b>', prezzo: ' · <b>correzione di prezzo (nota di credito)</b>', carico: '' };
 function riga(x, btns, extra = '') {
@@ -126,7 +125,6 @@ function foglio(k) {
     <label class="fld"><span class="flabel">Parole da cercare nelle fatture</span><input class="inp" id="mfParole" type="text" value="${esc(MF.paroleDa(x.r.descrizione))}" autocomplete="off"><small>Tutte devono esserci nella descrizione. Più nomi: separali con la virgola. Il codice dell'articolo e la descrizione di questo fornitore si ricordano da soli.</small></label>
     <div class="factions"><span class="sp"></span><button class="btn ghost" data-act="close">Annulla</button><button class="btn primary" data-act="mf-salva" data-k="${esc(k)}">${ic(reso ? 'upload' : 'download')}${reso ? 'Scarica' : 'Carica'}</button></div></div>`);
 }
-const val = id => (document.getElementById(id) || {}).value || '';
 
 export async function mfAct(a, b, d) {
   switch (a) {

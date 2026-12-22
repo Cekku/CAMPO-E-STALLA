@@ -5,6 +5,7 @@
 //   Spese varie / PLV: intorno al 25% nella media; oltre il 40% l'azienda è in difficoltà
 import { N } from '../util.js';
 import { righe, cfg, bilancio, calc, DA_CLASSIFICARE } from './dati.js';
+import { r2 } from '../numeri.js';
 
 export const VOCI = {
   Acquisto: [['sv', 'Spesa varia'], ['inv', 'Investimento'], ['aff', 'Affitto di terreni'], ['no', 'Non conta']],
@@ -24,7 +25,6 @@ export function voce(tipo, categoria) {
   return 'sv';
 }
 
-const r2 = v => Math.round(v * 100) / 100;
 /** Tutti i numeri del calcolo per un anno. */
 export function rls(y) {
   const per = new Map();

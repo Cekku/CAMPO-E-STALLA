@@ -51,7 +51,6 @@ export async function conservaRiservato(id, blob, tipo) {
   if (!lsGet(CODA, []).includes(id)) lsSet(CODA, [...lsGet(CODA, []), id]);
   inviaInSospeso();
 }
-export const riservatiDaInviare = () => lsGet(CODA, []).filter(riservato).length;
 /** Controlla una volta se il database ha la cartella riservata dei Conti (versione dello schema 6 o più). */
 export async function provaRiservati() {
   if (stato.riservati !== null) return stato.riservati;

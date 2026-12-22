@@ -3,13 +3,13 @@ import { UI } from '../state.js';
 import { esc, nf, N, $, uid, yearOf, today } from '../util.js';
 import { ic } from '../icons.js';
 import { empty, toast } from '../ui.js';
-import { tabella, bottoniExport, fmtVal } from '../conti/tabelle.js';
+import { tabella, bottoniExport, fmtVal, kpi } from '../conti/tabelle.js';
 import { GRUPPI, anno, anni, perc, conf, salvaConf, scenari, rettifica } from '../conti/regime.js';
+import { leggiNumero } from '../numeri.js';
 
 // numero scritto all'italiana: 150.000 / 150.000,50 / 1234,5 / 1234.56
-const numIt = v => { const t = String(v ?? '').trim().replace(/\s|€/g, ''); if (!t) return 0; if (t.includes(',')) return N(t.replace(/\./g, '').replace(',', '.')); if (/^\d{1,3}(\.\d{3})+$/.test(t)) return N(t.replace(/\./g, '')); return N(t); };
+const numIt = v => leggiNumero(v, { resto: true }) ?? 0;
 const eu = v => (Math.abs(v || 0) < 0.5 ? '0 €' : fmtVal(v, 'eur'));
-const kpi = (l, v, s, cls = '', icn = '') => `<div class="kpi static"><span class="k-l">${icn ? ic(icn) : ''}${esc(l)}</span><span class="k-v sm ${cls}">${v}</span><span class="k-s">${s}</span></div>`;
 const inp = (act, attrs, v, ph = '', w = 90) => `<input class="cell-in" inputmode="decimal" data-act="${act}" ${attrs} value="${esc(v ?? '')}" placeholder="${esc(ph)}" style="max-width:${w}px">`;
 
 export function vRegime() {

@@ -2,7 +2,7 @@
 // Dati e calcoli in js/conti/proprieta.js (raccolta riservata econfig: solo il titolare), mappa in js/proprietamappa.js.
 // Le azioni c-pr… passano da onAct/onChange di views/conti.js (che fanno anche ordinamento ed esportazione delle tabelle).
 import { S, UI } from '../state.js';
-import { esc, nf, fd, plural } from '../util.js';
+import { esc, nf, fd, plural, ordineNumeri as num } from '../util.js';
 import { ic } from '../icons.js';
 import { openSheet, closeSheet, toast, arm, empty, tabs } from '../ui.js';
 import * as store from '../store.js';
@@ -12,9 +12,9 @@ import { togliNulle } from '../pac.js';
 import * as P from '../conti/proprieta.js';
 import * as M from '../proprietamappa.js';
 import { contiVisibili } from './conti.js';
+import { ha } from '../proprietamappa.js';
 
 const RIS = 'Dati personali di terzi presi dalle visure catastali: documento riservato, da non consegnare ad altri.';
-const ha = v => nf(v, 2) + ' ha';
 const ha4 = v => Number(v || 0).toLocaleString('it-IT', { minimumFractionDigits: 4, maximumFractionDigits: 4 }) + ' ha';
 const posto = t => `${t.comune}${t.sezione ? ' sez. ' + t.sezione : ''} · Fg. ${t.foglio} part. ${t.particella}`;
 const kpi = (l, v, s, icn) => `<div class="kpi static"><span class="k-l">${ic(icn)}${esc(l)}</span><span class="k-v sm">${v}</span><span class="k-s">${s}</span></div>`;
@@ -107,7 +107,6 @@ function tabelle(E, f, vista) {
   }
   return out;
 }
-const num = new Intl.Collator('it', { numeric: true });
 /** Righe nell'ordine scelto ("colonna|asc"); chi non ha il dato va in fondo, a parità conta il campo `poi`. */
 export function ordinate(righe, ord, poi) {
   const [k, verso] = ord.split('|'), m = verso === 'desc' ? -1 : 1, vuoto = v => v == null || v === '';

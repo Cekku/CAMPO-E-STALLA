@@ -1,7 +1,7 @@
 // Registro dei trattamenti e quaderno di campagna (QDCA): documento stampabile / PDF, CSV e JSON leggibile dalle macchine
 import { S, get, azienda } from './state.js';
 import { esc, nf, fd, N, addDays, yearOf, byDate, byName, today, okD, fineDi, fdPeriodo } from './util.js';
-import { campoHa, cropOf, colturaOf, colturaAlla, secondoOf, giac, prodottiOp } from './domain.js';
+import { campoHa, colturaOf, colturaAlla, secondoOf, giac, prodottiOp } from './domain.js';
 import { isFitoOp, FITO, operatoreDi, impiegoPer } from './checks.js';
 import { sync } from './store.js';
 import { nativa, stampaHtml } from './nativo.js';

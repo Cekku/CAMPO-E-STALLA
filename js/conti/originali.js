@@ -8,7 +8,8 @@
 // Dal PC lo stesso file si apre dall'archivio con POST /apri e l'impronta.
 import { S } from '../state.js';
 import * as store from '../store.js';
-import { N, today, okD, diff } from '../util.js';
+import { N, today, okD, diff, soloParole as norm, compatto } from '../util.js';
+import { leggiNumero } from '../numeri.js';
 
 export const PRE = 'do-';
 export const idCopia = imp => 'conti/' + imp;
@@ -111,11 +112,9 @@ export async function caricaCatalogo(onPasso = () => { }) {
 export const svuotaCatalogo = () => { CAT.docs = null; };
 
 /* ---------------- abbinamento fra registrazioni e documenti del catalogo ---------------- */
-const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const compatto = s => norm(s).replace(/ /g, '');
 const VUOTE = new Set(['srl', 'spa', 'snc', 'sas', 'ss', 'soc', 'societa', 'coop', 'cooperativa', 'agricola', 'azienda', 'agr', 'di', 'e', 'del', 'della', 'dei', 'and', 'srls', 'sc', 'arl', 'scarl', 'ditta', 'esempio', 'fattura', 'fatt', 'eur', 'pdf', 'xml', 'p7m']);
 const parole = s => new Set(norm(s).split(' ').filter(w => w.length >= 3 && !VUOTE.has(w) && !/^\d+$/.test(w)));
-const importiDi = s => [...String(s || '').matchAll(/(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s?(?:EUR|€)/gi)].map(m => +m[1].replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+const importiDi = s => [...String(s || '').matchAll(/(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s?(?:EUR|€)/gi)].map(m => leggiNumero(m[1]));
 const testoDoc = d => [d.nome_proposto, d.nome_file, d.descrizione].filter(Boolean).join(' ');
 const nomeBase = s => String(s || '').toLowerCase().replace(/\.(pdf|xml|p7m|zip|xlsx?|csv|txt)$/g, '');
 

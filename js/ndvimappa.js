@@ -1,6 +1,6 @@
 // Dati del satellite sulla mappa, solo dentro i campi scelti: un'immagine per campo ritagliata sul confine e la barra con indice, data, valore,
 // legenda e confronto fra due date. map.js dice quali campi (quello toccato o la selezione di più campi) e chiama aggiornaNdvi a ogni cambio.
-import { $, esc, fd, nf, isoOf } from './util.js';
+import { $, esc, fd, nf, isoOf, due as d2 } from './util.js';
 import { S } from './state.js';
 import * as store from './store.js';
 import { ic } from './icons.js';
@@ -11,7 +11,6 @@ import { calcolaZone, allarga, improntaGeom, BORDO, CLASSI } from './zone.js';
 let cx = null, giro = 0, firma = '', strati = new Map(), st = null;
 // scelte della barra: data vuota = l'ultima serena sul campo; anno vuoto = ultimi mesi; cfr = data di confronto; elencoCfr = date di confronto possibili
 const sc = { data: null, anno: null, cfr: null, aperte: false, elencoCfr: null, solo: null };
-const d2 = v => v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const segno = v => (v > 0 ? '+' : '') + d2(v), pc = v => Math.round(v * 100) + '%';
 // «Zone sempre deboli» non è un indice di una data: ha il suo giro (caricaZone) e i risultati nella raccolta `satellite`, record zn-<campo>
 const ZONE = { id: 'zone', nome: 'Zone sempre deboli' };

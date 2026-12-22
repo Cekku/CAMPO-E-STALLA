@@ -3,12 +3,11 @@
 import { S } from '../state.js';
 import * as store from '../store.js';
 import { N, today } from '../util.js';
+import { leggiNumero, r2 } from '../numeri.js';
 
-const r2 = v => Math.round(v * 100) / 100;
 const DATA_RE = /^(\d{2})[/.-](\d{2})[/.-](\d{4})$/;
 const IMP_RE = /^[-+]?\d{1,3}(?:\.\d{3})*,\d{2}$|^[-+]?\d+,\d{2}$/;
 const iso = s => { const m = DATA_RE.exec(s); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
-const numIt = s => { const v = parseFloat(String(s).replace(/[^\d,]/g, '').replace(',', '.')); return isFinite(v) ? v : null; };
 
 /* ---------------- IBAN: correzione degli errori tipici della lettura ottica ---------------- */
 function ibanValido(s) {
@@ -58,7 +57,7 @@ export function movimentiDaParole(pagine) {
       const xImp = (iw.x0 + iw.x1) / 2;
       if (xDare != null && xAvere != null) segno = Math.abs(xImp - xAvere) < Math.abs(xImp - xDare) ? 1 : -1;
       const dopo = r.w.slice(iImp + 1).filter(w => w.text !== '€' && w.x0 > iw.x1 + 4);
-      anc.push({ top: r.top, data: iso(date[0].text), valuta: iso((date[1] || date[0]).text), importo: numIt(iw.text), segno, xImp, xDesc: dopo.length ? dopo[0].x0 : null, riga: r });
+      anc.push({ top: r.top, data: iso(date[0].text), valuta: iso((date[1] || date[0]).text), importo: Math.abs(leggiNumero(iw.text)), segno, xImp, xDesc: dopo.length ? dopo[0].x0 : null, riga: r });
     }
     if (!anc.length) continue;
     // colonna della descrizione: inizio più frequente delle parole a destra degli importi

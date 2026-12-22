@@ -89,7 +89,6 @@ export const VUOTO = 'Vuoto (raccolto)';
 // dell'annata come `secondo: { coltura, varieta, semina, resa, destinazione, uso }`. Tutto il resto dell'app continua a
 // leggere la coltura principale con colturaOf/cropOf; colturaAlla(c, data) dà quella giusta per un giorno preciso.
 export const secondoOf = (c, anno) => { const e = colturaOf(c, anno); return e && e.secondo && e.secondo.coltura ? e.secondo : null; };
-export const coltureAnno = (c, anno) => { const e = colturaOf(c, anno); return e ? [e].concat(secondoOf(c, anno) ? [Object.assign({ anno: e.anno }, e.secondo)] : []) : []; };
 // Una Raccolta chiude la coltura salvo "No" (es. tagli della medica)
 export const chiudeColtura = o => o.tipo === 'Raccolta' && o.chiude !== 'No';
 // Prima Raccolta che chiude la coltura principale in un'annata (anche futura rispetto a oggi, per le date dei registri)

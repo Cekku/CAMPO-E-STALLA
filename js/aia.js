@@ -6,9 +6,10 @@
 //  - "Parametri zootecnici aziendali": andamento mensile della mandria ai controlli
 // I PDF sono prodotti da Microsoft Reporting Services con impaginazione fissa: le colonne si riconoscono dal bordo destro delle parole.
 import { parole } from './conti/pdftext.js';
+import { leggiNumero } from './numeri.js';
 
 const MATR = /^[A-Z]{2}\d{9,13}$/;
-const nIt = s => { if (s === undefined || s === null || s === '') return null; const t = String(s).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); const v = parseFloat(t); return isFinite(v) ? v : null; };
+const nIt = s => leggiNumero(s, { resto: true });
 const dIt = s => { const m = String(s || '').match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null; };
 export const normMatr = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
