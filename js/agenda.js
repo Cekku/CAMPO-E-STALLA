@@ -1,5 +1,5 @@
 // Agenda dei prossimi giorni (campagna e stalla insieme) e controllo del registro dei trattamenti digitale
-import { S, get } from './state.js';
+import { S, UI, get } from './state.js';
 import { esc, fd, fdPeriodo, fineDi, weekday, today, addDays, diff, okD, N, nf, yearOf } from './util.js';
 import { ic } from './icons.js';
 import { capoI, giac, campoInfo, cropOf, nomeCapoLungo } from './domain.js';
@@ -51,11 +51,11 @@ export function agenda(giorni = 14, area = 'tutte') {
   // alimenti delle razioni: giorno in cui finiscono con il consumo di adesso (1.60.0)
   S.prodotti.forEach(p => { const v = previsione(p); if (!v || giac(p) <= 0) return; const d = addDays(T, Math.floor(v.giorni)); if (dentro(d)) add(d, 'magazzino', 'package', 'Finisce · ' + p.nome, 'Con il consumo delle razioni (' + nf(v.cons, v.cons < 10 ? 2 : 0) + ' ' + (p.unita || '') + ' al giorno)', { type: 'prodotto', id: p.id }); });
 
-  // scadenze messe da un documento dell'archivio (solo per il titolare)
-  vociAgenda(T, fine).forEach(x => out.push(x));
+  // scadenze messe da un documento dell'archivio (solo per il titolare). Con l'apertura veloce arrivano insieme ai Conti
+  if (!UI.parziale) vociAgenda(T, fine).forEach(x => out.push(x));
   // contratti di fornitura (disdetta e fine) e preventivi che scadono (Conti → Preventivi e contratti, solo per il titolare)
-  if (contiVisibili()) vociPreventivi(T, fine).forEach(x => out.push(x));
-  if (contiVisibili()) vociPersonale(T, fine).forEach(x => out.push(x));
+  if (!UI.parziale && contiVisibili()) vociPreventivi(T, fine).forEach(x => out.push(x));
+  if (!UI.parziale && contiVisibili()) vociPersonale(T, fine).forEach(x => out.push(x));
 
   const STALLA = ['stalla'];
   const f = area === 'stalla' ? x => STALLA.includes(x.area) || x.area === 'magazzino' : area === 'campagna' ? x => !STALLA.includes(x.area) : () => true;
@@ -79,6 +79,7 @@ export function agendaCard(area, giorni = 14) {
   // attività di campagna fatte oggi: restano visibili, barrate, fino a sera
   const fatte = area === 'stalla' ? [] : S.operazioni.filter(o => o.stato !== 'Pianificata' && o.data === T).map(o => { const c = get('campi', o.campoId); return { data: T, area: 'campi', icn: 'notebook-pen', t: (o.tipo || 'Attività') + (c ? ' · ' + c.nome : ''), s: 'Fatta oggi', go: { edit: 'operazioni', id: o.id }, fatta: true }; });
   if (!items.length && !fatte.length) {
+    if (UI.parziale) return `<section class="card agenda-card"><div class="ag-slim"><span class="spinner"></span><span>Carico le scadenze…</span></div></section>`;
     const btn = area === 'stalla' ? `<button class="btn sm" data-act="new" data-form="eventi">${ic('plus')}Evento</button>` : `<button class="btn sm" data-act="new" data-form="operazioni" data-stato="Pianificata">${ic('plus')}Pianifica</button>`;
     return `<section class="card agenda-card"><div class="ag-slim">${ic('circle-check')}<b>Niente in programma</b><span>nei prossimi ${giorni} giorni</span>${btn}</div></section>`;
   }

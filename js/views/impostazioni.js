@@ -13,6 +13,7 @@ const sceltaDi = m => m.role === 'lettore' ? 'lettore' : m.allegati === false ? 
 const ruoloTxt = m => m.role === 'titolare' ? 'Titolare' : PERMESSI[sceltaDi(m)];
 import { canInstall, isStandalone } from '../install.js';
 import { VERSION } from '../version.js';
+import { avvioVeloce, avvioGuasto } from '../avvio-veloce.js';
 import { contiVisibili } from './conti.js';
 import { RISERVATE } from '../conti/dati.js';
 import { avvisiSection } from '../avvisi.js';
@@ -120,7 +121,7 @@ export function render() {
   <section class="card set"><div class="set-h">${ic('map')}<div><h2>Mappe</h2><p>In Friuli Venezia Giulia lo sfondo è l'ortofoto ufficiale della Regione, la più nitida, con i colori ritoccati per somigliare a Google Maps. Fuori regione sotto c'è il satellite Esri. In Livelli mappa puoi scegliere anche Stradale e Rilievo.</p></div></div></section>
   ${catastoSection()}
   ${cloudSection()}
-  <section class="card set"><div class="set-h">${ic('smartphone')}<div><h2>App sul telefono</h2><p>${isStandalone() ? 'Stai usando l\'app installata. Funziona anche senza rete: le modifiche si sincronizzano al ritorno della connessione.' : 'Installala sulla schermata Home: si apre a schermo intero e funziona anche in campagna senza rete.'}</p></div></div>${canInstall() ? `<button class="btn primary" data-act="install">${ic('download')}Installa l'app</button>` : ''}<div class="btns"><button class="btn" data-act="cercaAgg">${ic('refresh-cw')}Cerca aggiornamenti</button></div><p class="muted small">Versione ${VERSION}</p></section>
+  <section class="card set"><div class="set-h">${ic('smartphone')}<div><h2>App sul telefono</h2><p>${isStandalone() ? 'Stai usando l\'app installata. Funziona anche senza rete: le modifiche si sincronizzano al ritorno della connessione.' : 'Installala sulla schermata Home: si apre a schermo intero e funziona anche in campagna senza rete.'}</p></div></div>${canInstall() ? `<button class="btn primary" data-act="install">${ic('download')}Installa l'app</button>` : ''}<div class="btns"><button class="btn" data-act="cercaAgg">${ic('refresh-cw')}Cerca aggiornamenti</button></div>${contiVisibili() ? `<label class="chk"><input type="checkbox" data-act="avvioVeloce"${avvioVeloce() ? ' checked' : ''}> Apertura veloce (in prova, solo su questo dispositivo)</label><p class="muted small">${avvioGuasto() ? 'Si è spenta da sola: una lettura dei dati non è riuscita. Dillo a chi segue l\'app prima di riaccenderla.' : 'Mostra subito campagna e stalla; i Conti arrivano un attimo dopo.'}</p>` : ''}<p class="muted small">Versione ${VERSION}</p></section>
   <section class="card set" id="datiSez"><div class="set-h">${ic('history')}<div><h2>Dati</h2><p>Copia di sicurezza completa in un file, da conservare o da caricare su un altro dispositivo.</p></div></div>
     ${statoDati()}
     <div class="btns"><button class="btn" data-act="backup">${ic('download')}Scarica copia</button><label class="btn">${ic('file-up')}Carica copia<input type="file" accept=".json,application/json" data-act="restore" hidden></label></div>

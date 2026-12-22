@@ -9,7 +9,7 @@ Questo file si rilegge a ogni chat: qui solo quello che vale per tutto il proget
 
 - Repository: `github.com/Cekku/CAMPO-E-STALLA` (ramo `main`; il ramo `conti` è tenuto allineato a `main` con `git branch -f conti main && git push -f origin conti`).
 - Pubblicazione: **GitHub Pages** (https://cekku.github.io/CAMPO-E-STALLA/) da GitHub Actions dopo le prove automatiche (`.github/workflows/pubblica.yml`): se una prova non passa il sito resta com'era. Il sito ha `noindex` e `robots.txt`: non deve comparire sui motori di ricerca.
-- Versione attuale: **1.99.4** (`js/version.js`) — a ogni rilascio aggiornare `js/version.js` e `VERSION` in `sw.js` (es. `ces-1.8.0`), e aggiungere i file nuovi alla lista `SHELL` del service worker. **Ogni modifica ai file del sito va con un cambio di versione**, altrimenti non arriva a nessuno (l'app si apre dalla copia). Lo controlla `.githooks/controlla-versione.py` (pre-commit, attivo con `git config core.hooksPath .githooks`): ferma il commit se manca il cambio di `VERSION`, se `version.js` e `sw.js` non sono uguali, se un file `js/` non è in `SHELL` o se cambia una libreria fuori da `SHELL` senza cambiare `LIB_CACHE`. Per un commit di soli commenti: `CES_SENZA_VERSIONE=1 git commit …`.
+- Versione attuale: **1.100.2** (`js/version.js`) — a ogni rilascio aggiornare `js/version.js` e `VERSION` in `sw.js` (es. `ces-1.8.0`), e aggiungere i file nuovi alla lista `SHELL` del service worker. **Ogni modifica ai file del sito va con un cambio di versione**, altrimenti non arriva a nessuno (l'app si apre dalla copia). Lo controlla `.githooks/controlla-versione.py` (pre-commit, attivo con `git config core.hooksPath .githooks`): ferma il commit se manca il cambio di `VERSION`, se `version.js` e `sw.js` non sono uguali, se un file `js/` non è in `SHELL` o se cambia una libreria fuori da `SHELL` senza cambiare `LIB_CACHE`. Per un commit di soli commenti: `CES_SENZA_VERSIONE=1 git commit …`.
 - Lingua dell'interfaccia e dei testi: **italiano semplice**, rivolto a un agricoltore, niente gergo tecnico.
 
 ## Architettura
@@ -33,6 +33,7 @@ Le note lunghe di ogni area sono in `.claude/rules/`: ognuna si carica da sola q
 | Interfaccia | `interfaccia.md` | stile Quaderno, menu, dashboard e agenda |
 | Codice comune | `codice-comune.md` | lettura dei numeri, arrotondamenti, testi e pezzi di pagina da riusare (non riscriverli) |
 | Service worker | `service-worker.md` | copia dell'app, arrivo delle versioni nuove, prove sul PC |
+| Apertura veloce | `avvio-veloce.md` | lettura in due tempi, cancello dei Conti, interruttore di prova, come provarla |
 | Mappa e catasto | `mappa-catasto.md` | confini, catasto, PAC, colture, divisione dei campi, satellite, zone deboli |
 | Chiedi | `chiedi.md` | chat con Claude e IA sul PC |
 | Mezzi e 3D | `mezzi-3d.md` | libretto dei trattori, stalla in 3D |

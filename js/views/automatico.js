@@ -96,6 +96,7 @@ export function render() {
 export function autoCard() {
   const n = A.numeroDubbi(); const st = A.STATO;
   if (!A.visibili().length) return '';
+  if (UI.parziale) return `<section class="card corpo au-card"><div class="card-h"><h2>${ic('zap')}Automatico</h2></div><div class="au-st"><span class="spinner"></span><span><b>Carico i dati…</b></span></div></section>`;
   return `<section class="card corpo au-card"><div class="card-h"><h2>${ic('zap')}Automatico</h2><button class="btn sm ghost" data-act="nav" data-tab="automatico">Apri</button></div>
   <div class="au-st${st.attivo ? ' busy' : ''}">${st.attivo ? '<span class="spinner"></span>' : ic(n ? 'list-checks' : 'circle-check')}<span><b>${st.attivo ? 'Sto lavorando' + (st.corrente ? ': ' + esc(st.corrente) : '') : n ? n + (n === 1 ? ' dato da controllare' : ' dati da controllare') : 'Niente da controllare'}</b><small>Ultimo giro: ${esc(st.ultimo ? ora(st.ultimo) : 'non ancora')}</small></span>${n && !st.attivo ? `<button class="btn sm" data-act="nav" data-tab="automatico">Controlla</button>` : ''}</div></section>`;
 }

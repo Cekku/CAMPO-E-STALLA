@@ -22,6 +22,7 @@ import * as MAP from './map.js';
 import { promptInstall, canInstall } from './install.js';
 import { nativa, pc, alTastoIndietro, controllaAggiornamento } from './nativo.js';
 import { VERSION } from './version.js';
+import { cancello, mostrabile, setAvvioVeloce } from './avvio-veloce.js';
 import { firmaSync, segna, salvata, daSalvare, dimentica, ricorda, prendi, rimetti } from './ridisegno.js';
 import { exampleRows } from './esempi.js';
 import { stampaRegistro, registroJSON, registroHTML, righeTrattamenti, scarica } from './registro.js';
@@ -136,7 +137,7 @@ function syncInfo() {
 }
 // Pulsante del Centro automatico nella barra in alto: numero dei dati da controllare (sul telefono solo se ce ne sono)
 function autoPill() {
-  const el = $('#autoBtn'); if (!el) return; const n = numeroDubbi();
+  const el = $('#autoBtn'); if (!el || UI.parziale) return; const n = numeroDubbi();
   const t = CENTRO.attivo ? 'Automatico: sto lavorando' : n ? 'Automatico: ' + n + ' da controllare' : 'Automatico';
   el.innerHTML = ic('zap') + (n ? `<i class="badge">${n > 99 ? '99+' : n}</i>` : '');
   el.classList.toggle('vuoto', !n && !CENTRO.attivo); el.classList.toggle('busy', CENTRO.attivo);
@@ -169,7 +170,7 @@ function drawerHTML() {
   const a = azienda(), ha = sum(S.campi, campoHa), g = UI.tab === 'guida' ? null : schedaDi(UI.tab, UI.sub[UI.tab], UI.area);
   const nAl = allAlerts().filter(x => UI.area === 'stalla' ? ['stalla', 'latte', 'magazzino'].includes(x.area) : x.area !== 'stalla' && x.area !== 'latte').length;
   const aree = [['campagna', 'sprout', 'Campagna'], ['stalla', 'cow', 'Stalla'], ...(contiVisibili() ? [['conti', 'wallet', 'Conti'], ['archivio', 'book-open', 'Archivio']] : []), ['notizie', 'newspaper', 'Notizie']];
-  const sottotitolo = UI.area === 'stalla' ? S.capi.filter(c => capoI(c).stato !== 'Uscita').length + ' capi · Stalla' : UI.area === 'conti' ? S.fatture.length + ' fatture · Conti' : UI.area === 'archivio' ? 'Documenti sul PC · Archivio' : UI.area === 'notizie' ? 'Rassegna e prezzi · Notizie' : nf(ha, 2) + ' ha · Campagna';
+  const sottotitolo = UI.area === 'stalla' ? S.capi.filter(c => capoI(c).stato !== 'Uscita').length + ' capi · Stalla' : UI.area === 'conti' ? (UI.parziale ? '' : S.fatture.length + ' fatture · ') + 'Conti' : UI.area === 'archivio' ? 'Documenti sul PC · Archivio' : UI.area === 'notizie' ? 'Rassegna e prezzi · Notizie' : nf(ha, 2) + ' ha · Campagna';
   return `<div class="dr-head"><img src="icons/icon-192.png" alt="" width="44" height="44"><div><b>${esc(a.nome || (sync.farm && sync.farm.name) || 'La tua azienda')}</b><span>${sottotitolo}</span></div></div>
   <button class="dr-user" data-act="nav" data-tab="impostazioni">${rigaUtente()}</button>
   <div class="dr-tiles"><button data-act="syncTile">${ic('refresh-cw')}<span>Sincronizza</span></button><button data-act="nav" data-tab="oggi">${ic('triangle-alert')}<span>Avvisi</span>${nAl ? `<i class="badge">${nAl}</i>` : ''}</button><button data-act="exportSheet">${ic('download')}<span>Esporta</span></button></div>
@@ -250,7 +251,7 @@ function render() {
   const foto = prendi($('#view'), document.activeElement), pag = JSON.stringify([UI.area, UI.tab, UI.sub[UI.tab], UI.detail, UI.anno]), stessa = pag === pagina;
   pagina = pag; rimandato = false; disegnata = Date.now();
   let r;
-  if (!UI.loaded) r = { title: '', html: '<div class="loading"><span class="spinner"></span>Carico i dati…</div>' };
+  if (!mostrabile()) r = { title: '', html: '<div class="loading"><span class="spinner"></span>Carico i dati…</div>' };
   else r = (VIEWS[UI.tab] || vOggi)();
   const t = UI.detail || UI.tab === 'conti' || UI.tab === 'archivio' || UI.tab === 'notizie' ? r.title : (UI.tab === 'oggi' && UI.area === 'stalla' ? 'Stalla' : TITLES[UI.tab] || r.title);
   $('#abTitle').textContent = t;
@@ -666,6 +667,7 @@ document.addEventListener('change', e => {
   if (t.dataset.act && t.dataset.act.startsWith('nz-')) return nzAct(t.dataset.act, t, t.dataset).catch(err => nonRiuscita(err));
   if (t.dataset.act && t.dataset.act.startsWith('av-')) return avAct(t.dataset.act, t, t.dataset).catch(err => nonRiuscita(err));
   if (t.dataset.act === 'authTab') { authUI.tab = t.value; return render(); }
+  if (t.dataset.act === 'avvioVeloce') { setAvvioVeloce(t.checked); toast(t.checked ? 'Apertura veloce accesa su questo dispositivo: vale dalla prossima apertura' : 'Apertura veloce spenta su questo dispositivo'); return render(); }
   if (t.dataset.act === 'tema') { setTema(t.value); return; }
   if (t.dataset.act === 'memberRole') { store.setMemberRole(t.dataset.id, t.value).then(() => toast('Permessi aggiornati')).catch(err => toast(traduci(err), 'err')).finally(() => render()); return; }
   if (t.dataset.act === 'view') { UI.view = t.dataset.v; saveUI(); return render(); }
@@ -774,6 +776,7 @@ function pagineChat() {
   const q = new URLSearchParams(location.search).get('azione');
   render();
   initFito();
+  cancello(store.tutto, toast);
   store.initStore().then(() => { if (q === 'operazione') startWizard(); else if (q === 'latte') openEdit('latte'); else if (q === 'evento') openEdit('eventi'); avviaCentro(); avviaAvvisi(); });
   window.addEventListener('online', () => { syncPill(); schedule(); });
   window.addEventListener('offline', () => { syncPill(); schedule(); });

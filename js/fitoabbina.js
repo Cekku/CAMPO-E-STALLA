@@ -12,7 +12,7 @@ let firma = '', inCorso = false, attesa = null;
 const riprova = () => { if (!attesa) attesa = setTimeout(() => { attesa = null; abbinaFitoSeServe(); }, 5000); return 0; };
 export async function abbinaFitoSeServe() {
   if (inCorso || !fitoMeta.n || store.soloLettura()) return 0;
-  if (!UI.loaded || (store.sync.farm && (store.sync.status !== 'ok' || store.sync.pending))) return riprova(); // prima i dati dell'azienda
+  if (!UI.loaded || UI.parziale || (store.sync.farm && (store.sync.status !== 'ok' || store.sync.pending))) return riprova(); // prima i dati dell'azienda
   const da = S.prodotti.filter(p => FITO.includes(p.categoria) && !String(p.nReg || '').trim() && !p.nRegAuto);
   const f = fitoMeta.versione + '|' + fitoMeta.n + '|' + da.map(p => p.id + ':' + p.nome).join(',');
   if (f === firma) return 0;

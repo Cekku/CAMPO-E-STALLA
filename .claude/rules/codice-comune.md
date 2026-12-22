@@ -23,7 +23,7 @@ Prima di scrivere una piccola funzione, guardare se c'è già qui.
 - Uguali solo in apparenza, lasciate doppie: `recDi`/`record` e `tutti`/`originali` (prefissi diversi), `setRender`, `adatta` e `sospendi` del 3D (stato del loro file).
 - Risultati cambiati rispetto a prima (solo casi in cui prima era sbagliato): "0.500 KG" in una descrizione era 500 kg, ora 0,5; "1.500" scritto a mano come importo di un pagamento, o come testo in un elenco fatture, era 1,5, ora 1500; "1.234.50" ora 1234,50; il meno in coda o le parentesi ("12-", "(12,00)") ora valgono anche nelle caselle scritte a mano, nell'elenco fatture e nei report della stalla; un testo senza numero in "Valuta un terreno" lascia vuoto invece di salvare 0.
 
-## Filtri ed elenchi lunghi: `js/filtri.js` (fase 6 del piano, 22/12/2026, approvata da Marco sulle immagini)
+## Filtri ed elenchi lunghi: `js/filtri.js` (1.100.2, fase 6 del piano, 22/12/2026, approvata da Marco sulle immagini)
 
 - **Filtri dietro un pulsante sul telefono** (fino a 640 px): `<div class="toolbar ${barraFiltri('x_aperti')}">` con ricerca, `bottoneFiltri('x_aperti', quanti)` e `<div class="fi-piu">` con tendine e chip. Sul computer `.fi-piu` è `display: contents` e si vede tutto. Usati in Fatture, Prodotti, Mandria, Campi, Attività, Magazzino, Note: una barra nuova con più di due filtri va fatta così.
 - **Elenchi a pezzi**: `aPezzi(lista, 'campo di UI.f', passo, nome)` dà `vista` e il pulsante `altri`. Mandria 50 capi, Campi 24 per gruppo (sul telefono da 45 a 8 e da 28 a 10 schermate). Si taglia dopo ricerca e filtri. Le tabelle dei Conti hanno il loro taglio in `tabella()`.
