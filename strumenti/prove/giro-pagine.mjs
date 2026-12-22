@@ -78,7 +78,8 @@ async function avviaServer() {
 
 async function avviaBrowser(eseguibile) {
   profilo = mkdtempSync(join(tmpdir(), 'ces-giro-'));
-  const b = spawn(eseguibile, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profilo}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-features=Translate', ...(AZIENDA ? ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] : []), 'about:blank'], { stdio: 'ignore', windowsHide: true });
+  // --enable-unsafe-swiftshader: le macchine di GitHub non hanno scheda grafica e Chrome non disegna più il 3D da solo senza (pagina Progetto); solo con le pagine nostre sul server locale
+  const b = spawn(eseguibile, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profilo}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-features=Translate', ...(AZIENDA ? ['--enable-unsafe-swiftshader', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] : []), 'about:blank'], { stdio: 'ignore', windowsHide: true });
   aperti.push(b);
   const f = join(profilo, 'DevToolsActivePort');
   for (let i = 0; i < 100 && !existsSync(f); i++) await pausa(150);
