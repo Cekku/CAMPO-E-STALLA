@@ -30,3 +30,6 @@ strumenti/fitosanitari/etichette-indice.json
 
 # strumenti per le prove (npm ci): TypeScript per il controllo dei tipi
 node_modules/
+
+# sito di prova preparato da strumenti/sito-prova/prepara.mjs
+/_sito-prova/
