@@ -100,7 +100,7 @@ function tabelle(E, f, vista) {
     if (!/^\w+\|(asc|desc)$/.test(UI.f['ts_' + id] || '')) UI.f['ts_' + id] = ORDINI[id][0][0];
     const righe = ordinate(D[id].rows, UI.f['ts_' + id], id === 'pr_elenco' ? 'nome' : 'rif');
     if (id === (vista === 'terreni' ? 'pr_terreni' : 'pr_elenco')) {
-      out = !righe.length ? '<p class="muted pad-x">Nessun terreno con questi filtri.</p>' : innerWidth >= 900 ? tabella(id, Object.assign({}, D[id], { rows: righe.slice(0, quanti) }))
+      out = !righe.length ? '<p class="muted pad-x">Nessun terreno con questi filtri.</p>' : innerWidth >= 900 ? tabella(id, Object.assign({}, D[id], { tutte: true, rows: righe.slice(0, quanti) }))
         : `<div class="list flat pr-lista">${righe.slice(0, quanti).map(id === 'pr_elenco' ? rigaTit : rigaTer).join('')}</div>`;
     }
     registro.set(id, Object.assign({}, D[id], { rows: righe }));   // l'esportazione prende tutte le righe, non solo quelle mostrate

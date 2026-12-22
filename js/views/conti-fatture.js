@@ -92,15 +92,14 @@ export function vFatture() {
   if (UI.f.cf_stato === 'daconf') corpo = vistaConferma(fs);
   else if (vista === 'righe') corpo = registroRighe(fs);
   else {
-    const LIM = UI.f.cf_lim || 200;
     corpo = tabella('fatt', {
       title: 'Registro delle fatture ' + (UI.f.cf_anni === 'tutti' ? '' : UI.anno), sheet: 'Fatture', sub: tipoNome(tipoF()),
       cols: [{ k: 'data', h: 'Data', fmt: 'date' }, { k: 'tipo', h: 'Tipo', cls: 'nw' }, { k: 'controparte', h: 'Controparte', cls: 'w', html: f => `${esc(f.controparte)}<span class="sub">${esc(f.piva || '')}</span>` }, { k: 'numero', h: 'Numero', cls: 'nw' }, { k: 'tipoDoc', h: 'Doc.' },
         { k: 'imponibile', h: 'Imponibile', fmt: 'eur2' }, { k: 'iva', h: 'IVA', fmt: 'eur2' }, { k: 'totale', h: 'Totale', fmt: 'eur2' }, { k: 'statoPag', h: 'In banca', html: f => statoHtml(f), x: f => f.statoPag }, { k: 'nr', h: 'Righe', fmt: 'int' }, { k: 'controllo', h: 'Controllo', html: f => ok(f) ? `<span class="esito ok">${ic('circle-check')}OK</span>` : `<span class="esito ko">${ic('triangle-alert')}${esc(f.controllo)}</span>` }, { k: 'pagamento', h: 'Pagamento', cls: 'clip' }, { k: 'scadenza', h: 'Scadenza', fmt: 'date' }, { k: 'file', h: 'File', cls: 'clip', html: f => `<span class="sub">${esc(f.file || '')}</span>` }],
-      rows: fs.slice(0, UI.f.cf_tutte ? 1e9 : LIM).map(f => { const st = statoPagamento(f); return Object.assign({ nr: (f.righe || []).length, _cls: 'click', statoPag: st.stato === 'pagata' ? 'pagata il ' + fd((f.pagamentiBanca || []).map(p => p.data).sort().pop()) : st.stato === 'in parte' ? `in parte (${fmtVal(st.pagato, 'eur2')})` : '' }, f); }),
+      rows: fs.map(f => { const st = statoPagamento(f); return Object.assign({ nr: (f.righe || []).length, _cls: 'click', statoPag: st.stato === 'pagata' ? 'pagata il ' + fd((f.pagamentiBanca || []).map(p => p.data).sort().pop()) : st.stato === 'in parte' ? `in parte (${fmtVal(st.pagato, 'eur2')})` : '' }, f); }),
       tot: { data: 'Totale', imponibile: tot('imponibile'), iva: tot('iva'), totale: tot('totale'), nr: fs.reduce((t, f) => t + (f.righe || []).length, 0) },
       rowAttr: f => `data-act="c-fatt" data-id="${f.id}"`, freeze: 1,
-    }) + (fs.length > LIM && !UI.f.cf_tutte ? `<button class="more-btn" data-act="chip" data-f="cf_tutte" data-v="1">Mostra tutte le ${fs.length} fatture</button>` : '');
+    });
   }
   const tutteR = righe(); const nRighe = tutteR.filter(r => r.categoria === DA_CLASSIFICARE).length;
   const nIa = S.fatture.reduce((t, f) => t + (f.righe || []).filter(r => r.catAuto === 'ia' && !r.catManuale).length, 0);
@@ -209,7 +208,7 @@ export function schedaProdotto(key, tipo) {
   const rs = righe().filter(r => !r.rett && r.tipo === tipo && chiaveProd(r) === key).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
   if (!rs.length) return;
   const pts = rs.filter(r => r.quantita && r.importo);
-  const tab = tabella('prodstor', { title: 'Storico ' + rs[rs.length - 1].descrizione, cols: [{ k: 'data', h: 'Data', fmt: 'date' }, { k: 'numero', h: 'Fattura' }, { k: 'controparte', h: tipo === 'Vendita' ? 'Cliente' : 'Fornitore' }, { k: 'quantita', h: 'Quantità', fmt: 'qta' }, { k: 'um', h: 'UM' }, { k: 'prezzo', h: 'Prezzo', fmt: 'eur4' }, { k: 'sconto', h: 'Sconto' }, { k: 'pn', h: 'Prezzo netto', fmt: 'eur4' }, { k: 'importo', h: 'Importo', fmt: 'eur2' }], rows: rs.map(r => Object.assign({ pn: r.quantita ? r.importo / r.quantita : null }, r)), sort: false });
+  const tab = tabella('prodstor', { tutte: true, title: 'Storico ' + rs[rs.length - 1].descrizione, cols: [{ k: 'data', h: 'Data', fmt: 'date' }, { k: 'numero', h: 'Fattura' }, { k: 'controparte', h: tipo === 'Vendita' ? 'Cliente' : 'Fornitore' }, { k: 'quantita', h: 'Quantità', fmt: 'qta' }, { k: 'um', h: 'UM' }, { k: 'prezzo', h: 'Prezzo', fmt: 'eur4' }, { k: 'sconto', h: 'Sconto' }, { k: 'pn', h: 'Prezzo netto', fmt: 'eur4' }, { k: 'importo', h: 'Importo', fmt: 'eur2' }], rows: rs.map(r => Object.assign({ pn: r.quantita ? r.importo / r.quantita : null }, r)), sort: false });
   openSheet(rs[rs.length - 1].descrizione, `${pts.length > 1 ? `<section class="card"><div class="card-h"><h2>${ic('chart-line')}Prezzo netto unitario</h2></div>${linee(pts.map(r => fd(r.data)), [{ name: 'Prezzo netto', values: pts.map(r => r.importo / r.quantita), color: tipo === 'Vendita' ? COL.ven : COL.acq }], { fmt: v => nf(v, 2), unit: '€' })}</section>` : ''}<section class="card" style="margin-top:12px"><div class="card-h"><h2>${rs.length} ${rs.length === 1 ? 'riga' : 'righe'}</h2>${bottoniExport(['prodstor'], 'Storico prodotto')}</div>${tab}</section>`, { wide: true, sub: [rs[0].codice, rs[0].controparte, rs[rs.length - 1].categoria].filter(Boolean).join(' · ') });
 }
 

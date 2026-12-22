@@ -7,7 +7,7 @@ import { sync } from '../store.js';
 import { toast, closeSheet, arm, tabs, openSheet } from '../ui.js';
 import { fatture, righe, regole, cfg, pivaPropria, anniFatture, anniBilancio, calc, ind, parametri, bilancio, DA_CLASSIFICARE, salvaCfg, letturaOk as ok } from '../conti/dati.js';
 import { REGOLE_PREDEFINITE } from '../conti/regole.js';
-import { tabella, ordina, esporta, fmtVal } from '../conti/tabelle.js';
+import { tabella, ordina, primeRighe, mostraAltre, esporta, fmtVal } from '../conti/tabelle.js';
 import { colonne, barre, torta, PALETTE, COL } from '../conti/grafici.js';
 import { vFatture, vControparti, vProdotti, vCategorie, vMensile, vLatte, schedaFattura, schedaProdotto, mensili, MESI, datalistCat, IA, daConfermare } from './conti-fatture.js';
 import { vCE, vSP, vCespiti, vIndici, vAnalisi, vIva, vControlli } from './conti-bilancio.js';
@@ -207,16 +207,18 @@ async function caricaElenco(file) {
 /* ---------------- regole ---------------- */
 function vRegole() {
   const reg = regole(); const piva = pivaPropria(); const q = (UI.f.rg_q || '').toLowerCase().trim();
+  if (q) mostraAltre('regole', true);   // cercando si disegnano tutte: così una regola cambiata e non salvata non sparisce quando si toglie la ricerca
+  const { vis, altre } = primeRighe('regole', reg);
   const nc = new Map(); righe().forEach(r => nc.set(r.categoria, (nc.get(r.categoria) || 0) + 1));
   return `<section class="card"><div class="card-h"><h2>${ic('building-2')}Partita IVA dell'azienda</h2></div><div class="pad-x" style="padding-bottom:16px"><p class="muted small">Serve a distinguere le fatture di vendita (emesse dall'azienda) da quelle di acquisto.</p><div class="toolbar"><input class="inp" id="c_piva" inputmode="numeric" value="${esc(piva)}" placeholder="11 cifre" style="max-width:200px"><button class="btn sm" data-act="c-piva">${ic('check')}Salva e ricalcola</button></div></div></section>
   <section class="card"><div class="card-h"><h2>${ic('list-checks')}Regole delle categorie</h2><span class="count">${reg.length}</span></div>
   <p class="muted small pad-x">Le regole si applicano dall'alto verso il basso: vince la prima che corrisponde. La parola chiave si cerca all'inizio delle parole della descrizione (tra virgolette, per esempio "CANE", solo come parola intera); il nome della controparte, se indicato, deve comparire nel fornitore o cliente. Tipo vuoto = vale per acquisti e vendite.</p>
   <div class="toolbar pad-x"><div class="search">${ic('search')}<input class="inp" id="rgq" data-filter="rg_q" placeholder="Cerca tra le regole" value="${esc(UI.f.rg_q || '')}" autocomplete="off"></div></div>
-  <form id="regForm" class="tablewrap etab"><table><thead><tr><th class="t">#</th><th class="t">Parola chiave</th><th class="t">Fornitore o cliente</th><th class="t">Categoria</th><th class="t">Tipo</th><th class="t"></th></tr></thead><tbody>${reg.map((r, i) => `<tr data-i="${i}"${q && !r.join(' ').toLowerCase().includes(q) ? ' hidden' : ''}><td class="t">${i + 1}</td><td class="t"><input class="cell-in wide" name="kw" value="${esc(r[0])}"></td><td class="t"><input class="cell-in wide" name="fo" value="${esc(r[1])}"></td><td class="t"><input class="cell-in wide" name="cat" list="dlcat-${r[3] || 'Acquisto'}" value="${esc(r[2])}"></td><td class="t"><select class="cell-in" name="tp"><option value=""${!r[3] ? ' selected' : ''}>Entrambi</option><option${r[3] === 'Acquisto' ? ' selected' : ''}>Acquisto</option><option${r[3] === 'Vendita' ? ' selected' : ''}>Vendita</option></select></td><td class="t" style="white-space:nowrap"><button type="button" class="iconbtn" data-act="c-regMove" data-i="${i}" data-d="-1" aria-label="Su">${ic('chevron-left', 'rot90')}</button><button type="button" class="iconbtn" data-act="c-regMove" data-i="${i}" data-d="1" aria-label="Giù">${ic('chevron-right', 'rot90')}</button><button type="button" class="iconbtn" data-act="c-regDel" data-i="${i}" aria-label="Elimina">${ic('trash-2')}</button></td></tr>`).join('')}</tbody></table></form>
+  <form id="regForm" class="tablewrap etab"><table><thead><tr><th class="t">#</th><th class="t">Parola chiave</th><th class="t">Fornitore o cliente</th><th class="t">Categoria</th><th class="t">Tipo</th><th class="t"></th></tr></thead><tbody>${vis.map((r, i) => `<tr data-i="${i}"${q && !r.join(' ').toLowerCase().includes(q) ? ' hidden' : ''}><td class="t">${i + 1}</td><td class="t"><input class="cell-in wide" name="kw" value="${esc(r[0])}"></td><td class="t"><input class="cell-in wide" name="fo" value="${esc(r[1])}"></td><td class="t"><input class="cell-in wide" name="cat" list="dlcat-${r[3] || 'Acquisto'}" value="${esc(r[2])}"></td><td class="t"><select class="cell-in" name="tp"><option value=""${!r[3] ? ' selected' : ''}>Entrambi</option><option${r[3] === 'Acquisto' ? ' selected' : ''}>Acquisto</option><option${r[3] === 'Vendita' ? ' selected' : ''}>Vendita</option></select></td><td class="t" style="white-space:nowrap"><button type="button" class="iconbtn" data-act="c-regMove" data-i="${i}" data-d="-1" aria-label="Su">${ic('chevron-left', 'rot90')}</button><button type="button" class="iconbtn" data-act="c-regMove" data-i="${i}" data-d="1" aria-label="Giù">${ic('chevron-right', 'rot90')}</button><button type="button" class="iconbtn" data-act="c-regDel" data-i="${i}" aria-label="Elimina">${ic('trash-2')}</button></td></tr>`).join('')}</tbody></table></form>${altre}
   <div class="factions pad-x" style="padding-bottom:16px"><button class="btn sm ghost" data-act="c-regAdd">${ic('plus')}Aggiungi regola</button><button class="btn sm ghost" data-act="c-regReset">${ic('rotate-ccw')}Ripristina le predefinite</button><span class="sp"></span><button class="btn sm" data-act="c-regSave">${ic('check')}Salva</button><button class="btn sm primary" data-act="c-regApply">${ic('refresh-cw')}Salva e riapplica a tutte le righe</button></div></section>
   <section class="card"><div class="card-h"><h2>Categorie usate</h2></div>${tabella('catuse', { title: 'Categorie usate', cols: [{ k: 'c', h: 'Categoria' }, { k: 'n', h: 'Righe', fmt: 'int' }], rows: [...nc.entries()].map(([c, n]) => ({ c, n })).sort((a, b) => b.n - a.n) })}</section>${datalistCat()}`;
 }
-function leggiRegole() { return $$('#regForm tbody tr').map(tr => [tr.querySelector('[name=kw]').value.trim(), tr.querySelector('[name=fo]').value.trim(), tr.querySelector('[name=cat]').value.trim(), tr.querySelector('[name=tp]').value]).filter(r => r[2] && (r[0] || r[1])); }
+const leggiRegole = () => leggiRegoleConVuote().filter(r => r[2] && (r[0] || r[1]));
 
 /* ---------------- esportazione completa ---------------- */
 export async function esportaTutto(y) {
@@ -309,6 +311,7 @@ export async function onAct(a, b, d) {
   if (/^c-pr[A-Z]/.test(a)) return proprietaAct(a, b, d, rerender);
   switch (a) {
     case 'tsort': ordina(d.id, d.k); return rerender();
+    case 'c-tAltre': mostraAltre(d.id, !!d.tutte); return rerender();
     case 'texp': try { await esporta(d.ids.split(','), d.nome, d.fmt); } catch (e) { toast(e.message, 'err'); } return;
     case 'c-go': UI.tab = 'conti'; UI.sub.conti = d.sub; UI.detail = null; if (d.f) UI.f[d.f] = d.v; rerender(); return window.scrollTo(0, 0);
     case 'c-fatt': return schedaFattura(d.id);
@@ -359,7 +362,12 @@ export async function onAct(a, b, d) {
     case 'c-regReset': return arm(b, 'Conferma: torna alle predefinite', async () => { await salvaCfg({ regole: REGOLE_PREDEFINITE.map(r => [...r]) }); toast('Regole predefinite ripristinate'); });
   }
 }
-function leggiRegoleConVuote() { return $$('#regForm tbody tr').map(tr => [tr.querySelector('[name=kw]').value.trim(), tr.querySelector('[name=fo]').value.trim(), tr.querySelector('[name=cat]').value.trim(), tr.querySelector('[name=tp]').value]); }
+/** Le regole come sono scritte nella pagina; quelle non ancora disegnate ("Mostra altre") restano come sono salvate. */
+function leggiRegoleConVuote() {
+  const r = regole().map(x => [0, 1, 2, 3].map(k => String(x[k] || '').trim()));
+  for (const tr of $$('#regForm tbody tr')) r[+tr.dataset.i] = ['kw', 'fo', 'cat', 'tp'].map(n => tr.querySelector(`[name=${n}]`).value.trim());
+  return r;
+}
 
 export async function onChange(t) {
   const a = t.dataset.act;
