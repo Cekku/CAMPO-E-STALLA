@@ -19,9 +19,11 @@ const { chromium } = createRequire(process.env.PLAYWRIGHT_DA || import.meta.url)
 
 const cartelle = process.argv.slice(2).filter(x => !x.startsWith('--')).map(x => resolve(x));
 if (cartelle.length !== 2) { console.error('Servono due cartelle: prima e dopo'); process.exit(2); }
+// --senza-pagine salta il giro delle pagine e fa il resto
 // --parte=1/4 fa solo un quarto dei gesti: quattro parti insieme, in quattro processi, finiscono molto prima
 const [PARTE, PARTI] = ((process.argv.find(x => x.startsWith('--parte=')) || '--parte=1/1').slice(8)).split('/').map(Number); let turno = 0;
 const tocca = () => turno++ % PARTI === PARTE - 1;
+const SOLO3 = process.argv.includes('--solo-tasti');   // solo esportazioni, caselle, moduli e tasti
 const TELEFONO = process.argv.includes('--telefono'), PER_AZIONE = Math.ceil(4 / PARTI), MAX_DIVERSI = 40;
 const USCITA = (process.argv.find(x => x.startsWith('--out=')) || '').slice(6);
 const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -55,13 +57,14 @@ const SEME = oggi => {
   window.open = u => { window.__scaricati.push(Promise.resolve(['finestra', String(u)])); return null; };
   window.print = () => window.__scaricati.push(Promise.resolve(['stampa']));
 };
+// gli errori dell'app si salvano uno al minuto: quanti ce ne sono dipende dal momento (i messaggi della console invece si confrontano)
 const FOTO = async () => {
-  const pul = t => t.replace(/\b1\.\d{2,3}\.\d+\b/g, 'VERSIONE').replace(/\b20\d\d-\d\d-\d\dT[\d:.]+Z/g, 'QUANDO').replace(/"quando":\d+|\b1[67]\d{11}\b/g, 'ORA').replace(/\bsv\d+\b/g, 'sv').replace(/\bad-c?mw[a-z0-9]{6}\b/g, 'ad-GIRO').replace(/\b\d{1,2}[:.]\d\d([:.]\d\d)?\b/g, 'HH:MM').replace(/blob:[^"' )]+/g, 'blob').replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}\b/g, 'ID').replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{8}\b/g, 'id8').replace(/127\.0\.0\.1:\d+/g, 'QUI').replace(/<ul class="er-pila">.*?<\/ul>/gs, '');   // la pila degli errori dice file e riga: cambia per forza
+  const pul = t => t.replace(/\b1\.\d{2,3}\.\d+\b/g, 'VERSIONE').replace(/\b20\d\d-\d\d-\d\dT[\d:.]+Z/g, 'QUANDO').replace(/"quando":\d+|\b1[67]\d{11}\b/g, 'ORA').replace(/\bsv\d+\b/g, 'sv').replace(/\bad-c?mw[a-z0-9]{6}\b/g, 'ad-GIRO').replace(/\b\d{1,2}[:.]\d\d([:.]\d\d)?\b/g, 'HH:MM').replace(/blob:[^"' )]+/g, 'blob').replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}\b/g, 'ID').replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{8}\b/g, 'id8').replace(/127\.0\.0\.1:\d+/g, 'QUI').replace(/<i class="badge">\d+<\/i>/g, '').replace(/(ces\.dispositivo","\\")\w+/g, '$1').replace(/fra \d+ minut[oi]/g, 'fra N minuti').replace(/<ul class="er-pila">.*?<\/ul>/gs, '');   // la pila degli errori dice file e riga: cambia per forza
   const { UI, S, COLS } = await import('/js/state.js'), h = q => { const e = document.querySelector(q); return e ? pul((e.hidden ? '[nascosto]' : '') + e.outerHTML) : ''; };
-  const o = { ui: pul(JSON.stringify(UI, (k, v) => typeof v === 'function' ? 'f' : v)), righe: COLS.map(c => c + S[c].length).join(' '), corpo: document.body.className + '|' + JSON.stringify(document.body.dataset) + location.hash, titolo: document.title };
+  const o = { ui: pul(JSON.stringify(UI, (k, v) => typeof v === 'function' ? 'f' : v)), righe: COLS.filter(c => c !== 'errori').map(c => c + S[c].length).join(' '), corpo: document.body.className + '|' + JSON.stringify(document.body.dataset) + location.hash, titolo: document.title };
   for (const q of ['.appbar', '#topnav', '#drawer', '#bnav', '#view', '#chiedi', '#mapControls', '#mapView .leaflet-draw, #mapBar']) o[q] = h(q);
   const sh = document.querySelector('#sheet'), to = document.querySelector('#toast');   // il foglio e il messaggio compaiono e spariscono con calma: conta quello che dicono
-  o.foglio = !sh.hidden && sh.classList.contains('open') ? pul(sh.querySelector('.sheet-box').innerHTML) : 'chiuso'; o.messaggio = pul(to.textContent);
+  o.foglio = !sh.hidden && sh.classList.contains('open') ? pul(sh.querySelector('.sheet-box').innerHTML).replace(/ style="[^"]*px[^"]*"/g, '') : 'chiuso'; o.messaggio = pul(to.textContent);
   o.premuti = [...document.querySelectorAll('#view input, #view textarea, #view select, #sheet input, #sheet textarea, #sheet select')].map(x => x.type === 'checkbox' || x.type === 'radio' ? +x.checked : x.type === 'file' ? '' : x.value).join('|');
   o.scaricati = pul(JSON.stringify(await Promise.all(window.__scaricati.splice(0)))); o.conservati = pul(JSON.stringify(Object.entries(localStorage).sort()));
   return o;
@@ -73,16 +76,25 @@ async function apri(cartella) {
   await ctx.route(u => !u.href.startsWith(base) && !/^(blob|data):/.test(u.href), r => r.abort());
   await ctx.addInitScript(SEME, OGGI);
   const pg = await ctx.newPage(), err = [];
+  // chi porta fuori dall'app (es. il ponte sul PC) resta dov'è e si annota dove voleva andare: altrimenti da lì in poi si confronterebbero due pagine vuote
+  await pg.route(u => !u.href.startsWith(base) && /^http/.test(u.href), (r, q) => { if (!q.isNavigationRequest() || q.frame() !== pg.mainFrame()) return r.abort(); err.push('va a ' + q.url()); return r.fulfill({ status: 204 }); });
   const pulErr = t => String(t).replace(/127\.0\.0\.1:\d+/g, 'QUI').split('\n')[0];
   pg.on('pageerror', e => err.push('errore ' + pulErr(e.message))); pg.on('console', m => { if (/error|warn/.test(m.type()) && !/net::|Failed to load resource|WebGL|GL Driver/.test(m.text())) err.push(m.type() + ' ' + pulErr(m.text())); });
   pg.on('dialog', d => { err.push('finestra ' + d.message()); d.dismiss(); });
   const pronta = () => pg.waitForFunction(() => document.querySelector('[data-act=area]') && !document.querySelector('#view .loading'), null, { timeout: 60000 });
   await pg.goto(base + '/'); await pronta();
   await pg.evaluate(async r => { const s = await import('/js/store.js'); await s.bulkPut(r); }, RIGHE);
+  // la banca dati dei fitofarmaci si scarica da sola: si aspetta, e gli esiti del Centro ripartono da zero
+  await pg.waitForFunction(async () => (await import('/js/fitodb.js')).fitoMeta.n > 0, null, { timeout: 60000, polling: 500 }).catch(() => { });
+  await pg.evaluate(() => ['esiti', 'ultimo'].forEach(k => localStorage.removeItem('ces.centro.' + k)));
   await pg.reload(); await pronta(); 
-  // il Centro automatico finisce il primo giro, poi non riparte da solo: girerebbe in momenti diversi nelle due copie
-  await pg.waitForFunction(async () => { const m = await import('/js/automazioni.js'); return m.STATO.ultimo && !m.STATO.attivo; }, null, { timeout: 90000, polling: 500 });
-  await pg.evaluate(async () => { const m = await import('/js/automazioni.js'); m.elenco().forEach(d => { d.segui = null; }); }); await pausa(1500);
+  // il Centro automatico non deve partire da solo in momenti diversi nelle due copie: si ferma e gli si fanno fare due giri interi
+  await pg.evaluate(async () => { const m = await import('/js/automazioni.js'); m.elenco().forEach(d => { d.segui = null; }); }); await pausa(4500);
+  for (let i = 0; i < 2; i++) {
+    await pg.waitForFunction(async () => !(await import('/js/automazioni.js')).STATO.attivo, null, { timeout: 90000, polling: 300 });
+    await pg.evaluate(async () => { await (await import('/js/automazioni.js')).avviaTutto(); });
+  }
+  await pausa(3000); err.length = 0;
   return {
     pg, chiudi: async () => { await b.close(); srv.close(); },
     foto: async () => { const f = await pg.evaluate(FOTO).catch(e => ({ rotta: pulErr(e.message) })); f.errori = err.splice(0).join('\n'); return f; },
@@ -96,24 +108,28 @@ const [A, B] = due; let gesti = 0; const diversi = [], senza = new Set();
 const scarto = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; const d = Math.max(0, i - 80); return [a.slice(d, i + 160), b.slice(d, i + 160)]; };
 async function fai(nome, f, arg, attesa = 180) {
   gesti++;
-  const err = await Promise.all(due.map(x => x.pg.evaluate(f, arg).then(() => '', e => e.message.split('\n')[0]))); if (err[0] !== err[1]) diversi.push({ nome, cosa: 'gesto', prima: err[0], dopo: err[1] });
+  const err = await Promise.all(due.map(x => x.pg.evaluate(f, arg).then(() => '', e => e.message.split('\n')[0]))); if (err[0] !== err[1]) { diversi.push({ nome, cosa: 'gesto', prima: err[0], dopo: err[1] }); console.log(`✗ ${nome}: il gesto dà un errore solo in una\n   prima: ${err[0]}\n   dopo:  ${err[1]}`); }
   await pausa(attesa);
   let a, b, giri = 0;   // le due copie non vanno alla stessa velocità: prima di dire "diverse" si aspetta
   let errA = '', errB = '';
-  do { if (giri) await pausa(300); [a, b] = await Promise.all([A.foto(), B.foto()]); errA += a.errori; errB += b.errori; a.errori = errA; b.errori = errB; } while (Object.keys(a).some(k => a[k] !== b[k] && k !== 'scaricati') && ++giri < 8);
-  for (const k of Object.keys(a)) if (a[k] !== b[k]) { const [p, d] = scarto(String(a[k]), String(b[k])); if (note.has(k + p + d)) continue; note.add(k + p + d); diversi.push({ nome, cosa: k, prima: p, dopo: d }); }
+  const nuova = k => { const [p, d] = scarto(String(a[k]), String(b[k])); return !note.has(k + p + d); };
+  do { if (giri) await pausa(300); [a, b] = await Promise.all([A.foto(), B.foto()]); errA += a.errori; errB += b.errori; a.errori = errA; b.errori = errB; } while (Object.keys(a).some(k => a[k] !== b[k] && k !== 'scaricati' && nuova(k)) && ++giri < 8);
+  for (const k of Object.keys(a)) if (a[k] !== b[k]) { const [p, d] = scarto(String(a[k]), String(b[k])); if (note.has(k + p + d)) continue; note.add(k + p + d); diversi.push({ nome, cosa: k, prima: p, dopo: d }); console.log(`✗ ${nome}: ${k}\n   prima: ${p}\n   dopo:  ${d}`); }
+  if (a.rotta || b.rotta) throw new Error(`${nome}: la pagina non risponde più (${a.rotta || b.rotta})`);
   if (diversi.length >= MAX_DIVERSI) throw new Error('troppe differenze');
   return a;
 }
 const premi = d => { const x = document.createElement('button'); x.hidden = true; Object.assign(x.dataset, d); document.body.append(x); x.click(); x.remove(); };
-const pulito = () => { const s = document.querySelector('#sheet'); if (s && !s.hidden) document.querySelector('#sheet [data-act=close]')?.click(); document.body.classList.remove('drawer-open'); };
+const pulito = () => { const s = document.querySelector('#sheet'); const era = s && !s.hidden; if (era) document.querySelector('#sheet [data-act=close]')?.click(); document.body.classList.remove('drawer-open'); return era; };
 const nav = p => p.sub ? { act: 'nav', tab: p.tab, sub: p.sub } : { act: 'nav', tab: p.tab };
-const vai = p => Promise.all(due.map(async x => { await x.pg.evaluate(pulito); await x.pg.evaluate(premi, { act: 'area', area: p.area }); await x.pg.evaluate(premi, nav(p)); await pausa(60); }));
+const vai = p => Promise.all(due.map(async x => { if (await x.pg.evaluate(pulito)) await pausa(350);   // il foglio ci mette un momento a chiudersi
+  await x.pg.evaluate(premi, { act: 'area', area: p.area }); await x.pg.evaluate(premi, nav(p)); await pausa(60); }));
 const elenco = () => A.pg.evaluate(() => [...document.querySelectorAll('[data-act=nav],[data-act=tab]')].map(b => [b.dataset.tab, b.dataset.sub || '']));
 
 let uscita = 0;
 try {
   // 1. pagine e pulsanti veri
+  if (!SOLO3 && !process.argv.includes('--senza-pagine')) {
   const viste = new Set(), quante = {}, pagine = [];
   for (const area of await A.pg.evaluate(() => [...new Set([...document.querySelectorAll('[data-act=area]')].map(b => b.dataset.area))])) {
     await fai('area ' + area, premi, { act: 'area', area }); const coda = await elenco();
@@ -132,11 +148,12 @@ try {
     }
   }
   console.log(`1. ${pagine.length} pagine, ${Object.keys(quante).length} azioni diverse trovate, ${gesti} gesti, ${diversi.length} differenze`);
+  }
 
   // 2. ogni azione del codice, con un pulsante finto
   const ids = await A.pg.evaluate(async () => { const { S } = await import('/js/state.js'); const x = c => (S[c][0] || {}).id; return { campo: x('campi'), capo: x('capi'), op: x('operazioni'), raz: x('razioni') }; });
   const dati = act => ({ act, id: /razS/.test(act) ? ids.raz : act === 'done' || act === 'edit' ? ids.op : ids.campo, form: act === 'new' || act === 'edit' ? 'operazioni' : '', type: 'campo', tab: act === 'sub' ? '' : 'campi', sub: 'elenco', sec: 'campi', area: 'campagna', k: act === 'quickgo' || act === 'cmdAz' ? 'nota' : 'x', what: 'quaderno', go: '{"tab":"meteo"}', txt: 'testo', q: 'quanti campi', v: 'x', f: 'prova', target: 'view' });
-  for (const act of [...azioni].sort()) {
+  for (const act of SOLO3 ? [] : [...azioni].sort()) {
     if (SALTA.has(act)) { senza.add(act); continue; } if (!tocca()) continue;
     for (const p of /^(map|cat|ndvi|pac|prop|vt|campo)/.test(act) ? [{ area: 'campagna', tab: 'mappa' }, { area: 'campagna', tab: 'campi', sub: 'elenco' }] : [{ area: 'campagna', tab: 'impostazioni' }]) { await vai(p); await fai(`finto ${act} da ${p.tab}`, premi, dati(act), 420); }
   }
@@ -169,9 +186,8 @@ try {
 } catch (e) { console.log('Giro interrotto: ' + e.message); uscita = 2; }
 // ordine in cui si mettono in ascolto i gesti e si iscrivono le automazioni: conta quanto le azioni
 const ordine = await Promise.all(due.map(x => x.pg.evaluate(async () => { const m = await import('/js/automazioni.js'); return JSON.stringify((m.elenco ? m.elenco() : []).map(a => a.id)); })));
-if (ordine[0] !== ordine[1]) diversi.push({ nome: 'automazioni', cosa: 'ordine', prima: ordine[0], dopo: ordine[1] });
+if (ordine[0] !== ordine[1]) diversi.push({ nome: 'automazioni', cosa: 'ordine', prima: ordine[0], dopo: ordine[1] }), console.log('✗ automazioni in un altro ordine', ordine);
 await Promise.all(due.map(x => x.chiudi()));
 if (USCITA) writeFileSync(USCITA, JSON.stringify(diversi, null, 1));
-for (const d of diversi) console.log(`\n✗ ${d.nome}: ${d.cosa}\n   prima: ${d.prima}\n   dopo:  ${d.dopo}`);
 console.log(`\n${gesti} gesti uguali sulle due copie, ${diversi.length} differenze${TELEFONO ? ' (telefono)' : ' (computer)'}`);
 process.exit(diversi.length ? 1 : uscita);
