@@ -123,7 +123,7 @@ function mandriaAia(y) {
 export function problemiCe(y) {
   const C = calc(y), ce = C.ce || {}; const out = [];
   if (!C.has || !C.has.ce) return out;
-  if (N(ce[62]) < 1) out.push(`Il conto economico del ${y} non ha gli ammortamenti (di solito è un bilancino in corso d'anno): utile, margini e prezzo di pareggio vengono migliori del vero. Si sistema con il registro dei beni (Bilancio → Beni e ammortamenti).`);
+  if (N(ce[62]) < 1) out.push(`Il conto economico del ${y} non ha gli ammortamenti (di solito è un bilancino in corso d'anno): utile, margini e prezzo di pareggio vengono migliori del vero. Si sistema con il registro dei beni (Bilancio → Patrimonio → Beni e ammortamenti).`);
   const fa = plvAnno(y).alimAcq;
   if (fa && N(ce[30]) < fa * 0.7) out.push(`Gli alimenti acquistati del conto economico del ${y} sono molto più bassi di quelli delle fatture: alcuni conti del bilancino sono finiti in un'altra voce.`);
   return out;
