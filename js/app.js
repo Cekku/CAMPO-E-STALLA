@@ -4,6 +4,7 @@ import { S, UI, D, bus, get, azienda, COLS } from './state.js';
 import { $, $$, esc, N, nf, fd, today, addDays, yearOf, byDate, byName, lsSet, debounce, sum, minuscolo as norm } from './util.js';
 import { ic } from './icons.js';
 import { derive, razioneInfo, allAlerts, extraAlerts, campoHa, cropOf, capoI, kgUnita, segnoMov, giac, mezzoOre, prodottiOp } from './domain.js';
+import { tabelleAdatte } from './tabelle-adatte.js';
 import * as store from './store.js';
 import { sync, onSync } from './store.js';
 import { openSheet, closeSheet, sheetOpen, toast, arm, addLine, formDelete } from './ui.js';
@@ -274,13 +275,10 @@ function barre() {
   }
 }
 
-// Tabelle più larghe dello schermo (es. riepilogo per dipendente): la classe .tw-largo dà al riquadro un'altezza massima
-// pari allo schermo e uno scorrimento proprio, così la barra orizzontale resta in vista senza scendere in fondo alla tabella
-// (intestazione fissa in alto). Si ricontrolla a ogni cambio del contenuto (anche nei fogli) e quando cambia la finestra.
+// Tabelle più larghe del riquadro: ci pensa js/tabelle-adatte.js (colonne che si chiudono, schede sul telefono).
+// Si ricontrolla a ogni cambio del contenuto (anche nei fogli) e quando cambia la larghezza.
 let twT = 0;
-function tabelleLarghe() {
-  for (const w of document.querySelectorAll('.tablewrap, .ch-tab')) w.classList.toggle('tw-largo', w.scrollWidth > w.clientWidth + 2);
-}
+const tabelleLarghe = () => tabelleAdatte(twDopo);
 const twDopo = () => { clearTimeout(twT); twT = setTimeout(tabelleLarghe, 80); };
 new MutationObserver(twDopo).observe(document.body, { childList: true, subtree: true });
 window.addEventListener('resize', twDopo, { passive: true });
