@@ -29,6 +29,7 @@ const cfgAuto = () => (S.econfig.find(x => x.id === 'cfg') || {}).auto || {};
 const TIPI = /^(Fattura(-elettronica|-acconto)?|Nota-di-credito|Nota-di-addebito|Busta-paga|Bilancino-paghe|Estratto-conto|Bonifico|Distinta-bonifici|Dichiarazione-IVA|Bilancio|Elenco-fatture(-passive|-attive)?)$/;
 const EST = /^\.?(pdf|xml|p7m|zip|xlsx)$/i; // il catalogo scrive l'estensione con il punto (".pdf")
 const ORDINE = t => /^Estratto-conto$/.test(t) ? 0 : /^(Fattura|Nota)/.test(t) ? 1 : /^(Busta-paga|Bilancino-paghe)$/.test(t) ? 2 : /^(Bonifico|Distinta-bonifici)$/.test(t) ? 3 : 4;
+const LETTORE_ESTRATTI = 2; // versione del lettore degli estratti conto in PDF: aumentarla li fa rileggere una volta sola
 const giorni = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
 
 /** Da quando prendere i documenti: impostazione, altrimenti il primo anno con le fatture. */
@@ -43,7 +44,10 @@ export const attivo = () => cfgAuto().attivo !== false;
 // volta sola, poi il record tiene la versione del lettore (`lettore`). Se il file non si trova il record non cambia e si riprova.
 const CONTABILE = /^(Bonifico|Distinta-bonifici)$/;
 const NON_LETTA = "formato di contabile che l'app non sa leggere", NON_LETTA_COPERTA = "formato non letto, ma quei giorni sono già nell'estratto conto";
-export const daRileggere = r => r.stato === 'ignorato' && CONTABILE.test(r.tipoDoc || '') && (r.lettore || 1) < LETTORE_BONIFICI && [NON_LETTA, NON_LETTA_COPERTA].some(m => String(r.msg || '').startsWith(m));
+const contabileDaRileggere = r => r.stato === 'ignorato' && CONTABILE.test(r.tipoDoc || '') && (r.lettore || 1) < LETTORE_BONIFICI && [NON_LETTA, NON_LETTA_COPERTA].some(m => String(r.msg || '').startsWith(m));
+// estratti conto in PDF letti fino alla 1.101.2, che perdeva dei movimenti (non quelli che hai lasciato fuori tu)
+const estrattoDaRileggere = r => r.tipoDoc === 'Estratto-conto' && /\.pdf$/i.test(r.nome || '') && r.stato !== 'ignorato' && (r.lettore || 1) < LETTORE_ESTRATTI;
+export const daRileggere = r => contabileDaRileggere(r) || estrattoDaRileggere(r);
 
 /** Impronte dei documenti che l'app conosce già (registrazioni, originali, documenti già passati di qui). */
 async function note() {
@@ -51,6 +55,7 @@ async function note() {
   const s = new Set(OR.perFile().map(g => g.imp).filter(Boolean));
   for (const x of S.econfig) { const id = String(x.id); if (id.startsWith('do-')) s.add(id.slice(3)); if (id.startsWith(PRE) && !daRileggere(x)) s.add(id.slice(PRE.length)); if (x.imp) s.add(x.imp); }
   for (const f of S.fatture) for (const p of f.pagamentiBanca || []) if (p.imp) s.add(p.imp);
+  for (const r of records()) if (estrattoDaRileggere(r)) s.delete(r.impronta); // anche se i suoi movimenti sono già salvati
   return s;
 }
 
@@ -107,11 +112,33 @@ function giaCaricata(d, OR) {
   return sc[0].f;
 }
 
+/** Lista di una ricerca (tutti i pagamenti alla stessa persona o ditta): non copre gli altri movimenti di quei giorni. */
+function unaSolaPersona(righe) {
+  const nomi = righe.filter(r => r.tipo !== 'banca' && r.beneficiario).map(r => new Set(String(r.beneficiario).toUpperCase().split(/[^A-Z0-9]+/).filter(w => w.length >= 4))); if (nomi.length < 8) return false;
+  const n = new Map(); for (const s of nomi) for (const w of s) n.set(w, (n.get(w) || 0) + 1);
+  return Math.max(0, ...n.values()) / nomi.length > 0.8;
+}
+/** Rilettura di un estratto conto: valgono solo i movimenti che il lettore vecchio perdeva, e fra questi quelli che non sono già
+ *  registrati o in attesa da un altro documento (stesso giorno, importo e verso, e stessa persona o ditta se è scritta;
+ *  un ordine di bonifico registrato senza data vale con lo stesso importo e la stessa persona). */
+function soloRecuperati(righe, impronta, parole) {
+  const propri = new Set(righe.map(r => r.id)); const k = r => r.data + '|' + r2(r.importo) + '|' + !!r.entrata;
+  const noti = [...S.pagamenti.filter(p => !propri.has(p.id)).map(p => Object.assign({ entrata: p.tipo === 'rimborso' }, p)), ...records().filter(r => r.impronta !== impronta).flatMap(r => r.dubbi || [])];
+  const nome = r => new Set(parole(r.beneficiario));
+  const stesso = (a, b) => { if (!a.data ? r2(a.importo) !== r2(b.importo) || !!a.entrata !== !!b.entrata || !a.dip || a.dip !== b.dip : k(a) !== k(b)) return false; if (a.dip && b.dip) return a.dip === b.dip; if (a.iban && b.iban && a.iban === b.iban) return true; const x = nome(a), y = nome(b); return !x.size || !y.size || [...x].filter(w => y.has(w)).length >= Math.min(2, x.size, y.size); };
+  const banca = new Map(); for (const b of S.econfig) if (b.tipo === 'banca' && !propri.has(String(b.id).slice(3))) banca.set(k(b), (banca.get(k(b)) || 0) + 1);
+  return righe.filter(r => {
+    if (!r.recuperato || r.gia) return false;
+    if (r.tipo === 'banca') { const n = banca.get(k(r)) || 0; if (n) banca.set(k(r), n - 1); return !n; }
+    const i = noti.findIndex(p => stesso(p, r)); if (i >= 0) noti.splice(i, 1); return i < 0;
+  });
+}
+
 /* ---------------- un documento ---------------- */
 async function uno(d) {
   const AD = await import('../views/archivio-dati.js'); const M = await import('./importa.js'); const OR = await import('./originali.js');
   const PG = await import('./paghe.js'); const BK = await import('./banca.js');
-  const gia = giaCaricata(d, OR);
+  const gia = giaCaricata(d, OR); const prima = record(d.impronta); const riletto = !!prima && estrattoDaRileggere(prima) && prima.stato !== 'nonletto';
   if (gia) {
     const LK = await import('../archivio-link.js');
     if (!LK.collegatiA('fatture', gia.id).some(x => x.impronta === d.impronta)) await LK.collega(d, 'fatture', gia.id);
@@ -119,8 +146,10 @@ async function uno(d) {
     await store.put('econfig', PRE + d.impronta, rec); return rec;
   }
   const file = await AD.scaricaFile(d.impronta); const nome = file.name || d.nome_file; const bytes = new Uint8Array(await file.arrayBuffer());
-  const base = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome, tipoDoc: d.tipo, data: d.data, quando: today(), ...(CONTABILE.test(d.tipo || '') ? { lettore: LETTORE_BONIFICI } : {}) };
+  const base = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome, tipoDoc: d.tipo, data: d.data, quando: today(), ...(CONTABILE.test(d.tipo || '') ? { lettore: LETTORE_BONIFICI } : d.tipo === 'Estratto-conto' ? { lettore: LETTORE_ESTRATTI } : {}) };
   const ris = []; await M.leggiDocumento(nome, bytes, ris); await OR.segna(ris, 0, nome, bytes);
+  // rilettura non riuscita: resta tutto com'era, periodo compreso
+  if (riletto && !ris.some(x => x.tipo === 'bonifici')) { const { id, ...data } = prima; const rec = Object.assign(data, { lettore: LETTORE_ESTRATTI }); await store.put('econfig', PRE + d.impronta, rec); return rec; }
   const fatti = [], dubbi = [], righeDubbie = []; let salvato = false, extra = {};
   for (const x of ris) {
     if (x.tipo === 'errore') { dubbi.push(x.errore); continue; }
@@ -157,12 +186,12 @@ async function uno(d) {
       // un estratto "filtrato" (per esempio solo commissioni e spese) non copre il periodo: si ricordano solo i periodi
       // degli estratti completi, altrimenti un estratto vero dello stesso anno caricato dopo verrebbe saltato
       // un CSV scaricato dalla banca è spesso una ricerca (per esempio i soli stipendi) e non dice il conto: mai completo
-      const completo = !x.csv && x.righe.length >= 8 && x.righe.filter(r => r.tipo === 'banca').length / x.righe.length < 0.85;
+      const completo = !x.csv && x.righe.length >= 8 && x.righe.filter(r => r.tipo === 'banca').length / x.righe.length < 0.85 && !unaSolaPersona(x.righe);
       if (estratto) { const h = await intestazione(bytes); const ds = x.righe.map(r => r.data).filter(Boolean).sort(); conto = h.conto; extra = completo ? { conto: h.conto, da: h.da || ds[0] || '', a: h.a || ds[ds.length - 1] || '' } : { conto: h.conto, parziale: true }; }
       let saltate = 0;
       // spese della banca già salvate (stessa data, importo e verso), anche da un estratto con le descrizioni scritte diverse
       const giaBanca = new Map(); for (const b of S.econfig) if (b.tipo === 'banca') { const k = b.data + '|' + r2(b.importo) + '|' + !!b.entrata; giaBanca.set(k, (giaBanca.get(k) || 0) + 1); }
-      const vive = x.righe.filter(r => {
+      const vive = riletto ? soloRecuperati(x.righe, d.impronta, BK.parole) : x.righe.filter(r => {
         // giorno coperto: la contabile vale solo se la sua fattura risulta ancora senza questo pagamento (il lettore degli
         // estratti salta dei movimenti); quelle già segnate e tutto il resto si saltano
         if (estratto ? coperto(r.data, conto, d.impronta) : coperto(r.data, '', d.impronta) && !(r.tipo === 'fattura' && !r.gia)) { saltate++; return false; }
@@ -172,12 +201,14 @@ async function uno(d) {
       const sicure = vive.filter(r => rigaSicura(r, PG.CON_DIP));
       const dub = vive.filter(r => r.tipo !== 'ignora' && !r.altro && !r.gia && !sicure.includes(r));
       if (!estratto && !sicure.length && !dub.length && vive.length) fatti.push(vive.some(r => r.gia) ? 'pagamento già registrato da un altro documento' : 'bonifico non riconosciuto: né un dipendente né una fattura caricata');
+      if (riletto) { const n = x.righe.filter(r => r.recuperato).length; fatti.push(n ? `riletto: ${n} movimenti che prima non leggeva` : 'riletto: non mancava niente'); }
       if (sicure.length) { const o = await BK.salvaRighe(sicure, nome); salvato = true; fatti.push(`${o.nP} pagamenti del personale, ${o.nF} pagamenti di fatture, ${o.nB} movimenti di banca`); }
       if (saltate) fatti.push(`${saltate} movimenti già letti da un altro estratto`);
       if (dub.length) { righeDubbie.push(...dub.map(snella)); dubbi.push(`${dub.length} movimenti da controllare (omonimi, dipendenti nuovi, fatture trovate solo per importo)`); }
       continue;
     }
   }
+  if (riletto && (prima.dubbi || []).length) { righeDubbie.unshift(...prima.dubbi); dubbi.push(`${prima.dubbi.length} movimenti ancora da controllare dalla lettura di prima`); }
   if (salvato) await store.put('econfig', 'do-' + d.impronta, Object.assign({ caricato: today() }, (S.econfig.find(y => y.id === 'do-' + d.impronta)) || {}, { tipo: 'originale', impronta: d.impronta, nome, kb: Math.max(1, Math.round(bytes.length / 1024)), mime: OR.mimeDi(nome), copia: false, archivio: d.id }));
   const nonLetto = ris.length > 0 && ris.every(x => x.tipo === 'errore');
   let stato = nonLetto || !ris.length ? 'nonletto' : dubbi.length ? 'dubbi' : 'fatto';
@@ -195,7 +226,7 @@ async function periodoDiUnoGiaCaricato(d) {
   const AD = await import('../views/archivio-dati.js');
   const file = await AD.scaricaFile(d.impronta); const h = await intestazione(new Uint8Array(await file.arrayBuffer()));
   if (!h.da) return null;
-  const rec = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome: file.name, tipoDoc: d.tipo, data: d.data, quando: today(), stato: 'fatto', msg: 'caricato prima a mano: ricordato solo il periodo', conto: h.conto, da: h.da, a: h.a };
+  const rec = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome: file.name, tipoDoc: d.tipo, data: d.data, quando: today(), stato: 'fatto', msg: 'caricato prima a mano: ricordato solo il periodo', lettore: LETTORE_ESTRATTI, conto: h.conto, da: h.da, a: h.a };
   await store.put('econfig', PRE + d.impronta, rec); return rec;
 }
 

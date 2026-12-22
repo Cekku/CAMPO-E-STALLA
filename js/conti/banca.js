@@ -26,6 +26,26 @@ export function pulisciIban(s) {
 }
 
 /* ---------------- lettura della tabella dei movimenti ---------------- */
+/** La descrizione di ogni movimento (anc: { top }) dalle righe di testo { top, t } della sua colonna, raggruppate in blocchi
+ *  separati dagli spazi tra una riga di tabella e l'altra. '' se il blocco vicino è già di un altro movimento. */
+function descrizioniDi(anc, dr) {
+  const passi = dr.slice(1).map((r, i) => r.top - dr[i].top).filter(d => d > 3).sort((a, b) => a - b);
+  const passo = passi.length ? passi[Math.floor(passi.length / 4)] : 10;
+  const blocchi = []; for (const r of dr) { const b = blocchi[blocchi.length - 1]; if (b && r.top - b.fine <= passo * 1.6) { b.righe.push(r); b.fine = r.top; } else blocchi.push({ inizio: r.top, fine: r.top, righe: [r] }); }
+  // un blocco con più date dentro (tabella senza spazi): si divide alla riga di ogni data
+  const finali = [];
+  for (const b of blocchi) {
+    const dentro = anc.filter(a => a.top >= b.inizio - 3 && a.top <= b.fine + 3);
+    if (dentro.length <= 1) { finali.push(b); continue; }
+    dentro.forEach((a, i) => { const fino = dentro[i + 1] ? dentro[i + 1].top - 2 : Infinity; finali.push({ inizio: a.top, fine: a.top, righe: b.righe.filter(r => r.top >= (i ? a.top - 2 : -Infinity) && r.top < fino) }); });
+  }
+  const usati = new Set();
+  return anc.map(a => {
+    let best = null, bd = Infinity;
+    for (const b of finali) { if (usati.has(b)) continue; const d = a.top < b.inizio - 3 ? b.inizio - a.top : a.top > b.fine + 3 ? a.top - b.fine : 0; if (d < bd) { bd = d; best = b; } }
+    return best && bd <= passo * 2.5 ? (usati.add(best), best.righe.map(r => r.t).join(' ')) : '';
+  });
+}
 /**
  * Dalle parole posizionate delle pagine (dal testo del PDF o dalla lettura ottica) ricava i movimenti.
  * Le righe del movimento si riconoscono dalla data a sinistra; la descrizione è la colonna a destra dell'importo
@@ -44,20 +64,25 @@ export function movimentiDaParole(pagine) {
     const intest = righe.find(r => r.w.some(w => /^DARE$|^USCITE$|^ADDEBITI$/i.test(w.text)) && r.w.some(w => /^AVERE$|^ENTRATE$|^ACCREDITI$/i.test(w.text)));
     const xDare = intest ? ((a => (a.x0 + a.x1) / 2)(intest.w.find(w => /^DARE$|^USCITE$|^ADDEBITI$/i.test(w.text)))) : null;
     const xAvere = intest ? ((a => (a.x0 + a.x1) / 2)(intest.w.find(w => /^AVERE$|^ENTRATE$|^ACCREDITI$/i.test(w.text)))) : null;
-    // righe con la data del movimento nella parte sinistra e un importo
+    // movimenti: una data nella parte sinistra e l'importo alla sua altezza. Si cerca attorno alla data e non nelle righe
+    // di sopra: in certe stampe data, importo e descrizione hanno altezze un po' diverse e finivano in righe separate
     const anc = [];
-    for (const r of righe) {
-      const date = r.w.filter(w => DATA_RE.test(w.text) && w.x0 < W * 0.45);
-      if (!date.length) continue;
-      const iImp = r.w.findIndex(w => IMP_RE.test(w.text.replace(/€$/, '')) && w.x0 > date[date.length - 1].x1 && w.x0 < W * 0.75);
+    const date = ws.filter(w => DATA_RE.test(w.text) && w.x0 < W * 0.45).sort((a, b) => a.top - b.top || a.x0 - b.x0);
+    const gruppi = []; for (const w of date) { const g = gruppi[gruppi.length - 1]; if (g && Math.abs(g[0].top - w.top) < 4.5) g.push(w); else gruppi.push([w]); }
+    for (const g of gruppi) {
+      g.sort((a, b) => a.x0 - b.x0);
+      const vicine = ws.filter(w => g.some(d => Math.abs(w.top - d.top) < 4.5)).sort((a, b) => a.x0 - b.x0);
+      const iImp = vicine.findIndex(w => IMP_RE.test(w.text.replace(/€$/, '')) && w.x0 > g[g.length - 1].x1 && w.x0 < W * 0.75);
       if (iImp < 0) continue;
-      const iw = r.w[iImp]; const prima = r.w[iImp - 1];
+      const iw = vicine[iImp]; const prima = vicine[iImp - 1];
       let segno = /^\+/.test(iw.text) ? 1 : /^-/.test(iw.text) ? -1 : 0;
       if (!segno && prima && prima.x1 > iw.x0 - 12 && !DATA_RE.test(prima.text)) segno = /\+/.test(prima.text) ? 1 : /[-–—=~"]/.test(prima.text) ? -1 : 0;
       const xImp = (iw.x0 + iw.x1) / 2;
       if (xDare != null && xAvere != null) segno = Math.abs(xImp - xAvere) < Math.abs(xImp - xDare) ? 1 : -1;
-      const dopo = r.w.slice(iImp + 1).filter(w => w.text !== '€' && w.x0 > iw.x1 + 4);
-      anc.push({ top: r.top, data: iso(date[0].text), valuta: iso((date[1] || date[0]).text), importo: Math.abs(leggiNumero(iw.text)), segno, xImp, xDesc: dopo.length ? dopo[0].x0 : null, riga: r });
+      const dopo = vicine.slice(iImp + 1).filter(w => w.text !== '€' && w.x0 > iw.x1 + 4);
+      // recuperato: il lettore fino alla 1.101.2 lo perdeva (data e importo in righe diverse), serve a chi rilegge un estratto già letto
+      const recuperato = !righe.some(r => r.w.includes(iw) && g.some(d => r.w.includes(d)));
+      anc.push({ top: righe.find(r => r.w.includes(g[0])).top, accanto: dopo.map(w => w.text).join(' '), data: iso(g[0].text), valuta: iso((g[1] || g[0]).text), importo: Math.abs(leggiNumero(iw.text)), segno, xImp, xDesc: dopo.length ? dopo[0].x0 : null, recuperato });
     }
     if (!anc.length) continue;
     // colonna della descrizione: inizio più frequente delle parole a destra degli importi
@@ -66,25 +91,18 @@ export function movimentiDaParole(pagine) {
     // segno mancante: due colonne di importi (dare a sinistra, avere a destra) oppure uscita
     const xMin = Math.min(...anc.map(a => a.xImp)), xMax = Math.max(...anc.map(a => a.xImp));
     for (const a of anc) if (!a.segno) a.segno = xMax - xMin > 40 && a.xImp > (xMin + xMax) / 2 ? 1 : -1;
-    // righe della descrizione, raggruppate in blocchi separati dagli spazi tra una riga di tabella e l'altra
-    const dr = righe.map(r => ({ top: r.top, t: r.w.filter(w => w.x0 >= xDesc).map(w => w.text).join(' ').trim() })).filter(r => r.t);
-    const passi = dr.slice(1).map((r, i) => r.top - dr[i].top).filter(d => d > 3).sort((a, b) => a - b);
-    const passo = passi.length ? passi[Math.floor(passi.length / 4)] : 10;
-    const blocchi = []; for (const r of dr) { const b = blocchi[blocchi.length - 1]; if (b && r.top - b.fine <= passo * 1.6) { b.righe.push(r); b.fine = r.top; } else blocchi.push({ inizio: r.top, fine: r.top, righe: [r] }); }
-    // un blocco con più date dentro (tabella senza spazi): si divide alla riga di ogni data
-    const finali = [];
-    for (const b of blocchi) {
-      const dentro = anc.filter(a => a.top >= b.inizio - 3 && a.top <= b.fine + 3);
-      if (dentro.length <= 1) { finali.push(b); continue; }
-      dentro.forEach((a, i) => { const fino = dentro[i + 1] ? dentro[i + 1].top - 2 : Infinity; finali.push({ inizio: a.top, fine: a.top, righe: b.righe.filter(r => r.top >= (i ? a.top - 2 : -Infinity) && r.top < fino) }); });
-    }
-    const usati = new Set();
-    for (const a of anc) {
-      let best = null, bd = Infinity;
-      for (const b of finali) { if (usati.has(b)) continue; const d = a.top < b.inizio - 3 ? b.inizio - a.top : a.top > b.fine + 3 ? a.top - b.fine : 0; if (d < bd) { bd = d; best = b; } }
-      const desc = best && bd <= passo * 2.5 ? (usati.add(best), best.righe.map(r => r.t).join(' ')) : '';
-      out.push({ data: a.data, valuta: a.valuta, importo: r2(a.segno * a.importo), descrizione: desc.replace(/\s+/g, ' ').trim() });
-    }
+    const testoRiga = r => ({ top: r.top, t: r.w.filter(w => w.x0 >= xDesc).map(w => w.text).join(' ').trim() });
+    const descrizioni = descrizioniDi(anc, righe.map(testoRiga).filter(r => r.t));
+    // per i recuperati le righe della descrizione si raggruppano da sole: mescolate con data e importo se ne perdeva una parte.
+    // Gli altri restano come li leggeva il lettore vecchio, perché dalla descrizione viene il loro codice
+    const sole = []; for (const w of ws.filter(w => w.x0 >= xDesc).sort((a, b) => a.top - b.top)) { const r = sole[sole.length - 1]; if (r && Math.abs(r.top - w.top) < 3.5) r.w.push(w); else sole.push({ top: w.top, w: [w] }); }
+    sole.forEach(r => r.w.sort((a, b) => a.x0 - b.x0)); const daSole = anc.some(a => a.recuperato) ? descrizioniDi(anc, sole.map(testoRiga)) : [];
+    anc.forEach((a, i) => {
+      let desc = a.recuperato ? daSole[i] || descrizioni[i] : descrizioni[i];
+      // in una tabella senza spazi il blocco può essere già di un altro movimento: vale il testo accanto all'importo
+      if (!desc && a.accanto) { desc = a.accanto; a.recuperato = true; }
+      out.push({ data: a.data, valuta: a.valuta, importo: r2(a.segno * a.importo), descrizione: desc.replace(/\s+/g, ' ').trim(), ...(a.recuperato ? { recuperato: true } : {}) });
+    });
   }
   // le righe del saldo iniziale e finale ("+ 588.262,49 €" senza descrizione) non sono movimenti
   return out.filter(m => m.data && m.importo && !/^[\s+\-–€\d.,]*$|^SALDO\b/i.test(m.descrizione));
@@ -116,7 +134,7 @@ export async function leggiEstrattoPdf(bytes, avanzamento = () => { }) {
 
 /* ---------------- abbinamento alle fatture ---------------- */
 const VUOTE = new Set(['SRL', 'SPA', 'SNC', 'SAS', 'SS', 'SOC', 'SOCIETA', 'COOP', 'COOPERATIVA', 'AGRICOLA', 'AZIENDA', 'AZ', 'AGR', 'DI', 'DEL', 'DELLA', 'DEI', 'E', 'ED', 'IN', 'ITALIA', 'S', 'R', 'L', 'P', 'A', 'ARL', 'UNIPERSONALE', 'GROUP', 'SERVIZI', 'IMPRESA', 'DITTA', 'FRATELLI', 'F', 'LLI', 'CONSORZIO', 'SOCIALE', 'SEMPLICE']);
-const parole = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(w => w.length >= 3 && !VUOTE.has(w));
+export const parole = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(w => w.length >= 3 && !VUOTE.has(w));
 const numFatt = s => String(s || '').toUpperCase().replace(/^0+/, '').replace(/[^A-Z0-9]/g, '');
 
 // numero di fattura come gruppi di cifre in ordine, senza zeri davanti, lettere e anno ("FA/0321/2020" → 321, "2/03" → 2 3)
@@ -133,10 +151,10 @@ export const nomeInComune = (a, b) => { const y = new Set(parole(b)); return par
 /** Il numero scritto nella causale dopo "fattura" è quello della fattura? true, false, o null se la causale non ha un numero. */
 export function numeroTorna(causale, numero) {
   const x = /(?:\bFATT\w*|\bFT\b)(.*)$/i.exec(String(causale || '')); if (!x) return null;
-  // le date non sono numeri di fattura
+  // le date e i codici lunghi della banca non sono numeri di fattura; un anno da solo ("saldo ft mese di maggio 2025") non dice che è un'altra
   const scritti = x[1].replace(/\b\d{1,2}[/.-]\d{1,2}[/.-](?:20)?\d{2}\b/g, ' ').split(/[\s,;]+/).filter(w => /[1-9]/.test(w)); const suoi = gruppi(numero);
   const numeri = scritti.filter(w => !/^20\d\d$/.test(w)); if (!suoi.length || !scritti.length) return null;
-  return (numeri.length ? numeri : scritti).some(w => stessoNumero(gruppi(w), suoi));
+  const torna = (numeri.length ? numeri : scritti).some(w => stessoNumero(gruppi(w), suoi)); return torna || (numeri.some(w => !/\d{18}/.test(w)) ? false : null);
 }
 
 /** Data della fattura scritta nella causale ("Saldo fattura n. 2 del 31/12/2025"), o ''. */
@@ -176,8 +194,8 @@ export function cercaGiaSegnati(ids = []) {
       .sort((a, b) => b.num - a.num || distanza(a.x.data, m.data) - distanza(b.x.data, m.data));
     if (!trovati.length) return null;
     const { x, num } = trovati[0];
-    // fra due estratti conto non è mai certo: possono essere due pagamenti veri
-    const certo = num > 0 && contabile(x.mov) !== contabile(m.id); if (certo) usati.add(x);
+    // fra due estratti conto è certo solo nello stesso giorno (lo stesso movimento in due stampe): se no possono essere due pagamenti veri
+    const certo = num > 0 && (contabile(x.mov) !== contabile(m.id) || x.data === m.data); if (certo) usati.add(x);
     return { certo, altro: num === 0 && x.fatture.some(f => numeroTorna(x.descrizione, f.numero) === true), fatture: x.fatture, testo: `già registrato il ${x.data.split('-').reverse().join('/')}${x.fonte ? ' da ' + x.fonte : ''}` };
   };
 }
@@ -193,6 +211,7 @@ export function fatturaPer(m, file, gia, cerca) {
   if (g && !(g.altro && c.motivo === 'numero e importo')) c.motivo = 'stessa ditta e importo di un pagamento già registrato';
   else if (c.motivo === 'nome e importo' && fs.every(f => numeroTorna(m.descrizione, f.numero) === false)) c.motivo += ', ma la causale ha un altro numero';
   else if (dc && !fs.some(f => distanza(f.data, dc) <= 60)) c.motivo += ", ma la causale ha un'altra data";
+  else if (c.motivo === 'nome e importo' && !dc && fs.every(f => distanza(f.data, m.data) > 365 && numeroTorna(m.descrizione, f.numero) !== true)) c.motivo += ", ma la fattura è di più di un anno prima";
   return c;
 }
 /** Righe rimaste da controllare: nel frattempo il pagamento può essere arrivato da un altro documento. */
@@ -213,6 +232,12 @@ export function statoPagamento(f) {
   const residuo = r2(tot - pag);
   return { pagato: pag, residuo, stato: residuo <= 0.01 ? 'pagata' : pag > 0 ? 'in parte' : f.scadenza && f.scadenza < today() ? 'scaduta' : 'da pagare' };
 }
+/** Fra fatture uguali della stessa ditta (canoni): la più vecchia ancora aperta, ma se è di oltre sei mesi prima vale quella
+ *  con la scadenza più vicina al pagamento: le vecchie sono state pagate in anni di cui mancano gli estratti conto. */
+function tempoGiusto(dallaPiuNuova, data) {
+  const vecchia = dallaPiuNuova[dallaPiuNuova.length - 1]; if (distanza(vecchia.f.data, data) <= 183) return vecchia;
+  const quando = x => distanza(x.f.scadenza || x.f.data, data); return [...dallaPiuNuova].sort((a, b) => quando(a) - quando(b))[0];
+}
 /** Fatture candidate per un movimento: stessa controparte, importo uguale al totale (o alla somma di più fatture), numero nella causale. */
 export function candidateFatture(m, gia = new Map()) {
   const tipo = m.importo < 0 ? 'Acquisto' : 'Vendita'; const imp = Math.abs(m.importo);
@@ -228,7 +253,7 @@ export function candidateFatture(m, gia = new Map()) {
   let scelta = null, motivo = '';
   const n1 = conNumero.filter(esatti).sort((a, b) => Number(!!b.nomeOk) - Number(!!a.nomeOk) || lontana(a) - lontana(b)); if (n1.length) { scelta = [n1[0]]; motivo = 'numero e importo'; }
   // con più fatture dello stesso importo vince quella con il numero scritto nella causale (anche di una cifra sola)
-  if (!scelta) { const tutte = conNome.filter(x => x.nomeOk && esatti(x)); const col = tutte.filter(x => numeroTorna(m.descrizione, x.f.numero) === true); const c = (col.length ? col : tutte).sort((a, b) => lontana(b) - lontana(a) || (b.f.data || '').localeCompare(a.f.data || '')); if (c.length) { scelta = [c[c.length - 1]]; motivo = 'nome e importo'; } }
+  if (!scelta) { const tutte = conNome.filter(x => x.nomeOk && esatti(x)); const col = tutte.filter(x => numeroTorna(m.descrizione, x.f.numero) === true); const c = (col.length ? col : tutte).sort((a, b) => lontana(b) - lontana(a) || (b.f.data || '').localeCompare(a.f.data || '')); if (c.length) { scelta = [col.length || dc ? c[c.length - 1] : tempoGiusto(c, m.data)]; motivo = 'nome e importo'; } }
   if (!scelta && conNumero.length === 1) { scelta = conNumero; motivo = 'numero nella causale'; }
   if (!scelta) {
     // più fatture della stessa controparte pagate insieme
@@ -275,11 +300,12 @@ async function righeEstratto0(movs, file) {
   const P = await import('./paghe.js'); const { competenzaDaCausale } = await import('./bonifici-parse.js'); const CD = await import('./centri.js');
   const usati = new Set([...S.pagamenti.map(p => p.id), ...S.econfig.filter(x => x.tipo === 'banca').map(x => x.id.slice(3)), ...S.fatture.flatMap(f => (f.pagamentiBanca || []).map(p => p.mov))]);
   const gia = new Map(); const dips = P.dipendenti(); const visti = new Set();
-  for (const m of movs) { let id = idMovimento(m); while (visti.has(id)) id += 'x'; visti.add(id); m.id = id; }
+  // prima quelli che anche il lettore vecchio trovava: fra movimenti identici i loro codici restano gli stessi
+  for (const m of [...movs.filter(m => !m.recuperato), ...movs.filter(m => m.recuperato)]) { let id = idMovimento(m); while (visti.has(id)) id += 'x'; visti.add(id); m.id = id; }
   const cerca = cercaGiaSegnati([...visti]);
   return movs.map(m => {
     const id = m.id;
-    const base = { id, data: m.data, importo: Math.abs(m.importo), entrata: m.importo > 0, descrizione: m.descrizione, beneficiario: m.beneficiario, iban: m.iban, causale: m.causale, fonte: file, gia: usati.has(id), modalita: m.tipoOp === 'assegno' ? 'assegno' : m.tipoOp === 'POS' ? 'carta' : 'bonifico', comp: competenzaDaCausale(m.causale, m.data) || competenzaDaCausale(m.descrizione, m.data, true), fatt: [], proposte: [], motivo: '' };
+    const base = { id, data: m.data, importo: Math.abs(m.importo), entrata: m.importo > 0, descrizione: m.descrizione, beneficiario: m.beneficiario, iban: m.iban, causale: m.causale, fonte: file, gia: usati.has(id), modalita: m.tipoOp === 'assegno' ? 'assegno' : m.tipoOp === 'POS' ? 'carta' : 'bonifico', comp: competenzaDaCausale(m.causale, m.data) || competenzaDaCausale(m.descrizione, m.data, true), fatt: [], proposte: [], motivo: '', ...(m.recuperato ? { recuperato: true } : {}) };
     if (CD.pareBanca(m)) return Object.assign(base, { tipo: 'banca', voce: CD.voceBanca(m), sel: !base.gia });
     let r = null;
     if (m.importo < 0 && m.tipoOp !== 'spese bancarie') r = P.riconosci({ descrizione: m.descrizione, beneficiario: m.beneficiario, iban: m.iban }, dips);

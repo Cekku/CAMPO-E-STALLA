@@ -84,3 +84,14 @@ Chiesto da Marco: il Centro automatico (`js/automazioni.js`, altra sessione) dev
 - `numeroTorna(causale, numero)`: true, false, o null senza numero; confronta tutti i gruppi di cifre ("2/03" non è "5/03", "6" vale "6/001"), senza anno e zeri davanti. `dataInCausale`: a parità di numero vince la fattura con quella data (molte ditte ripartono da 1 ogni anno).
 - `fatturaPer` (contabili ed estratti): sicuri per l'automatico solo i motivi esatti "numero e importo" e "nome e importo"; con un altro numero, un'altra data (oltre 60 giorni), un altro nome (solo contabili) o un pagamento uguale già registrato il motivo cambia e la riga va in Da controllare.
 - **Doppioni fra contabile ed estratto**, in qualunque ordine: `cercaGiaSegnati(ids)` cerca sulle fatture un pagamento con stesso importo (somma, se paga più fatture), stessa ditta ed entro 5 giorni; ognuno vale una volta sola. Mai certo fra due estratti (id "m…"), mai fra due contabili con id diversi (`dueContabili`, id "b…"/"p…"). Stesse regole in `segnaDoppi` per i file caricati insieme a mano.
+
+### Lettore degli estratti conto e abbinamenti (1.101.3, 22/12/2026)
+
+- `movimentiDaParole`: la data si cerca a sinistra e l'importo entro 4,5 punti da una delle date del movimento, non più nella stessa riga di parole (nelle liste vere le altezze sono un po' diverse). `recuperato: true` = il lettore vecchio lo perdeva. **I codici `m…` vengono dalla descrizione**: per i movimenti che si leggevano già il raggruppamento resta quello vecchio, solo per i recuperati le righe della descrizione si raggruppano da sole (`descrizioniDi`). In `righeEstratto` i codici si danno prima ai non recuperati.
+- `tempoGiusto`: fra fatture uguali della stessa ditta vale la più vecchia aperta; se è di oltre sei mesi prima, quella con la scadenza più vicina. Solo fatture di più di un anno prima: motivo diverso, va in Da controllare.
+- `numeroTorna`: i codici di 18 o più cifre e l'anno da solo non sono "un altro numero" (null, non false).
+- `riconosci`: una delega F24 è sempre `f24`, anche con il codice fiscale di un dipendente; "CONTRIBUTO" (giro di un contributo regionale) non è più F24 né INPS.
+- `cercaGiaSegnati`: fra due estratti è certo solo nello stesso giorno.
+- `versamenti`: un F24 senza mese vale solo per scadenze degli ultimi 62 giorni, altrimenti non si assegna (prima gli F24 di oggi coprivano le ritenute di anni fa).
+- Non riconosciuti: gli assegni si trovano solo per importo; telefono con il nome scritto attaccato ("TELECOMITALIA") resta senza fattura.
+- Prove: `prove/estratti-riletti.test.mjs` (33).

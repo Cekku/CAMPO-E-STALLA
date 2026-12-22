@@ -410,11 +410,12 @@ export function versamenti(bil = bilanciniPaghe(), pag = pagamenti()) {
     const stessi = out.filter(o => o.tipo === p.tipo).sort((a, b) => a.scadenza.localeCompare(b.scadenza)); if (!stessi.length) continue;
     if (p.comp) { const o = stessi.find(o => o.periodo === p.comp); if (o) { metti(o, resto); continue; } }
     const data = p.data || today(); const aperte = stessi.filter(o => o.pagato < o.dovuto - 0.005);
-    const maturi = aperte.filter(o => o.da <= data);
+    // un F24 senza mese vale per le scadenze degli ultimi due mesi: quelle di anni fa sono di F24 che non sono fra i movimenti
+    const maturi = aperte.filter(o => o.da <= data && (p.tipo !== 'f24' || diff(o.scadenza, data) <= 62));
     const es = maturi.find(o => Math.abs(r2(o.dovuto - o.pagato) - resto) < 0.01);
-    const lista = maturi.length ? (es ? [es, ...maturi.filter(o => o !== es)] : maturi) : aperte.slice(0, 1);
+    const lista = maturi.length ? (es ? [es, ...maturi.filter(o => o !== es)] : maturi) : p.tipo === 'f24' ? [] : aperte.slice(0, 1);
     let ultima = null; for (const o of lista) { if (resto <= 0.005) break; metti(o, Math.min(resto, r2(o.dovuto - o.pagato))); ultima = o; }
-    if (resto > 0.005) metti(ultima || stessi.filter(o => o.da <= data).pop() || stessi[0], resto);
+    if (resto > 0.005 && (ultima || p.tipo !== 'f24')) metti(ultima || stessi.filter(o => o.da <= data).pop() || stessi[0], resto);
   }
   for (const o of out) {
     // importo accettato da Marco (es. i contributi agricoli calcolati dall'INPS, diversi dalla stima dei bilancini): vale quello versato
@@ -605,6 +606,8 @@ const CF_RE = /\b[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z]\b/g;
 export function riconosci(m, dips = dipendenti()) {
   const amb = ds => ({ tipo: 'stipendio', dip: '', ambigui: [...new Set(ds.map(d => d.key || d))] });
   const nc = d => nomeChiave(d.nomeCed || d.nome);
+  // una delega F24 è sempre un F24, anche con il codice fiscale di un dipendente (tributi pagati per suo conto)
+  if (/\bDELEGA\b.*\bF24\b/i.test(m.descrizione || '')) return { tipo: 'f24' };
   // 0) codice fiscale del dipendente nella causale o nella descrizione
   const cfs = [...new Set(String([m.beneficiario, m.descrizione, m.causale].filter(Boolean).join(' ')).toUpperCase().match(CF_RE) || [])];
   if (cfs.length) { const ds = dips.filter(d => d.cf && cfs.includes(d.cf)); if (ds.length === 1) return { tipo: 'stipendio', dip: ds[0].key, daCf: true }; if (ds.length > 1) return amb(ds); }
@@ -645,8 +648,8 @@ export function riconosci(m, dips = dipendenti()) {
   // nome intero (o della tabella) = sicuro; solo alcune parole del nome = da controllare
   if (migliori.length === 1) return ok(Object.assign({ tipo: 'stipendio', dip: migliori[0].key }, max < 10 ? { incerto: true } : {}));
   if (migliori.length > 1) return amb(migliori);
-  if (/\bF24\b|DELEGA|AGENZIA ENTRATE|TRIBUT/.test(d)) return { tipo: 'f24' };
-  if (/\bINPS\b|CONTRIBUT|PAGOPA.*INPS/.test(d)) return { tipo: 'contributi' };
+  if (/\bF24\b|DELEGA|AGENZIA ENTRATE|\bTRIBUT/.test(d)) return { tipo: 'f24' };
+  if (/\bINPS\b|\bCONTRIBUTI\b|PAGOPA.*INPS/.test(d)) return { tipo: 'contributi' };
   if (/FONDO PENS|PREVID|ALLEATA|\bTFR\b/.test(d)) return { tipo: 'fondo' };
   if (/STIPEND|SALARI|EMOLUM|RETRIBUZ|BUSTA PAGA/.test(d)) return { tipo: 'stipendio' };
   return null;
