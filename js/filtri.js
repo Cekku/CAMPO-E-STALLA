@@ -11,5 +11,5 @@ export const bottoneFiltri = (f, n = 0) => `<button class="btn fi-btn" data-act=
 /** Primi elementi di un elenco lungo e pulsante per averne altri. f = campo di UI.f con quanti se ne vedono. */
 export function aPezzi(lista, f, passo, nome) {
   const quanti = +UI.f[f] || passo, restano = lista.length - quanti;
-  return { vista: lista.slice(0, quanti), altri: restano > 0 ? `<div class="btns center altri"><button class="btn" data-act="chip" data-f="${esc(f)}" data-v="${quanti + passo}">Mostra altri ${nf(Math.min(passo, restano))}</button><button class="btn ghost" data-act="chip" data-f="${esc(f)}" data-v="${lista.length}">Tutti i ${nf(lista.length)} ${nome}</button></div>` : '' };
+  return { vista: lista.slice(0, quanti), altri: restano > 0 ? `<div class="btns center altri"><button class="btn sm" data-act="chip" data-f="${esc(f)}" data-v="${quanti + passo}">Mostra altri ${nf(Math.min(passo, restano))}</button><button class="btn sm ghost" data-act="chip" data-f="${esc(f)}" data-v="${lista.length}">Tutti i ${nf(lista.length)} ${nome}</button></div>` : '' };
 }
