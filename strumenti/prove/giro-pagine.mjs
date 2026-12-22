@@ -78,11 +78,17 @@ async function avviaServer() {
 
 async function avviaBrowser(eseguibile) {
   profilo = mkdtempSync(join(tmpdir(), 'ces-giro-'));
-  const b = spawn(eseguibile, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profilo}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-features=Translate', ...(AZIENDA ? ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] : []), 'about:blank'], { stdio: 'ignore', windowsHide: true });
+  // --enable-unsafe-swiftshader: le macchine di GitHub non hanno scheda grafica e Chrome non disegna più il 3D da solo senza (pagina Progetto); solo con le pagine nostre sul server locale
+  const b = spawn(eseguibile, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profilo}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-features=Translate', ...(AZIENDA ? ['--enable-unsafe-swiftshader', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
   aperti.push(b);
+  let detto = '', uscito = null; // cosa dice il browser, per capire perché non parte
+  b.stderr.on('data', d => { detto = (detto + d).slice(-1500); });
+  b.on('error', e => { uscito = e.message; });
+  b.on('exit', c => { uscito ??= `chiuso con codice ${c}`; });
   const f = join(profilo, 'DevToolsActivePort');
-  for (let i = 0; i < 100 && !existsSync(f); i++) await pausa(150);
-  if (!existsSync(f)) throw new Error('il browser non è partito');
+  // fino a un minuto: su una macchina di GitHub appena accesa il primo avvio di Chrome ha superato i 15 secondi
+  for (let i = 0; i < 400 && !existsSync(f) && uscito === null; i++) await pausa(150);
+  if (!existsSync(f)) throw new Error(`il browser non è partito (${uscito ?? 'nessuna risposta in 60 secondi'}) ${detto.trim()}`);
   await pausa(200);
   const porta = readFileSync(f, 'utf8').split('\n')[0].trim();
   for (let i = 0; i < 30; i++) {
