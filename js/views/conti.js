@@ -30,13 +30,13 @@ import { proprietaAct, proprietaChange } from './proprieta.js';   // pagina dell
 
 export const SUBS = { panoramica: 'Panoramica', fatture: 'Fatture', mancanti: 'Fatture mancanti', rls: 'Reddito lordo standard', centri: 'Centri di costo', importa: 'Carica documenti', fornitori: 'Fornitori', clienti: 'Clienti', prodotti: 'Prodotti', categorie: 'Categorie', mensile: 'Andamento mensile', latte: 'Latte venduto', ce: 'Conto economico', sp: 'Stato patrimoniale', indici: 'Indici di bilancio', analisi: 'Analisi della stalla', iva: 'Dichiarazioni IVA', regime: 'Regime IVA: ordinario o speciale', cespiti: 'Beni e ammortamenti', terreni: 'Valuta un terreno', controlli: 'Controlli', personale: 'Personale', dipendenti: 'Dipendenti', cedolini: 'Cedolini e bilancini paghe', pagamenti: 'Pagamenti', prestiti: 'Anticipi e prestiti', verifica: 'Verifica pagamenti', regole: 'Regole delle categorie', sistema: 'Sistemazione dei dati', grafici: 'Grafici e confronti', salute: "Salute dell'azienda", documenti: 'Documenti originali', sospesi: 'In sospeso', preventivi: 'Preventivi e contratti', rica: 'Bilancino e fatture (schema RICA)', automatico: "Dall'archivio del PC" };
 // Le 14 pagine del Bilancio in 4 gruppi: sopra il gruppo, sotto le sue schede
-export const BILANCIO = [['Risultati', ['salute', 'grafici', 'ce', 'indici', 'centri', 'rls', 'analisi']], ['Patrimonio', ['sp', 'cespiti', 'terreni']], ['IVA', ['iva', 'regime']], ['Controlli', ['controlli', 'rica']]];
-export const GRUPPI = [['fatture', 'mancanti', 'fornitori', 'clienti', 'prodotti', 'preventivi', 'categorie', 'mensile', 'latte'], BILANCIO.flatMap(g => g[1]), ['personale', 'dipendenti', 'cedolini', 'pagamenti', 'prestiti', 'verifica']];
+export const BILANCIO = [{ nome: 'Risultati', pagine: ['salute', 'grafici', 'ce', 'indici', 'centri', 'rls', 'analisi'] }, { nome: 'Patrimonio', pagine: ['sp', 'cespiti', 'terreni'] }, { nome: 'IVA', pagine: ['iva', 'regime'] }, { nome: 'Controlli', pagine: ['controlli', 'rica'] }];
+export const GRUPPI = [['fatture', 'mancanti', 'fornitori', 'clienti', 'prodotti', 'preventivi', 'categorie', 'mensile', 'latte'], BILANCIO.flatMap(g => g.pagine), ['personale', 'dipendenti', 'cedolini', 'pagamenti', 'prestiti', 'verifica']];
 const ultimaBil = {};   // ultima pagina aperta di ogni gruppo del Bilancio: il gruppo riporta lì
 /** Barra dei gruppi del Bilancio e schede del gruppo aperto. */
 function schedeBilancio(sub) {
-  const qui = BILANCIO.find(g => g[1].includes(sub)); ultimaBil[qui[0]] = sub;
-  return `<div class="gruppi" role="group" aria-label="Gruppi del Bilancio">${BILANCIO.map(g => `<button data-act="sub" data-sec="conti" data-sub="${ultimaBil[g[0]] || g[1][0]}" aria-pressed="${g === qui}">${esc(g[0])}</button>`).join('')}</div>${tabs('conti', qui[1].map(k => [k, TAB_NOMI[k] || SUBS[k]]), sub)}`;
+  const qui = BILANCIO.find(g => g.pagine.includes(sub)); ultimaBil[qui.nome] = sub;
+  return `<div class="gruppi" role="group" aria-label="Gruppi del Bilancio">${BILANCIO.map(g => `<button data-act="sub" data-sec="conti" data-sub="${ultimaBil[g.nome] || g.pagine[0]}" aria-pressed="${g === qui}">${esc(g.nome)}</button>`).join('')}</div>${tabs('conti', qui.pagine.map(k => [k, TAB_NOMI[k] || SUBS[k]]), sub)}`;
 }
 const TAB_NOMI = { terreni: 'Terreni', regime: 'Regime IVA', rica: 'Bilancino e fatture', preventivi: 'Preventivi', salute: 'Salute', grafici: 'Grafici', rls: 'RLS e spese varie', personale: 'Riepilogo', cedolini: 'Cedolini', prestiti: 'Anticipi e prestiti', verifica: 'Verifica' };
 

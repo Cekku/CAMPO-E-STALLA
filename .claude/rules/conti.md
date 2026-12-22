@@ -22,6 +22,13 @@ Con il cloud la riservatezza è garantita dalle regole RLS in `supabase/schema.s
 - `tabelle.js`: tabelle ordinabili con esportazione **Excel / CSV / stampa-PDF**; `xlsx.js`, `zip.js` scritti a mano.
 - Fatture mancanti (`elenco.js`, vista `views/conti-verifiche.js`) e reddito lordo standard (`rls.js`): vedi `.claude/rules/conti-controllo-rls.md`.
 
+## Gruppi del Bilancio e filtri sul telefono (fase 6 del piano, 22/12/2026)
+
+- Approvati da Marco sulle immagini. `BILANCIO` in `views/conti.js` = Risultati, Patrimonio, IVA, Controlli: le 14 pagine di prima, nessuna tolta. `GRUPPI[1]` si ricava da lì (lo usano il menu in alto e la barra in basso). **Una pagina nuova del Bilancio va in uno dei quattro gruppi**, oltre che in `SUBS` e `MENU`.
+- `schedeBilancio(sub)`: riga dei gruppi (`.gruppi`) e sotto le schede del gruppo; il gruppo riapre la sua ultima pagina vista (`ultimaBil`).
+- Filtri di Fatture e Prodotti: `.toolbar.filtri` con `.fi-piu` (tendine e chip). Fino a 640 px stanno dietro `bottoneFiltri` (aperto = `UI.f.cf_aperti` / `cp_aperti`, con il numero dei filtri accesi); sopra, `display: contents` e si vedono tutti. Ricerca e Acquisti/Vendite restano sempre in vista.
+- Prove: `prove/conti-schede.test.mjs`.
+
 ## Regime IVA: ordinario o speciale (1.44.0, 17/11/2026) — `conti/regime.js`, `views/conti-regime.js`
 
 - Chiesto da Marco: "mi conviene stare in ordinario o passare al forfettario?". Il forfettario L. 190/2014 non vale per le società semplici e le imposte sul reddito sono già catastali: l'unica scelta vera è l'IVA, regime speciale art. 34 (compensazione) contro ordinario (opzione art. 34 c. 11, vincolo 3 anni). La pagina lo spiega nella scheda "E il forfettario delle imposte?".
