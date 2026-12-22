@@ -24,5 +24,6 @@ S.fatture = [{ id: 'f1', tipo: 'Acquisto', data: `${UI.anno}-03-10`, anno: UI.an
 h = apri('fatture');
 t('chiuso e senza numero se non ci sono filtri', /data-f="cf_aperti" data-v="1" aria-expanded="false"/.test(h) && !/Filtri<span/.test(h));
 Object.assign(UI.f, { cf_mese: '3', cf_stato: 'verifica', cf_aperti: '1' }); h = apri('fatture');
+t('"Togli i filtri" anche con il solo stato', (UI.f.cf_mese = '', apri('fatture').includes('c-cfreset')));
 t('dice quanti filtri sono accesi e resta aperto', /Filtri<span class="n">2</.test(h) && h.includes('filtri aperti'));
 fine('schede dei Conti');

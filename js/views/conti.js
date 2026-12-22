@@ -317,7 +317,7 @@ export async function onAct(a, b, d) {
     case 'c-goCp': UI.sub.conti = 'fatture'; Object.assign(UI.f, { cf_cp: d.cp, cf_tipo: d.tipo, cf_q: '', cf_cat: '', cf_stato: '', cf_vista: 'fatture' }); rerender(); return window.scrollTo(0, 0);
     case 'c-goCat': UI.sub.conti = 'fatture'; Object.assign(UI.f, { cf_cat: d.cat, cf_tipo: d.tipo, cf_cp: '', cf_q: '', cf_stato: '', cf_vista: 'righe' }); rerender(); return window.scrollTo(0, 0);
     case 'c-prod': return schedaProdotto(d.k, d.tipo);
-    case 'c-cfreset': Object.assign(UI.f, { cf_cp: '', cf_cat: '', cf_q: '', cf_mese: '', cf_stato: '' }); return rerender();
+    case 'c-cfreset': Object.assign(UI.f, { cf_cp: '', cf_cat: '', cf_q: '', cf_mese: '', cf_stato: '', cf_anni: '' }); return rerender();
     case 'c-catAll': await catTutte(d.desc, d.cat); { const h = $('#catHint'); if (h) h.innerHTML = ''; } return;
     case 'c-catRule': { const kw = d.desc.toUpperCase().split(/\s+/).filter(w => w.length > 3)[0] || d.desc.toUpperCase().slice(0, 12); await salvaCfg({ regole: [[kw, '', d.cat, d.tipo], ...regole()] }); toast(`Regola creata: "${kw}" → ${d.cat}`); closeSheet(); UI.sub.conti = 'regole'; return rerender(); }
     case 'c-impSave': b.disabled = true; try { await salvaImport(); } catch (e) { toast(e.message, 'err'); b.disabled = false; } return;
