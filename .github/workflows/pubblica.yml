@@ -64,7 +64,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.pagine.outputs.page_url }}
+      url: ${{ steps.pagine.outputs.page_url || steps.pagine2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/configure-pages@v5
@@ -73,7 +73,17 @@ jobs:
           # un nome per ogni tentativo: rilanciando solo i lavori falliti, due copie con lo stesso nome fermavano la pubblicazione ("Multiple artifacts")
           name: github-pages-${{ github.run_attempt }}
           path: '.'
+      # il 22/12/2026, due volte di fila, GitHub non trovava ancora la copia caricata un attimo prima ("No artifacts named…") e il sito
+      # restava fermo: se il primo tentativo non riesce si aspetta un minuto e si riprova. Se non riesce neanche il secondo, resta rosso
       - id: pagine
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - if: steps.pagine.outcome == 'failure'
+        run: sleep 60
+      - id: pagine2
+        if: steps.pagine.outcome == 'failure'
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
