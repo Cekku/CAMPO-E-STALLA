@@ -2,7 +2,7 @@
 // Apre ogni voce del menu di ogni area, e le schede che compaiono dentro le pagine, prima come
 // computer (1280 px, tema chiaro) e poi come telefono (375 px, tema scuro), e annota:
 // errori del programma, errori scritti nella console, file dell'app che non arrivano,
-// pagine vuote e, sul telefono, pagine più larghe dello schermo.
+// pagine vuote, tabelle che scorrono di lato e, sul telefono, pagine più larghe dello schermo.
 // Profilo del browser nuovo e vuoto (niente dati veri, niente accesso), cancellato alla fine;
 // il ponte dell'archivio e l'IA del PC (porte 1234-1236) sono bloccati.
 //
@@ -137,6 +137,8 @@ async function giro(cdp, base, modo) {
   const vociVisibili = () => valuta(`[...document.querySelectorAll('[data-act=nav],[data-act=tab]')].map(b=>[b.dataset.tab||'',b.dataset.sub||'']).filter(x=>x[0])`);
   const stato = () => valuta(`(()=>{const m=document.querySelector('main')||document.body;const t=(m.innerText||'').trim();const d=document.documentElement;return {testo:t.length,largo:d.scrollWidth>window.innerWidth+2?d.scrollWidth:0,titolo:(document.querySelector('h1,.top-title,#title')||{}).textContent||''}})()`);
 
+  // tabelle che scorrono di lato dentro il loro riquadro (la misura della pagina non le vede) o che ne escono tagliate
+  const TABELLE = `[...document.querySelectorAll('.tablewrap, .ch-tab')].filter(w=>w.clientWidth&&!w.classList.contains('tw-ferma')).map(w=>[w.clientWidth,Math.max(w.scrollWidth,w.querySelector('table')?.offsetWidth||0),[...w.querySelectorAll('thead th')].map(t=>t.textContent.trim()).join(', ').slice(0,80)]).filter(x=>x[1]>x[0]+2)`;
   const aree = await valuta(`[...new Set([...document.querySelectorAll('[data-act=area]')].map(b=>b.dataset.area))]`) || [];
   const fatte = new Set(); const pagine = [];
   for (const area of aree) {
@@ -155,6 +157,7 @@ async function giro(cdp, base, modo) {
       if (s?.errore) aggiungi('pagina che non risponde', s.errore);
       else {
         if (s.testo < 20 && tab !== 'mappa') aggiungi('pagina vuota', `${s.testo} caratteri di testo`);
+        for (const [w, l, nome] of await valuta(TABELLE).catch(() => []) || []) aggiungi('tabella che scorre di lato', `${l} px su ${w}: ${nome}`);
         if (modo === 'telefono' && s.largo) aggiungi('più larga dello schermo', `${s.largo} px su 375`);
       }
       pagine.push(pagina);
