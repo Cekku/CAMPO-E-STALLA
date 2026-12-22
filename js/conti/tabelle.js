@@ -27,8 +27,29 @@ export function fmtVal(v, f) {
 export const isNumF = f => f && f !== 'text' && f !== 'date';
 const xFmt = f => ({ eur: 'eur', eur2: 'eur2', eur3: 'eur3', eur4: 'eur4', num: 'num', num1: 'num1', num2: 'num2', n: 'num', n1: 'num1', n2: 'num2', qta: 'num2', pct: 'pct', x2: 'num2', gg: 'num', date: 'date', int: 'int' }[f] || '');
 
+/* Elenchi lunghi: si disegnano le prime 100 righe, il resto con "Mostra altre". Ordine, totali, ricerca ed esportazioni lavorano
+   sempre su tutte le righe. Cambiando pagina o anno si riparte da 100. */
+const PASSO = 100, MARGINE = 20;   // fino a 120 righe si vedono tutte: un pulsante per poche righe non serve
+const APERTE = new Map();          // tabella → righe mostrate, nella pagina `pagina`
+let pagina = '';
+const dove = () => [UI.area, UI.tab, UI.sub[UI.tab], UI.anno, UI.detail && UI.detail.id].join('|');
+/** Le righe da disegnare e il pulsante per vedere le altre (vuoto se ci sono tutte). */
+export function primeRighe(id, rows) {
+  if (pagina !== dove()) { pagina = dove(); APERTE.clear(); }
+  const n = APERTE.get(id) || PASSO;
+  if (rows.length <= n + MARGINE) return { vis: rows, altre: '' };
+  const resto = rows.length - n;
+  return { vis: rows.slice(0, n), altre: `<div class="btns center tab-altre"><span class="muted small">Prime ${nf(n)} righe su ${nf(rows.length)}</span>${resto > PASSO + MARGINE ? `<button class="btn sm" data-act="c-tAltre" data-id="${esc(id)}">Mostra altre ${PASSO}</button>` : ''}<button class="btn sm ghost" data-act="c-tAltre" data-id="${esc(id)}" data-tutte="1">Mostra tutte</button></div>` };
+}
+export function mostraAltre(id, tutte) {
+  if (pagina !== dove()) { pagina = dove(); APERTE.clear(); }
+  APERTE.set(id, tutte ? Infinity : (APERTE.get(id) || PASSO) + PASSO);
+}
+
 /**
  * Tabella: id univoco nella vista, def = { title, cols: [{ k, h, fmt, cls, html(r) }], rows, tot, rowAttr(r), sort: true, note, piede (piè di pagina del PDF) }.
+ * Oltre le 120 righe si vedono le prime 100 e "Mostra altre"; mai nelle tabelle con le caselle da spuntare (colonna 'sel': si
+ * applicherebbero scelte non viste) e con `tutte: true`.
  * Le righe possono avere _cls (classe css) e _ind (rientro della prima colonna).
  */
 export function tabella(id, def) {
@@ -44,9 +65,10 @@ export function tabella(id, def) {
     return `<th class="${isNumF(c.fmt) ? 'n' : 't'}${c.cls ? ' ' + c.cls : ''}"${c.w ? ` style="width:${c.w}"` : ''}>${sortable ? `<button class="th-s${cur ? ' on' : ''}" data-act="tsort" data-id="${id}" data-k="${c.k}">${esc(c.h)}${cur ? ic(cur === 'asc' ? 'chevron-left' : 'chevron-left', 'srt ' + cur) : ''}</button>` : esc(c.h)}</th>`;
   }).join('');
   const cell = (c, r, tot) => { const v = r[c.k]; const html = c.html && !tot ? c.html(r) : esc(fmtVal(v, c.fmt)); const neg = typeof v === 'number' && v < 0 && isNumF(c.fmt) ? ' neg' : ''; return `<td class="${isNumF(c.fmt) ? 'n' : 't'}${c.cls ? ' ' + c.cls : ''}${neg}">${html}</td>`; };
-  const body = rows.map(r => r._sez !== undefined ? `<tr class="sez"><td colspan="${def.cols.length}">${esc(r._sez)}</td></tr>` : `<tr${r._cls ? ` class="${r._cls}"` : ''}${def.rowAttr ? ' ' + def.rowAttr(r) : ''}${r._ind ? ` style="--ind:${r._ind}"` : ''}>${def.cols.map(c => cell(c, r)).join('')}</tr>`).join('');
+  const { vis, altre } = def.tutte || def.cols.some(c => c.k === 'sel') ? { vis: rows, altre: '' } : primeRighe(id, rows);
+  const body = vis.map(r => r._sez !== undefined ? `<tr class="sez"><td colspan="${def.cols.length}">${esc(r._sez)}</td></tr>` : `<tr${r._cls ? ` class="${r._cls}"` : ''}${def.rowAttr ? ' ' + def.rowAttr(r) : ''}${r._ind ? ` style="--ind:${r._ind}"` : ''}>${def.cols.map(c => cell(c, r)).join('')}</tr>`).join('');
   const tot = def.tot ? `<tfoot><tr class="tot">${def.cols.map(c => cell(c, def.tot, true)).join('')}</tr></tfoot>` : '';
-  return `<div class="tablewrap etab"><table><thead><tr>${head}</tr></thead><tbody>${body || `<tr><td colspan="${def.cols.length}" class="t muted">Nessun dato.</td></tr>`}</tbody>${tot}</table></div>`;
+  return `<div class="tablewrap etab"><table><thead><tr>${head}</tr></thead><tbody>${body || `<tr><td colspan="${def.cols.length}" class="t muted">Nessun dato.</td></tr>`}</tbody>${tot}</table></div>${altre}`;
 }
 export function ordina(id, k) {
   const cur = UI.f['ts_' + id] || ''; const [ck, dir] = cur.split('|');

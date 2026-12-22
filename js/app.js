@@ -480,7 +480,8 @@ async function markDone(id) {
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-act]'), prima = chieste;
   // un pulsante della pagina si prende quello che c'è scritto nel suo riquadro (Aggiungi, Salva, Ripristina…): al ridisegno non si rimette
-  const tolto = b && /^(BUTTON|A)$/.test(b.tagName) && $('#view').contains(b) ? dimentica(b.closest('.card') || b.closest('form') || $('#view')) : null;
+  // ("Mostra altre" allunga solo l'elenco: quello che è scritto resta)
+  const tolto = b && b.dataset.act !== 'c-tAltre' && /^(BUTTON|A)$/.test(b.tagName) && $('#view').contains(b) ? dimentica(b.closest('.card') || b.closest('form') || $('#view')) : null;
   const p = clic(e); if (tolto) Promise.resolve(p).catch(() => { }).then(() => { if (chieste === prima) ricorda(tolto); });   // niente ridisegno: il testo è ancora lì, non salvato
   if (b && !String(b.dataset.act).startsWith('au-')) mano(p);
 });

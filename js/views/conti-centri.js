@@ -4,7 +4,7 @@ import { esc, nf, fd } from '../util.js';
 import { ic } from '../icons.js';
 import { empty } from '../ui.js';
 import { anniFatture, DA_CLASSIFICARE } from '../conti/dati.js';
-import { tabella, bottoniExport, fmtVal, kpi, num2 } from '../conti/tabelle.js';
+import { tabella, primeRighe, bottoniExport, fmtVal, kpi, num2 } from '../conti/tabelle.js';
 import { centri, CENTRI, FINALI, SCELTE, NOME_SCELTA, VOCI_BANCA } from '../conti/centri.js';
 
 const eu = v => fmtVal(v, 'eur') || '0 €';
@@ -63,9 +63,9 @@ export function vCentri() {
   // righe delle spese comuni, una per una
   const solo = UI.f.cdc_righe || 'tutte';
   const rr = X.daRivedere.filter(r => solo === 'tutte' || (solo === 'dc' ? r.categoria === DA_CLASSIFICARE : solo === 'man' ? !!r.cdc : !r.cdc && !r.sugg));
-  const vis = rr.slice(0, 150);
+  const { vis, altre } = primeRighe('cdcrighe', rr);
   const chips = `<div class="chipbar">${[['tutte', 'Tutte', X.daRivedere.length], ['div', 'Divise a percentuale', X.daRivedere.filter(r => !r.cdc && !r.sugg).length], ['dc', 'Da classificare', X.daRivedere.filter(r => r.categoria === DA_CLASSIFICARE).length], ['man', 'Scelte a mano', X.daRivedere.filter(r => r.cdc).length]].map(([v, l, n]) => `<button data-act="chip" data-f="cdc_righe" data-v="${v}" aria-pressed="${solo === v}">${l}<span class="n">${n}</span></button>`).join('')}</div>`;
-  const tRighe = vis.length ? `<div class="tablewrap etab"><table><thead><tr><th class="t">Data</th><th class="t">Fornitore e riga</th><th class="t">Categoria</th><th class="n">Importo</th><th class="t">Centro</th></tr></thead><tbody>${vis.map(r => `<tr><td class="t nw">${fd(r.data)}</td><td class="t clip" title="${esc(r.descrizione)}">${esc(r.controparte)}<span class="sub">${esc(String(r.descrizione || '').slice(0, 90))}</span></td><td class="t clip">${esc(r.categoria)}</td><td class="n">${esc(fmtVal(r.importo, 'eur2'))}</td><td class="t">${sel('c-cdcRiga', `data-fid="${esc(r.fid)}" data-i="${r.i}" aria-label="Centro della riga"`, r.cdc || '', [['', r.sugg ? `${NOME_SCELTA[r.sugg]} (dalle parole)` : `Come la categoria: ${NOME_SCELTA[r.catCentro]}`], ...SCELTE.filter(([v]) => v !== 'segue')])}</td></tr>`).join('')}</tbody></table></div>${rr.length > vis.length ? `<p class="muted small pad-x">Sono le 150 righe più grandi su ${rr.length}.</p>` : ''}` : `<div class="empty slim">Nessuna riga.</div>`;
+  const tRighe = vis.length ? `<div class="tablewrap etab"><table><thead><tr><th class="t">Data</th><th class="t">Fornitore e riga</th><th class="t">Categoria</th><th class="n">Importo</th><th class="t">Centro</th></tr></thead><tbody>${vis.map(r => `<tr><td class="t nw">${fd(r.data)}</td><td class="t clip" title="${esc(r.descrizione)}">${esc(r.controparte)}<span class="sub">${esc(String(r.descrizione || '').slice(0, 90))}</span></td><td class="t clip">${esc(r.categoria)}</td><td class="n">${esc(fmtVal(r.importo, 'eur2'))}</td><td class="t">${sel('c-cdcRiga', `data-fid="${esc(r.fid)}" data-i="${r.i}" aria-label="Centro della riga"`, r.cdc || '', [['', r.sugg ? `${NOME_SCELTA[r.sugg]} (dalle parole)` : `Come la categoria: ${NOME_SCELTA[r.catCentro]}`], ...SCELTE.filter(([v]) => v !== 'segue')])}</td></tr>`).join('')}</tbody></table></div>${altre}` : `<div class="empty slim">Nessuna riga.</div>`;
   const cardRighe = `<section class="card"><div class="card-h"><h2>${ic('list-checks')}Spese comuni riga per riga</h2></div><div class="pad-x">${chips}</div>${tRighe}<p class="muted small pad-x">Se una riga è di un solo centro (per esempio la riparazione del carro miscelatore) sceglilo qui: vale solo per quella riga.</p></section>`;
 
   // banca e finanza
