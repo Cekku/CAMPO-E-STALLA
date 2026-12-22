@@ -51,7 +51,7 @@ export const elenco = () => [...REG.values()];
 export const puoVedere = d => !!d && (!d.soloTitolare || contiVisibili());
 export const visibili = () => elenco().filter(puoVedere);
 /** Dati pronti: caricati e, con l'azienda collegata, scaricati dal cloud senza modifiche in attesa. */
-export const pronto = () => UI.loaded && (!store.sync.farm || (store.sync.status === 'ok' && !store.sync.pending));
+export const pronto = () => UI.loaded && !UI.parziale && (!store.sync.farm || (store.sync.status === 'ok' && !store.sync.pending));
 const colDi = d => (d && d.soloTitolare ? 'econfig' : 'config');
 
 /* ---------------- stato ---------------- */
@@ -134,6 +134,7 @@ async function segnaScartato(d, id) {
 let cacheD = null;
 /** Tutti i dubbi da controllare delle automazioni visibili, senza gli scartati: { id, area, aut, testo, proposta, conferma?, scarta?, apri? }. */
 export function dubbi() {
+  if (UI.parziale) return [];   // i Conti non sono ancora letti: sembrerebbe tutto da controllare
   const deps = [...COLS.filter(c => c !== 'errori').map(c => S[c]), ver, contiVisibili()];
   if (cacheD && cacheD.deps.length === deps.length && cacheD.deps.every((x, i) => x === deps[i])) return cacheD.v;
   const out = []; const visti = new Set();
