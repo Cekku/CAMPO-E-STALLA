@@ -1,5 +1,6 @@
 # Prove automatiche e pubblicazione del sito (dalla 25/11/2026, chiesto da Marco: "pubblica solo se le prove passano").
 # A ogni push su main: npm test (prove/ e strumenti/prove*, con il controllo dei tipi dei Conti); solo se passano, il sito va su GitHub Pages.
+# Insieme alle prove, il giro di tutte le pagine con l'azienda finta (dal 22/12/2026): errori, pagine vuote o troppo larghe, tempi.
 # Se una prova fallisce il sito resta alla versione di prima e GitHub manda una email.
 # Richiede Pages con "Source: GitHub Actions" (build_type workflow), non più "Deploy from a branch".
 name: Prove e pubblicazione
@@ -30,8 +31,31 @@ jobs:
       - name: Prove automatiche
         run: npm test
 
+  giro:
+    # tutte le pagine aperte in Chrome con circa 21.000 registrazioni inventate, su computer e su telefono insieme
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        modo: [computer, telefono]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 'lts/*'
+      - name: Giro delle pagine (${{ matrix.modo }})
+        run: node strumenti/prove/giro-pagine.mjs --azienda --solo ${{ matrix.modo }} --out giro-${{ matrix.modo }}.json
+      - name: Tempi di ogni pagina
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: giro-${{ matrix.modo }}
+          path: giro-${{ matrix.modo }}.json
+          if-no-files-found: ignore
+
   pubblica:
-    needs: prove
+    needs: [prove, giro]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
