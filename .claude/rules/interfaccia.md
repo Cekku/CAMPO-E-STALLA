@@ -5,6 +5,7 @@ paths:
   - "js/tabelle-adatte.js"
   - "prove/tabelle.test.mjs"
   - "js/app.js"
+  - "js/app/**"
   - "js/ui.js"
   - "js/icons.js"
   - "js/ridisegno.js"

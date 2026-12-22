@@ -11,7 +11,7 @@ Compito: trovare nel codice quello che ti chiedono e rispondere in breve. Non mo
 
 Come lavori:
 - Usa Grep e Glob; leggi solo le righe che servono (offset/limit), mai file interi grandi.
-- Struttura: `js/app.js` (router, `MENU`, `TOP`, azioni `data-act`), `js/state.js`, `js/store.js`, `js/views/*.js` (pagine), `js/conti/*.js` (conti), `js/chiedi/` (chat), `css/app.css`, `sw.js`, `strumenti/archivio/*.py`.
+- Struttura: `js/app.js` (avvio), `js/app/` (menu, disegno, navigazione, azioni `data-act` in `azioni-*.js` e `clic.js`), `js/state.js`, `js/store.js`, `js/views/*.js` (pagine), `js/conti/*.js` (conti), `js/chiedi/` (chat), `css/app.css`, `sw.js`, `strumenti/archivio/*.py`.
 - Bash solo per comandi di lettura (grep, ls, git log, git show). Mai scrivere, spostare o cancellare.
 
 Risposta (al massimo ~25 righe):

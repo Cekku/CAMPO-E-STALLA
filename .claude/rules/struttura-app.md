@@ -1,0 +1,33 @@
+---
+paths:
+  - "js/app.js"
+  - "js/app/**"
+  - "prove/pulsanti.test.mjs"
+  - "strumenti/prove/confronto-pulsanti.mjs"
+---
+
+# Struttura di app.js (1.102.0, fase 7 del piano di battaglia)
+
+`js/app.js` faceva tutto (860 righe). Ora è solo l'avvio; il codice è stato **spostato così com'era** in `js/app/`. Le note più vecchie dicono ancora "`app.js`" per cose che stanno qui:
+
+| File di `js/app/` | Cosa c'è |
+|---|---|
+| `menu.js` | `MENU`, `TOP`, `BNAV`, cassetto, menu in alto, barra in basso, `pagineChat` |
+| `pagine.js` | `VIEWS`, `TITLES`, `YEARLY` (seguono l'annata), `TAB_OF` |
+| `disegno.js` | `render`, `schedule`, `bus.render`, attesa mentre si scrive, `mostraSync`, `barre`, tabelle larghe |
+| `stato-barra.js` | pulsanti della sincronizzazione e del Centro automatico |
+| `naviga.js` | `setTab`, `openDetail`, `goBack`, `drawer`, `saveUI` |
+| `clic.js` | il clic: trova l'azione di un `data-act`; `PREFISSI` delle pagine (`c-`, `ar-`, `fv-`…) |
+| `azioni-pagine.js`, `azioni-registro.js`, `azioni-mappa.js`, `azioni-azienda.js` | le azioni con un nome loro, una riga ciascuna |
+| `caselle.js` | `change`, `input`, `drop`, `keydown` |
+| `moduli.js` | `submit` (`data-form-act`) |
+| `registra.js`, `cerca.js`, `esporta.js` | foglio Registra, ricerca, CSV e registri |
+| `errori-azioni.js` | `nonRiuscita`, `fileNonValido`, `traduci`, `attesa` |
+| `aggiornamenti.js` | service worker, "Cerca aggiornamenti", "Aggiorna ora" |
+
+- In `app.js` restano avvisi della dashboard, `onSync`, `boot`, `setNaviga`. `store.js` e `avvio-veloce.js` non sono stati toccati (apertura veloce in prova).
+- **Niente giri fra i file**: `naviga` → `disegno` → `menu`, `pagine`, `stato-barra`; le azioni usano tutti, nessuno usa le azioni (tranne `clic.js`, e `caselle.js` per `restore`).
+- **Pagina nuova**: `VIEWS` e `TITLES` in `pagine.js`, voce in `MENU` (e `TOP`, `BNAV`) in `menu.js`, file in `SHELL`, scheda nella Guida.
+- **Pulsante nuovo**: una riga in `azioni-*.js`, o il prefisso della pagina in `PREFISSI`. Con `await` dentro va scritto `attesa(async …)`: senza, un errore dopo l'attesa non mostrerebbe il messaggio. `prove/pulsanti.test.mjs` ferma i pulsanti senza azione.
+- **Spostare codice senza cambiare niente**: `git worktree add /tmp/prima origin/main`, poi `node strumenti/prove/confronto-pulsanti.mjs /tmp/prima .` (e `--telefono`; `--parte=1/4` … `4/4` in quattro processi). Gli stessi gesti su due copie: pagine, pulsanti veri, ogni azione del codice, caselle, moduli, tasti.
+- **Da fare nella fase 7, una versione alla volta**: gli intrecci fra i file dei Conti, poi i file più grandi (`forms.js`, `map.js`, `conti/paghe.js`).

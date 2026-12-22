@@ -9,12 +9,12 @@ Questo file si rilegge a ogni chat: qui solo quello che vale per tutto il proget
 
 - Repository: `github.com/Cekku/CAMPO-E-STALLA` (ramo `main`; il ramo `conti` è tenuto allineato a `main` con `git branch -f conti main && git push -f origin conti`).
 - Pubblicazione: **GitHub Pages** (https://cekku.github.io/CAMPO-E-STALLA/) da GitHub Actions dopo le prove automatiche (`.github/workflows/pubblica.yml`): se una prova non passa il sito resta com'era. Il sito ha `noindex` e `robots.txt`: non deve comparire sui motori di ricerca.
-- Versione attuale: **1.101.2** (`js/version.js`) — a ogni rilascio aggiornare `js/version.js` e `VERSION` in `sw.js` (es. `ces-1.8.0`), e aggiungere i file nuovi alla lista `SHELL` del service worker. **Ogni modifica ai file del sito va con un cambio di versione**, altrimenti non arriva a nessuno (l'app si apre dalla copia). Lo controlla `.githooks/controlla-versione.py` (pre-commit, attivo con `git config core.hooksPath .githooks`): ferma il commit se manca il cambio di `VERSION`, se `version.js` e `sw.js` non sono uguali, se un file `js/` non è in `SHELL` o se cambia una libreria fuori da `SHELL` senza cambiare `LIB_CACHE`. Per un commit di soli commenti: `CES_SENZA_VERSIONE=1 git commit …`.
+- Versione attuale: **1.102.0** (`js/version.js`) — a ogni rilascio aggiornare `js/version.js` e `VERSION` in `sw.js` (es. `ces-1.8.0`), e aggiungere i file nuovi alla lista `SHELL` del service worker. **Ogni modifica ai file del sito va con un cambio di versione**, altrimenti non arriva a nessuno (l'app si apre dalla copia). Lo controlla `.githooks/controlla-versione.py` (pre-commit, attivo con `git config core.hooksPath .githooks`): ferma il commit se manca il cambio di `VERSION`, se `version.js` e `sw.js` non sono uguali, se un file `js/` non è in `SHELL` o se cambia una libreria fuori da `SHELL` senza cambiare `LIB_CACHE`. Per un commit di soli commenti: `CES_SENZA_VERSIONE=1 git commit …`.
 - Lingua dell'interfaccia e dei testi: **italiano semplice**, rivolto a un agricoltore, niente gergo tecnico.
 
 ## Architettura
 
-- `index.html` + `css/app.css` + `js/app.js` (router, menu per area, azioni globali con `data-act`, eventi `click/change/submit`).
+- `index.html` + `css/app.css` + `js/app.js` (solo avvio) + `js/app/` (menu, disegno, navigazione, azioni dei pulsanti `data-act`, caselle, moduli: vedi `struttura-app.md`).
 - Stato: `js/state.js` (`S` = raccolte in memoria, `UI` = filtri e navigazione, `COLS` = elenco delle raccolte).
 - Archivio: `js/store.js` — IndexedDB locale (un'unica tabella `records`), sincronizzazione facoltativa con **Supabase** (tabella `records` con RLS). Funzioni: `put`, `remove`, `bulkPut`, `cloudConfig`, `schemaVersion`.
 - UI: `js/ui.js` (`openSheet`, `closeSheet`, `toast`, `arm` conferma in due tocchi, `tabs`, `empty`), `js/icons.js` (Lucide).
@@ -30,6 +30,7 @@ Le note lunghe di ogni area sono in `.claude/rules/`: ognuna si carica da sola q
 
 | Area | Nota | Cosa c'è |
 |---|---|---|
+| Struttura di app.js | `struttura-app.md` | cosa sta in ogni file di `js/app/`, come aggiungere una pagina o un pulsante, confronto prima/dopo |
 | Interfaccia | `interfaccia.md` | stile Quaderno, menu, dashboard e agenda |
 | Codice comune | `codice-comune.md` | lettura dei numeri, arrotondamenti, testi e pezzi di pagina da riusare (non riscriverli) |
 | Service worker | `service-worker.md` | copia dell'app, arrivo delle versioni nuove, prove sul PC |

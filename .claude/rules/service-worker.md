@@ -2,7 +2,7 @@
 paths:
   - "sw.js"
   - "js/version.js"
-  - "js/app.js"
+  - "js/app/aggiornamenti.js"
   - ".githooks/controlla-versione.py"
 ---
 

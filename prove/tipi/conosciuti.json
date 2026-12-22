@@ -1,4 +1,10 @@
 {
+ "js/app/cerca.js TS2339 Property 'filter' does not exist on type 'string | string[][]'.": 1,
+ "js/app/cerca.js TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+ "js/app/cerca.js TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+ "js/app/clic.js TS2349 This expression is not callable.": 1,
+ "js/app/clic.js TS2554 Expected 0-2 arguments, but got 3.": 2,
+ "js/app/menu.js TS2339 Property 'filter' does not exist on type 'string | string[][]'.": 1,
  "js/conti/analisi.js TS2345 Argument of type 'string | symbol' is not assignable to parameter of type 'string'.": 1,
  "js/conti/analisi.js TS2349 This expression is not callable.": 1,
  "js/conti/automatico.js TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,

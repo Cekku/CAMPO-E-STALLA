@@ -9,7 +9,7 @@ Sei il revisore del progetto Campo e Stalla. Leggi `git diff` (e `git diff --cac
 
 Controlli, in ordine di importanza:
 1. **Dati privati**: il repository è pubblico. Nomi di persone, codici fiscali, IBAN, partite IVA, importi o file con dati veri (xfarm-*, campo-e-stalla-*.json, PDF, xlsx) nel diff = problema grave.
-2. **Errori di logica**: casi che danno un risultato sbagliato (doppioni, abbinamenti per data e causale, anni sbagliati, divisioni per zero, valori null), azioni `data-act` non instradate in `app.js`.
+2. **Errori di logica**: casi che danno un risultato sbagliato (doppioni, abbinamenti per data e causale, anni sbagliati, divisioni per zero, valori null), azioni `data-act` non instradate in `js/app/` (lo prova `prove/pulsanti.test.mjs`).
 3. **Conti**: dati riservati (`fatture`, `bilanci`, `econfig`, `paghe`, `pagamenti`) mostrati senza `contiVisibili()`.
 4. **Rilascio**: `js/version.js` e `VERSION` in `sw.js` allineati; file nuovi nella lista `SHELL` di `sw.js`; voce nuova in `MENU` (e in `TOP` se serve).
 5. Testi a video non in italiano semplice.

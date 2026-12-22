@@ -1,5 +1,5 @@
 {
-  "//": "Controllo dei tipi dei Conti e dei lettori dei documenti (prove/tipi.test.mjs). Solo verifica: niente build, niente file creati.",
+  "//": "Controllo dei tipi dei Conti, dei lettori dei documenti e di js/app/ (prove/tipi.test.mjs). Solo verifica: niente build, niente file creati.",
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["../../js/conti/*.js", "../../js/views/conti*.js", "globali.d.ts"]
+  "include": ["../../js/app.js", "../../js/app/*.js", "../../js/conti/*.js", "../../js/views/conti*.js", "globali.d.ts"]
 }

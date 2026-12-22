@@ -6,7 +6,7 @@
 // 27/11/2026: tipi indovinati male da variabili riempite dopo, parametri con un valore di partenza `() => {}`):
 // sono nell'elenco `tipi/conosciuti.json` (file + codice + messaggio, senza il numero di riga) e la prova
 // fallisce solo per un avviso NUOVO, o per uno dei conosciuti che compare più volte di prima.
-// Cosa si controlla: tipi/tsconfig.json (js/conti/*.js e js/views/conti*.js; degli altri file importati si
+// Cosa si controlla: tipi/tsconfig.json (js/conti/*.js, js/views/conti*.js e, dalla 1.102.0, js/app.js e js/app/*.js; degli altri file importati si
 // guardano solo i nomi esportati, non gli avvisi). TypeScript è in devDependencies: `npm ci` lo mette in
 // node_modules. Senza (PC senza npm ci) la prova lo dice e passa; su GitHub gira sempre (pubblica.yml fa npm ci).
 // Rifare l'elenco dopo aver tolto avvisi o dopo un falso allarme controllato: node prove/tipi.test.mjs --aggiorna
@@ -18,7 +18,7 @@ import path from 'node:path';
 const QUI = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(QUI, '..');
 const ELENCO = path.join(QUI, 'tipi', 'conosciuti.json');
-const DENTRO = /^js\/(conti\/[^/]+|views\/conti[^/]*)\.js$/;   // file di cui si contano gli avvisi
+const DENTRO = /^js\/(app|app\/[^/]+|conti\/[^/]+|views\/conti[^/]*)\.js$/;   // file di cui si contano gli avvisi
 
 let ts;
 try { ts = createRequire(path.join(ROOT, 'package.json'))('typescript'); }
@@ -45,6 +45,7 @@ for (const d of diag) {
   const rel = path.relative(ROOT, d.file.fileName).split(path.sep).join('/');
   if (!DENTRO.test(rel)) { fuori++; continue; }
   const msg = ts.flattenDiagnosticMessageText(d.messageText, '\n').split('\n')[0];
+  if (/^js\/app/.test(rel) && /does not exist on type '(EventTarget|Element|Event)'/.test(msg)) continue;   // e.target.value e simili: TypeScript non sa che è una casella
   const k = `${rel} TS${d.code} ${msg}`;
   conta[k] = (conta[k] || 0) + 1;
   const { line } = d.file.getLineAndCharacterOfPosition(d.start || 0);
@@ -66,7 +67,7 @@ for (const [k, n] of Object.entries(conta)) {
 }
 for (const [k, n] of Object.entries(vecchi)) if ((conta[k] || 0) < n) tolti += n - (conta[k] || 0);
 const tot = Object.values(conta).reduce((a, b) => a + b, 0);
-console.log(`tipi: ${cfg.fileNames.length} file letti, ${tot} avvisi nei Conti (${nuovi} nuovi), ${fuori} negli altri file non contati`);
+console.log(`tipi: ${cfg.fileNames.length} file letti, ${tot} avvisi (${nuovi} nuovi), ${fuori} negli altri file non contati`);
 if (tolti) console.log(`tipi: ${tolti} avvisi conosciuti non ci sono più: si può rifare l'elenco con  node prove/tipi.test.mjs --aggiorna`);
 if (nuovi) console.log('tipi: correggere il codice; se è un falso allarme controllato, rifare l\'elenco (--aggiorna) e dirlo nel commit');
 process.exit(nuovi ? 1 : 0);
