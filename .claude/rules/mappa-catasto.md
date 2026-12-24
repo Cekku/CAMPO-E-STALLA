@@ -9,6 +9,7 @@ paths:
   - "js/views/campi.js"
   - "js/views/carichi.js"
   - "js/forms.js"
+  - "js/moduli/**"
   - "js/elenchi.js"
   - "js/particelle.js"
   - "js/colture.js"

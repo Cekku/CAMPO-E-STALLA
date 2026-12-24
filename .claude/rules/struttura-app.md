@@ -2,6 +2,8 @@
 paths:
   - "js/app.js"
   - "js/app/**"
+  - "js/forms.js"
+  - "js/moduli/**"
   - "prove/pulsanti.test.mjs"
   - "strumenti/prove/confronto-pulsanti.mjs"
 ---
@@ -31,4 +33,10 @@ paths:
 - **Pulsante nuovo**: una riga in `azioni-*.js`, o il prefisso della pagina in `PREFISSI`. Con `await` dentro va scritto `attesa(async …)`: senza, un errore dopo l'attesa non mostrerebbe il messaggio. `prove/pulsanti.test.mjs` ferma i pulsanti senza azione.
 - **Spostare codice senza cambiare niente**: `git worktree add /tmp/prima origin/main`, poi `node strumenti/prove/confronto-pulsanti.mjs /tmp/prima .` (e `--telefono`; `--parte=1/4` … `4/4` in quattro processi). Gli stessi gesti su due copie: pagine, pulsanti veri, ogni azione del codice, caselle, moduli, tasti.
 - **Intrecci sciolti nella 1.103.0** (Conti, più mezzi e magazzino): nessun file ne richiama un altro che a giro richiama lui. Lo controlla `prove/intrecci.test.mjs`, che vieta anche a `js/conti/` di richiamare le pagine `js/views/`. Se si ferma: il pezzo usato da tutti e due va in un file suo, più in basso.
-- **Da fare nella fase 7, una versione alla volta**: i file più grandi (`forms.js`, `map.js`, `conti/paghe.js`).
+
+## I file più grandi, divisi
+
+Stesso metodo: codice spostato com'era. Il file di prima resta come **porta unica** (riesporta i nomi): chi importa non cambia, e le note più vecchie che lo nominano valgono ancora.
+
+- **`js/forms.js`** (1.104.0) → `openEdit` e l'elenco `SPEC`; le definizioni dei moduli sono in `js/moduli/`: `campi.js` (campi, suolo), `attivita.js` (operazioni, carichi, con meteo, orari, etichetta), `magazzino.js` (prodotti, movimenti), `mezzi.js` (mezzi, manutenzioni, operatori, strutture), `stalla.js` (silos, capi, eventi, latte, razioni), `note.js`, `coltura.js` (coltura per annata, più campi insieme), `aiuti.js` (elenchi a scelta). Un modulo nuovo: la definizione nel file della sua area e una voce in `SPEC`.
+- **Da fare**: `map.js`, `conti/paghe.js`.
