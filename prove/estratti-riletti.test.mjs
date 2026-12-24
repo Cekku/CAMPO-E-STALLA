@@ -75,7 +75,7 @@ sezione('2. Rilettura una volta sola');
 reset(due()); await giaLetto('ec', base);
 t('prima: pagata solo la fattura che il lettore vecchio trovava', pagata('a') === 1 && !pagata('b'));
 await giro(); let rec = AU.record('ec');
-t('la rilettura registra il movimento recuperato e non ripete gli altri', pagata('a') === 1 && pagata('b') === 1 && rec.lettore === 2 && /riletto: 2 movimenti/.test(rec.msg), rec);
+t('la rilettura registra il movimento recuperato e non ripete gli altri', pagata('a') === 1 && pagata('b') === 1 && rec.lettore === 3 && /riletto: 2 movimenti/.test(rec.msg), rec);
 await giro(); t('secondo giro: non si rilegge e non si aggiunge niente', !chiesti.length && pagata('b') === 1, chiesti);
 reset(due()); await giaLetto('ec', base, { stato: 'ignorato' }); await giro();
 t('lasciato fuori da Marco: non si riprende', !chiesti.length && !pagata('b'), chiesti);
@@ -83,7 +83,7 @@ reset(due()); await giaLetto('ec', base); delete file.ec; await giro();
 t('file non trovato: il record non cambia e si riprova', !AU.record('ec').lettore && AU.record('ec').da === '2025-01-01' && chiesti.join() === 'ec', AU.record('ec'));
 const attesa = { id: 'm1', data: '2025-10-01', importo: 5, tipo: 'fattura', fatt: [], descrizione: 'IN ATTESA' };
 reset(due()); await giaLetto('ec', base, { stato: 'dubbi', dubbi: [attesa] }); file.ec = creaPdf([new Pagina().t(40, 40, 'Pagina senza movimenti')]); await giro(); rec = AU.record('ec');
-t('rilettura non riuscita: periodo, stato e righe da controllare restano, senza riprovare', rec.lettore === 2 && rec.stato === 'dubbi' && rec.dubbi.length === 1 && rec.a === '2025-12-31', rec);
+t('rilettura non riuscita: periodo, stato e righe da controllare restano, senza riprovare', rec.lettore === 3 && rec.stato === 'dubbi' && rec.dubbi.length === 1 && rec.a === '2025-12-31', rec);
 reset(due()); await giaLetto('ec', base, { stato: 'dubbi', dubbi: [attesa] }); await giro(); rec = AU.record('ec');
 t('le righe che erano da controllare restano da controllare', pagata('b') === 1 && rec.stato === 'dubbi' && rec.dubbi.some(x => x.id === 'm1'), rec);
 
@@ -137,5 +137,27 @@ t('un giro fra conti "GIRO CONTRIBUTO" non è un F24 né un contributo INPS', P.
 const bil = p => ({ periodo: p, irpef: 100, anno: +p.slice(0, 4), mese: +p.slice(5) });
 const v = P.versamenti([bil('2023-05'), bil('2025-10')], [{ id: 'm10', tipo: 'f24', data: '2025-12-01', importo: 80, descrizione: 'DELEGA UNIFICATA F24' }, { id: 'm9', tipo: 'f24', data: '2025-11-17', importo: 5000, descrizione: 'DELEGA UNIFICATA F24' }]);
 t("un F24 del 2025 non risulta come pagamento delle ritenute di due anni prima", v.find(x => x.periodo === '2023-05').stato === 'non pagato' && v.find(x => x.periodo === '2025-10').stato === 'pagato' && v.find(x => x.periodo === '2025-10').ultimo === '2025-11-17', v);
+
+sezione('6. Stampa dello sportello: si rilegge solo se non era stata letta');
+const sportello = () => { const p = new Pagina(); ['S 99999/1000/00001234 *EURO*', 'DATA DESCRIZIONE VALUTA IMPORTO SALDO CONT.', ...Array.from({ length: 10 }, (_, i) => `- ${10 + i}.02 ${i % 2 ? 'CANONE MENSILE' : 'PAGAMENTO ADUE'} ${10 + i}.02.25 ${i + 3},00-`)].forEach((x, i) => p.t(40, 40 + 12 * i, x, { font: 'C' })); return creaPdf([p]); };
+const { svuota } = await modulo('views/archivio-dati.js');
+const vista = stato => { svuota(); reset(); file = { sp: sportello() }; docs = [doc('sp')]; S.econfig = [{ id: 'au-sp', tipo: 'automatico', impronta: 'sp', docId: 1, nome: 'sp.pdf', tipoDoc: 'Estratto-conto', data: '2025-02-28', lettore: 2, stato, msg: 'prima' }]; };
+vista('nonletto'); await giro(); rec = AU.record('sp'); const quanti = S.econfig.filter(x => x.tipo === 'banca').length;
+t('non letto dalla versione prima: riletto, con il conto e senza coprire il periodo', rec.stato === 'fatto' && rec.lettore === 3 && rec.conto === '99999/1000/00001234' && rec.parziale && !rec.da && quanti === 5, [rec, quanti]);
+await giro(); t('una volta sola, senza doppioni', !chiesti.length && S.econfig.filter(x => x.tipo === 'banca').length === quanti, chiesti);
+for (const s of ['fatto', 'dubbi', 'ignorato']) { vista(s); await giro(); t(`già ${s} con la 1.101.3: non si tocca`, !chiesti.length && AU.record('sp').msg === 'prima', AU.record('sp')); }
+
+// lo stesso F24 nella stampa dello sportello e in un estratto normale, letti in un ordine o nell'altro
+const stampaF24 = (n = 1) => { const p = new Pagina(); ['S 99999/1000/00001234 *EURO*', 'SALDO CONT.', ...Array(n).fill('- 16.12 DEL.FISCO/INPS/REG 16.12.25 200,00-'), '- 17.12 PAGAMENTO ADUE 17.12.25 7,00-'].forEach((x, i) => p.t(40, 40 + 12 * i, x, { font: 'C' })); return creaPdf([p]); };
+const conF24 = [...base, ['16/12', '-200,00', ['DELEGA UNIFICATA F24']]]; const nF24 = () => S.pagamenti.filter(p => p.tipo === 'f24').length;
+for (const ordine of [['sp', 'ec'], ['ec', 'sp']]) {
+  reset(); file = { sp: stampaF24(), ec: lista(conF24) };
+  for (const k of ordine) { svuota(); docs = [doc(k)]; await giro(); }
+  t(`stesso F24 in due documenti (${ordine.join(' poi ')}): una volta sola`, nF24() === 1 && AU.record('sp').stato !== 'nonletto' && AU.record('ec').stato !== 'nonletto', [nF24(), AU.record('sp'), AU.record('ec')]);
+}
+reset(); svuota(); file = { sp: stampaF24(2) }; docs = [doc('sp')]; await giro();
+t('due F24 uguali nello stesso documento sono due pagamenti veri', nF24() === 2, nF24());
+reset(); svuota(); S.econfig = [{ id: 'au-x', tipo: 'automatico', impronta: 'x', stato: 'fatto', conto: 'IT00X0999999999100000001234', da: '2025-12-01', a: '2025-12-31' }]; docs = [doc('sp')]; await giro();
+t('conto scritto come IBAN o come numero: è lo stesso, i giorni sono già coperti', nF24() === 0 && /già letti/.test(AU.record('sp').msg), AU.record('sp'));
 
 fine('estratti-riletti');

@@ -8,7 +8,7 @@ import { leggiBilancino, interpreta, calcolaCe } from './bilancino-parse.js';
 import { leggiPdf, testoPagina } from './pdftext.js';
 import { tipoPaghe, leggiCedolini, leggiBilancinoPaghe } from './paghe-parse.js';
 import { pareBonifico, leggiBonifici } from './bonifici-parse.js';
-import { pareEstratto } from './banca.js';
+import { pareEstratto, pareSportello } from './banca.js';
 import { unzip } from './zip.js';
 import { leggiXlsx, serialeAData, colLett } from './xlsx.js';
 import { classificaConMemoria, impara, categorie, ricordi, indiceRicordi, esempiPer, chiaveSimile, generica, REGOLE_PREDEFINITE, RETTIFICA, DA_CLASSIFICARE } from './regole.js';
@@ -56,7 +56,7 @@ export async function leggiDocumento(nome, bytes, out = []) {
       if (tp === 'bilancino') { out.push(esitoBilPaghe(nome, await leggiBilancinoPaghe(null, pagine))); return out; }
       // contabile di bonifico (pagamento di uno stipendio o di altro)
       if (pareBonifico(t)) { out.push(await esitoBonifici(nome, await leggiBonifici(null, pagine))); return out; }
-      if (pareEstratto(t) && !/Cedente\/prestatore|SITUAZIONE\s+CONTABILE|TOTALE\s+COSTI/i.test(t)) { const r = await esitoEstratto(nome, bytes); if (r.righe.length) { out.push(r); return out; } }
+      if ((pareEstratto(t) || pareSportello(t)) && !/Cedente\/prestatore|SITUAZIONE\s+CONTABILE|TOTALE\s+COSTI/i.test(t)) { const r = await esitoEstratto(nome, bytes); if (r.righe.length) { out.push(r); return out; } }
       if (/SITUAZIONE\s+CONTABILE|SITUAZIONE\s+AL|TOTALE\s+COSTI|TOTALE\s+RICAVI/i.test(t) && /\d{2}\/\d{2}\/\d{3}/.test(t)) {
         const b = await leggiBilancino(bytes, cfg().contiUtente || {});
         out.push({ tipo: 'bilancino', nome, anno: b.anno, ditta: b.ditta, perRiga: b.perRiga, conti: b.conti, controlli: b.controlli, dati: snellisci(b.dati) }); return out;
