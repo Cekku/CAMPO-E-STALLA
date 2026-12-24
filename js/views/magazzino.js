@@ -3,13 +3,14 @@ import { S, UI, get } from '../state.js';
 import { esc, nf, eur, fd, sum, byDate, byName, yearOf, N, diff, today, okD } from '../util.js';
 import { ic } from '../icons.js';
 import { barraFiltri, bottoneFiltri } from '../filtri.js';
-import { CATEGORIE, giac, segnoMov } from '../domain.js';
+import { CATEGORIE, giac } from '../domain.js';
 import { tabs, empty, newBtn, fact, chip, exChip } from '../ui.js';
 import { FITO } from '../checks.js';
 import { fitoLookup, etichettaUrl, fitoMeta } from '../fitodb.js';
-import { contiVisibili } from './conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { sezione, contaDaFare } from './magfatture.js';
-import { docFattura, prezziAcquisto } from '../magfatture.js';
+import { movRow } from './magazzino-riga.js';
+import { prezziAcquisto } from '../magfatture.js';
 import { previsione, giorniTxt } from '../razauto.js';
 
 const CAT_IC = { 'Fitofarmaco': 'shield-check', 'Diserbante': 'leaf', 'Concime': 'sprout', 'Seme': 'wheat', 'Mangime': 'wheat', 'Foraggio': 'leaf', 'Farmaco veterinario': 'syringe', 'Gasolio': 'fuel', 'Integratore': 'flask-conical', 'Igiene e mungitura': 'droplets', 'Lubrificante': 'fuel', 'AdBlue': 'droplets', 'Ricambio': 'wrench', 'Materiale di consumo': 'package', 'Altro': 'package' };
@@ -45,18 +46,6 @@ function prodotti() {
   <div class="toolbar ${barraFiltri('mg_aperti')}"><div class="search">${ic('search')}<input class="inp" id="prodq" data-filter="pq" placeholder="Cerca prodotto" value="${esc(UI.f.pq || '')}" autocomplete="off"></div>${bottoneFiltri('mg_aperti', cat ? 1 : 0)}<span class="sp"></span><button class="btn sm ghost" data-act="export" data-what="prodotti">${ic('download')}CSV</button>${newBtn('prodotti', 'Prodotto', '', '')}
   <div class="fi-piu"><div class="chipbar"><button data-act="chip" data-f="cat" data-v="" aria-pressed="${!cat}">Tutti<span class="n">${S.prodotti.length}</span></button>${CATEGORIE.filter(c => cnt[c]).map(c => `<button data-act="chip" data-f="cat" data-v="${c}" aria-pressed="${cat === c}">${c}<span class="n">${cnt[c]}</span></button>`).join('')}</div></div></div>
   <section class="card"><div class="list">${list.length ? list.map(p => { const g = giac(p); return `<button class="row" data-act="open" data-type="prodotto" data-id="${p.id}"><span class="r-icon">${ic(CAT_IC[p.categoria] || 'package')}</span><span class="r-main"><b>${esc(p.nome)}${exChip(p)}</b><span>${esc(p.categoria || '')}${p.tipologia ? ' · ' + esc(p.tipologia) : ''}${p.nReg ? ' · reg. ' + esc(p.nReg) : ''}${N(p.prezzo) ? ' · ' + eur(p.prezzo, 2) + '/' + esc(p.unita || '') : ''}${N(p.carenza) ? ' · carenza ' + p.carenza + ' gg' : ''}</span>${level(p)}</span><span class="r-side"><span class="qty"><b class="num">${nf(g, 1)}</b> ${esc(p.unita || '')}</span><span class="chips">${chips(p)}</span></span></button>`; }).join('') : empty('search', 'Nessun prodotto', 'Nessun prodotto corrisponde al filtro.')}</div></section>`;
-}
-export function movRow(m) {
-  const p = get('prodotti', m.prodottoId); const u = esc(p ? p.unita || '' : ''); const nome = esc(p ? p.nome : 'prodotto eliminato');
-  const df = docFattura(m); const na = (m.allegati || []).length;
-  if (m.tipo === 'Inventario') {
-    const d = segnoMov(m);
-    return `<button class="row" data-act="edit" data-form="movimenti" data-id="${m.id}"><span class="r-icon">${ic('clipboard-list')}</span><span class="r-main"><b>${nome}${exChip(m)}</b><span>${fd(m.data)} · Inventario · contati ${nf(m.quantita, 2)} ${u}${m.note ? ' · ' + esc(m.note) : ''}${na ? ' · ' + na + (na === 1 ? ' allegato' : ' allegati') : ''}</span></span><span class="r-side">${d ? `<span class="num ${d > 0 ? 't-ok' : 't-bad'}">${d > 0 ? '+' : '−'}${nf(Math.abs(d), 2)} ${u}</span>` : '<span class="muted small">nessuna differenza</span>'}</span></button>`;
-  }
-  const src = m.opId ? 'dal quaderno' : m.evId ? 'dalla stalla' : m.razioneId ? (m.auto ? 'da razione, automatico' : 'da razione') : m.fattRiga ? 'da fattura' : '';
-  const out = m.tipo === 'Scarico';
-  const extra = (m.fornitore ? ' · ' + esc(m.fornitore) : '') + (m.destinazione === 'Venduto' ? ' · venduto' + (m.cliente ? ' a ' + esc(m.cliente) : '') : '') + (m.provenienza === 'Prodotto in azienda' || m.autoprodotto ? ' · prodotto in azienda' : '') + (na ? ' · ' + na + (na === 1 ? ' allegato' : ' allegati') : '');
-  return `<button class="row" data-act="edit" data-form="movimenti" data-id="${m.id}"><span class="r-icon ${out ? 'out' : 'in'}">${ic(out ? 'upload' : 'download')}</span><span class="r-main"><b>${nome}${exChip(m)}</b><span>${fd(m.data)}${m.documento ? ' · ' + esc(m.documento) : ''}${df ? ' · ' + esc(df) : ''}${src ? ' · ' + src : ''}${extra}${m.note ? ' · ' + esc(m.note) : ''}</span></span><span class="r-side"><span class="num ${out ? 't-bad' : 't-ok'}">${out ? '−' : '+'}${nf(m.quantita, 2)} ${u}</span></span></button>`;
 }
 function movimenti() {
   const mv = [...S.movimenti].filter(m => yearOf(m.data) === UI.anno).sort(byDate).reverse();

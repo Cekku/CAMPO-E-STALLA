@@ -12,7 +12,7 @@ import { INDICI } from './schema.js';
 import { rls } from './rls.js';
 import { anomalie } from './paghe.js';
 import { fmtVal } from './tabelle.js';
-import { mancantiAnno } from '../views/conti-verifiche.js';
+import { mancantiAnno } from './elenco.js';
 
 /* ---------- aree ---------- */
 export const AREE = [

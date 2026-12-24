@@ -9,7 +9,7 @@ import { toast } from './ui.js';
 import { arrotonda } from './pac.js';
 import { bbox, insidePoint } from './geo.js';
 import * as P from './conti/proprieta.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 
 const L = /** @type {any} */ (globalThis).L;   // Leaflet, caricato da index.html prima dei moduli
 export const ha = v => nf(v, 2) + ' ha';

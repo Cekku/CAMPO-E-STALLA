@@ -4,6 +4,7 @@ paths:
   - "js/conti/paghe.js"
   - "js/conti/bonifici-parse.js"
   - "js/conti/banca.js"
+  - "js/conti/pagamenti-fatture.js"
   - "js/conti/ocr-testo.js"
   - "js/conti/sospesi.js"
   - "js/conti/dubbi.js"
@@ -56,6 +57,7 @@ Chiesto da Marco: il Centro automatico (`js/automazioni.js`, altra sessione) dev
 
 ### Banca — `bonifici-parse.js`, `banca.js`, `ocr-testo.js`
 
+- Dalla 1.103.0 l'abbinamento alle fatture (numeri e date nelle causali, `fatturaPer`, `statoPagamento`, `registraSuFatture`, `idMovimento`…) sta in `pagamenti-fatture.js`, usato da `banca.js` e `paghe.js`; `banca.js` lo ripassa.
 - Contabili di bonifico PDF (BCC Banca 360): beneficiario, IBAN, data esecuzione, importo, causale, causale bancaria SALA, identificativo.
 - Estratto conto PDF (con testo o immagine → OCR: dalla 1.45.0 prima PP-OCR sul PC con il ponte, `POST /ocr` in `archivio-ponte.md`; senza ponte Tesseract con soglia bianco/nero 200), CSV/Excel: movimenti con data, valuta, importo con segno, descrizione su più righe; `arricchisci` ricava controparte, IBAN (corretto con il controllo mod-97 per gli errori dell'OCR), causale, tipo operazione.
 - **1.45.1 (18/11/2026)**: un CSV della banca (lista movimenti: DATA;VALUTA;DARE;AVERE;DIVISA;DESCRIZIONE_OPERAZIONE;CAUSALE_ABI, saldo iniziale e contabile in fondo nella colonna Avere) caricato da Carica documenti era letto come **dichiarazione IVA**: un codice END TO END conteneva per caso un codice come "VT123456" e il test del telematico era `/V[A-Z]\d{6}/`. Ora `leggiDocumento` prova prima `movimentiCsv` di `paghe.js` (`movimentiDaRighe(rows, {tutti: true})`: entrate e uscite con il segno) per i file .csv/.tsv/.txt → esito `Estratto conto` con `csv: true`; il telematico vuole almeno 5 campi `V[A-Z]\d{6}` seguiti da 16 caratteri. Righe "Saldo iniziale/finale/contabile…" saltate (non "Saldo fattura") anche in Pagamenti; colonna del codice ABI fuori dalla descrizione. Nell'automatico un CSV non è mai un estratto "completo" (spesso è una ricerca filtrata, es. i soli stipendi, e non dice il conto) e `intestazione` non legge i file che non sono PDF. Provato con un CSV finto nel browser; il CSV vero è stato controllato solo in locale.

@@ -6,7 +6,7 @@ import { S } from './state.js';
 import * as store from './store.js';
 import { sync } from './store.js';
 import { lsGet } from './util.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import { fattureMese } from './auto-latte.js';
 import { baseLocale } from './chiedi/motori.js';
 import { SERIE, FONTI_CONSIGLIATE, mensile, riepilogo, SCHEMA, ISTRUZIONI, messaggioUtente, componi } from '../supabase/functions/_shared/mercati.js';

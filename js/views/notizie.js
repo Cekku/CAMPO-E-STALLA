@@ -7,7 +7,7 @@ import { ic } from '../icons.js';
 import { toast, arm, empty, openSheet, closeSheet } from '../ui.js';
 import * as store from '../store.js';
 import { sync } from '../store.js';
-import { contiVisibili } from './conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { linee, PALETTE } from '../conti/grafici.js';
 import { tabella, bottoniExport } from '../conti/tabelle.js';
 import * as N from '../notizie.js';

@@ -3,7 +3,7 @@ import { S } from '../state.js';
 import * as store from '../store.js';
 import { N, today, addDays, diff, mesePrima as mesePrec, MESI_NOMI } from '../util.js';
 import { verificaCedolino } from './paghe-parse.js';
-import { cercaGiaSegnati, contabile, dueContabili, fatturaPer, nomeInComune, statoPagamento } from './banca.js';
+import { cercaGiaSegnati, contabile, dueContabili, fatturaPer, nomeInComune, statoPagamento } from './pagamenti-fatture.js';
 import { competenzaDaCausale, competenzeDaCausale } from './bonifici-parse.js';
 import { scartato } from './scarti.js';
 import { leggiNumero, r2 } from '../numeri.js';

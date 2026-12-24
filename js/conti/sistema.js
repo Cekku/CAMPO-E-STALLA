@@ -9,8 +9,7 @@ import * as store from '../store.js';
 import { N, soloCifre } from '../util.js';
 import { regole, pivaPropria, DA_CLASSIFICARE } from './dati.js';
 import { classificaConMemoria, impara } from './regole.js';
-import { pulisciAutofattura, RE_AUTOF, RE_ESON } from './fatture-parse.js';
-import { idFattura } from './importa.js';
+import { pulisciAutofattura, RE_AUTOF, RE_ESON, idFattura } from './fatture-parse.js';
 import { numNorm as numN } from './elenco.js';
 
 export const CAT_ANIMALI = 'Animali domestici';

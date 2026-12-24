@@ -13,7 +13,8 @@ import { vFatture, vControparti, vProdotti, vCategorie, vMensile, vLatte, scheda
 import { vCE, vSP, vCespiti, vIndici, vAnalisi, vIva, vControlli } from './conti-bilancio.js';
 import { vPersonale, vDipendenti, vCedolini, vPagamenti, vVerifica, vPrestiti, personaleAct, personaleChange, tabellaMovimenti, modificaRiga } from './conti-personale.js';
 import { anomalie as anomaliePaghe } from '../conti/paghe.js';
-import { vMancanti, vRls, mancantiAnno, mancantiAct } from './conti-verifiche.js';
+import { vMancanti, vRls, mancantiAct } from './conti-verifiche.js';
+import { mancantiAnno } from '../conti/elenco.js';
 import { vDocumenti, documentiAct, documentiChange } from './conti-documenti.js';
 import { vSospesi, sospesiAct, sospesiChange } from './conti-sospesi.js';
 import { vCentri } from './conti-centri.js';
@@ -26,6 +27,7 @@ import { vRica, ricaAct, ricaChange } from './conti-rica.js';
 import { vAutomatico, automaticoAct, automaticoChange } from './conti-automatico.js';
 import { vRegime, regimeAct, regimeChange } from './conti-regime.js';
 import { vTerreni, terreniAct, terreniChange } from './conti-terreni.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { proprietaAct, proprietaChange } from './proprieta.js';   // pagina della Campagna: qui solo le sue azioni c-pr…
 
 export const SUBS = { panoramica: 'Panoramica', fatture: 'Fatture', mancanti: 'Fatture mancanti', rls: 'Reddito lordo standard', centri: 'Centri di costo', importa: 'Carica documenti', fornitori: 'Fornitori', clienti: 'Clienti', prodotti: 'Prodotti', categorie: 'Categorie', mensile: 'Andamento mensile', latte: 'Latte venduto', ce: 'Conto economico', sp: 'Stato patrimoniale', indici: 'Indici di bilancio', analisi: 'Analisi della stalla', iva: 'Dichiarazioni IVA', regime: 'Regime IVA: ordinario o speciale', cespiti: 'Beni e ammortamenti', terreni: 'Valuta un terreno', controlli: 'Controlli', personale: 'Personale', dipendenti: 'Dipendenti', cedolini: 'Cedolini e bilancini paghe', pagamenti: 'Pagamenti', prestiti: 'Anticipi e prestiti', verifica: 'Verifica pagamenti', regole: 'Regole delle categorie', sistema: 'Sistemazione dei dati', grafici: 'Grafici e confronti', salute: "Salute dell'azienda", documenti: 'Documenti originali', sospesi: 'In sospeso', preventivi: 'Preventivi e contratti', rica: 'Bilancino e fatture (schema RICA)', automatico: "Dall'archivio del PC" };
@@ -39,14 +41,6 @@ function schedeBilancio(sub) {
   return `<div class="gruppi" role="group" aria-label="Gruppi del Bilancio">${BILANCIO.map(g => `<button data-act="sub" data-sec="conti" data-sub="${ultimaBil[g.nome] || g.pagine[0]}" aria-pressed="${g === qui}">${esc(g.nome)}</button>`).join('')}</div>${tabs('conti', qui.pagine.map(k => [k, TAB_NOMI[k] || SUBS[k]]), sub)}`;
 }
 const TAB_NOMI = { terreni: 'Terreni', regime: 'Regime IVA', rica: 'Bilancino e fatture', preventivi: 'Preventivi', salute: 'Salute', grafici: 'Grafici', rls: 'RLS e spese varie', personale: 'Riepilogo', cedolini: 'Cedolini', prestiti: 'Anticipi e prestiti', verifica: 'Verifica' };
-
-/** Chi può vedere i conti: in locale sempre; con il cloud solo il titolare dell'azienda. */
-export function contiVisibili() {
-  if (sync.mode !== 'cloud' || !sync.farm || !sync.user) return true;
-  const me = (sync.members || []).find(m => m.user_id === sync.user.id);
-  if (me) { try { localStorage.setItem('ces.role.' + sync.farm.id, me.role); } catch (e) { } return me.role === 'titolare'; }
-  try { return localStorage.getItem('ces.role.' + sync.farm.id) === 'titolare'; } catch (e) { return false; }
-}
 
 const PULIZIA = { fatta: false, controlli: false };
 export function render() {
@@ -128,7 +122,7 @@ function vImporta() {
   ${err.length ? `<div class="card-h"><h3>${ic('triangle-alert')}Non letti: ${err.length}</h3></div>${err.map(x => `<div class="imp-row"><span class="r-icon">${ic('circle-x')}</span><span><b>${esc(x.nome)}</b><span>${esc(x.errore)}</span></span><span>${x.bytes ? `<button class="btn sm ghost" data-act="c-forza" data-k="${r.indexOf(x)}" data-tipo="iva">Leggi come dichiarazione IVA</button><button class="btn sm ghost" data-act="c-forza" data-k="${r.indexOf(x)}" data-tipo="bilancino">Leggi come bilancino</button><button class="btn sm ghost" data-act="c-forza" data-k="${r.indexOf(x)}" data-tipo="cedolini">Leggi come cedolini</button><button class="btn sm ghost" data-act="c-forza" data-k="${r.indexOf(x)}" data-tipo="bilpaghe">Leggi come bilancino paghe</button><button class="btn sm ghost" data-act="c-forza" data-k="${r.indexOf(x)}" data-tipo="bonifici">Leggi come bonifico</button><button class="btn sm ghost" data-act="c-forza" data-k="${r.indexOf(x)}" data-tipo="estratto">Leggi come estratto conto</button>` : ''}</span></div>`).join('')}` : ''}
   </section>`;
 }
-import { idFattura } from '../conti/importa.js';
+import { idFattura } from '../conti/fatture-parse.js';
 const idF = f => idFattura(f.chiave);
 const sumSez = (x, s) => x.conti.filter(c => c.sezione === s && c.riga != null).reduce((t, c) => t + N(c.importo), 0);
 

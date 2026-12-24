@@ -83,10 +83,12 @@ async function apri(cartella) {
   pg.on('dialog', d => { err.push('finestra ' + d.message()); d.dismiss(); });
   const pronta = () => pg.waitForFunction(() => document.querySelector('[data-act=area]') && !document.querySelector('#view .loading'), null, { timeout: 60000 });
   await pg.goto(base + '/'); await pronta();
+  // il giro "all'apertura" parte dopo 3 secondi, a volte prima e a volte dopo l'arrivo dei dati finti: qui e dopo il ricaricamento non deve partire
+  await pg.evaluate(async () => { const m = await import('/js/automazioni.js'); m.STATO.ultimo = new Date().toISOString(); m.elenco().forEach(d => { d.segui = null; }); });
   await pg.evaluate(async r => { const s = await import('/js/store.js'); await s.bulkPut(r); }, RIGHE);
   // la banca dati dei fitofarmaci si scarica da sola: si aspetta, e gli esiti del Centro ripartono da zero
   await pg.waitForFunction(async () => (await import('/js/fitodb.js')).fitoMeta.n > 0, null, { timeout: 60000, polling: 500 }).catch(() => { });
-  await pg.evaluate(() => ['esiti', 'ultimo'].forEach(k => localStorage.removeItem('ces.centro.' + k)));
+  await pg.evaluate(() => { localStorage.removeItem('ces.centro.esiti'); localStorage.setItem('ces.centro.ultimo', JSON.stringify(new Date().toISOString())); });
   await pg.reload(); await pronta(); 
   // il Centro automatico non deve partire da solo in momenti diversi nelle due copie: si ferma e gli si fanno fare due giri interi
   await pg.evaluate(async () => { const m = await import('/js/automazioni.js'); m.elenco().forEach(d => { d.segui = null; }); }); await pausa(4500);

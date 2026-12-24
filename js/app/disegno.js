@@ -9,7 +9,7 @@ import { mostrabile } from '../avvio-veloce.js';
 import { daSalvare, prendi, rimetti } from '../ridisegno.js';
 import { render as vOggi } from '../views/oggi.js';
 import { temaBtn, statoSync } from '../views/impostazioni.js';
-import { contiVisibili } from '../views/conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { schedaDi } from '../views/guida.js';
 import { VIEWS, TITLES, YEARLY } from './pagine.js';
 import { drawerHTML, bnavHTML, topnavHTML } from './menu.js';

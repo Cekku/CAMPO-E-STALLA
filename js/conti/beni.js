@@ -11,8 +11,8 @@
 import { S } from '../state.js';
 import { N, okD, yearOf, today, uid } from '../util.js';
 import * as store from '../store.js';
-import { righe, fatture } from './dati.js';
-import { centroCategoria } from './centri.js';
+import { righe, fatture } from './dati-base.js';
+import { centroCategoria } from './centro-categoria.js';
 import { r2 } from '../numeri.js';
 
 export const CATEGORIE = {

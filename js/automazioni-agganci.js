@@ -4,7 +4,7 @@ import { S } from './state.js';
 import * as store from './store.js';
 import { fd, okD } from './util.js';
 import { registra, controllaPonte, vai } from './automazioni.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import * as AU from './conti/automatico.js';
 import { abbinaFitoSeServe } from './fitoabbina.js';
 import { fitoMeta } from './fitodb.js';

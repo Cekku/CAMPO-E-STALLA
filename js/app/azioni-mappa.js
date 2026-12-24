@@ -7,7 +7,7 @@ import { closeSheet, toast } from '../ui.js';
 import { openColturaGruppo, openDatiGruppo } from '../forms.js';
 import { startWizard } from '../wizard.js';
 import * as MAP from '../map.js';
-import { contiVisibili } from '../views/conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { render } from './disegno.js';
 import { saveUI, setTab, openDetail } from './naviga.js';
 import { nonRiuscita, attesa } from './errori-azioni.js';

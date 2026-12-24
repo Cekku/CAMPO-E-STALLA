@@ -3,6 +3,9 @@ import { S, D, UI, get } from './state.js';
 import { N, okD, addDays, diff, today, yearOf, sum, byDate, fd, eta, nf, fineDi } from './util.js';
 import { areaHa } from './geo.js';
 import { isTrattore, riepilogo } from './trattori.js';
+import { mezzoOre } from './mezzi-ore.js';
+
+export { mezzoOre };
 
 export const COLTURE = ['Mais da granella', 'Mais trinciato', 'Frumento tenero', 'Frumento duro', 'Orzo', 'Triticale', 'Soia', 'Erba medica', 'Prato polifita', 'Loiessa', 'Sorgo', 'Girasole', 'Colza', 'Barbabietola', 'Vite', 'Pomodoro da industria', 'Riposo'];
 export const TIPI_OP = ['Lavorazione terreno', 'Semina', 'Concimazione', 'Trattamento fitosanitario', 'Diserbo', 'Irrigazione', 'Sfalcio', 'Raccolta', 'Altro'];
@@ -250,18 +253,6 @@ export const segnoMov = m => m.tipo === 'Inventario' ? (D.delta && D.delta.get(m
 /** Giacenza di un prodotto alla fine del giorno `data` (AAAA-MM-GG), inventari compresi; i movimenti senza data contano sempre. */
 export const giacAl = (p, data, movs = S.movimenti) => scorri(N(p.giacenzaIniziale), movs.filter(m => m.prodottoId === p.id), data).g;
 export const capoI = c => D.capi.get(c.id);
-export function mezzoOre(m) {
-  const ops = S.operazioni.filter(o => o.mezzoId === m.id);
-  const base = N(m.oreIniziali) + sum(ops, o => o.ore);
-  const man = Math.max(0, ...S.manutenzioni.filter(x => x.mezzoId === m.id).map(x => N(x.ore)));
-  // lettura del contaore ("Aggiorna ore" nel libretto): più le ore dei lavori registrati dopo quel giorno
-  // vince sui conti fatti con le ore iniziali, che possono essere sbagliate; contano solo gli interventi successivi alla lettura
-  if (N(m.oreLettura) && okD(m.oreLetturaData)) {
-    const dopo = d => okD(d) && d > m.oreLetturaData;
-    return Math.max(N(m.oreLettura) + sum(ops.filter(o => dopo(o.data)), o => o.ore), ...S.manutenzioni.filter(x => x.mezzoId === m.id && dopo(x.data)).map(x => N(x.ore)));
-  }
-  return Math.max(base, man);
-}
 export function mezzoTagliando(m) {
   const t = S.manutenzioni.filter(x => x.mezzoId === m.id && x.tipo === 'Tagliando').map(x => N(x.ore));
   const ult = t.length ? Math.max(...t) : N(m.oreUltimoTagliando); const int = N(m.intervallo);

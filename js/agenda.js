@@ -8,7 +8,7 @@ import { isTrattore, compDi, stato } from './trattori.js';
 import { vociAgenda } from './archivio-link.js';
 import { vociAgenda as vociPreventivi } from './conti/preventivi.js';
 import { vociAgenda as vociPersonale } from './conti/personale-auto.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import { previsione } from './razauto.js';
 
 // Ogni voce: { data, area: 'campi'|'stalla'|'mezzi'|'magazzino', icn, t, s, go, late }

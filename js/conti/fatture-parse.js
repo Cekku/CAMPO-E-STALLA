@@ -4,6 +4,8 @@ import { leggiPdf, righeParole, testo } from './pdftext.js';
 import { leggiNumero, r2 } from '../numeri.js';
 import { due as eu } from '../util.js';
 
+/** Id della registrazione di una fattura, dalla sua chiave. */
+export function idFattura(chiave) { let h = 0x811c9dc5; for (let i = 0; i < chiave.length; i++) { h ^= chiave.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'f' + h.toString(36) + chiave.length.toString(36); }
 export const NOTE_CREDITO = new Set(['TD04', 'TD08']);
 const DATA = /^\d{2}-\d{2}-\d{4}$/;
 const NUM = /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/;

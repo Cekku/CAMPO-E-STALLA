@@ -5,7 +5,7 @@ import { ic } from '../icons.js';
 import { campoHa, cropOf, segnoMov, giac, mezzoOre, prodottiOp } from '../domain.js';
 import { openSheet, closeSheet, toast } from '../ui.js';
 import { stampaRegistro, registroJSON, registroHTML, righeTrattamenti, scarica } from '../registro.js';
-import { contiVisibili } from '../views/conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { drawer } from './naviga.js';
 
 export function download(name, text, type = 'text/csv;charset=utf-8') {

@@ -6,7 +6,7 @@ import { ic } from '../icons.js';
 import { toast, arm, empty } from '../ui.js';
 import * as store from '../store.js';
 import * as A from '../automazioni.js';
-import { contiVisibili } from './conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 
 const MOTIVI = { apertura: "all'apertura dell'app", ogni30: 'giro dei 30 minuti', pulsante: 'avviato a mano', cambio: 'dati cambiati', conferma: 'conferma di un dubbio' };
 const PER_AREA = 20;

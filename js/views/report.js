@@ -8,7 +8,7 @@ import { toast, arm } from '../ui.js';
 import * as store from '../store.js';
 import * as R from '../report.js';
 import { tabella, registro, esporta, stampa, fmtVal, isNumF as num } from '../conti/tabelle.js';
-import { contiVisibili } from './conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { vai, numeroDubbi } from '../automazioni.js';
 
 const meseOra = () => today().slice(0, 7);

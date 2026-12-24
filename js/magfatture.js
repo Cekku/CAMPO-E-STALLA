@@ -8,7 +8,7 @@ import * as store from './store.js';
 import { N, okD, uid, maiuscolo as norm } from './util.js';
 import { righe } from './conti/dati.js';
 import { leggiDdt } from './tracciabilita.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import { fitoLookup, fitoMeta } from './fitodb.js';
 import * as MR from './magriconosci.js';
 import { r3 } from './numeri.js';

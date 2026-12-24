@@ -1,7 +1,7 @@
 // Libretto dei trattori: catalogo componenti con intervalli in ore e mesi, modelli dell'azienda, stato di ogni pezzo
 import { S, get } from './state.js';
 import { N, okD, diff, today, byDate } from './util.js';
-import { mezzoOre } from './domain.js';
+import { mezzoOre } from './mezzi-ore.js';
 
 // Gruppi nell'ordine in cui compaiono nel libretto (ic = icona)
 export const GRUPPI_COMP = [['motore', 'Motore', 'gauge'], ['gasolio', 'Gasolio e scarico', 'fuel'], ['trasm', 'Trasmissione e assali', 'repeat-2'], ['idraulica', 'Idraulica e sollevatore', 'droplets'], ['ruote', 'Ingrassaggio, ruote e freni', 'wrench'], ['cabina', 'Cabina', 'wind'], ['elettrico', 'Impianto elettrico', 'zap']];

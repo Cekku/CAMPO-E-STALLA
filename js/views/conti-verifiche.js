@@ -40,11 +40,6 @@ const nomeTipo = t => (t === 'Vendita' ? 'emesse' : 'ricevute');
 
 /* ---------------- fatture mancanti ---------------- */
 const STATI = { manca: ['circle-x', 'ko', 'Manca'], diversa: ['circle-alert', 'wa', 'Da controllare'], ok: ['circle-check', 'ok', 'Caricata'], acconto: ['circle-help', 'muted', 'Acconto (non serve)'] };
-/** Riepilogo per la panoramica: elenchi con fatture mancanti. */
-export function mancantiAnno(y) {
-  return ['Acquisto', 'Vendita'].map(t => { const el = elenco(t, y); if (!el) return null; const fs = fatture(); return Object.assign({ tipo: t, senza: !fs.some(f => f.tipo === t && f.anno === y) }, confronta(el, fs).conta); }).filter(Boolean);
-}
-
 export function vMancanti() {
   const tipo = UI.f.cm_tipo || 'Acquisto'; const y = UI.anno; const el = elenco(tipo, y); const tutti = elenchi();
   const carica = `<label class="btn sm primary">${ic('file-up')}Carica l'elenco (Excel)<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-act="c-elFile" hidden></label>`;

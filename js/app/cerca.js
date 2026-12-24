@@ -4,7 +4,7 @@ import { $, esc, nf, fd, minuscolo as norm } from '../util.js';
 import { ic } from '../icons.js';
 import { campoHa, cropOf } from '../domain.js';
 import { openSheet } from '../ui.js';
-import { contiVisibili } from '../views/conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { MENU, permessa } from './menu.js';
 
 const AZIONI = [

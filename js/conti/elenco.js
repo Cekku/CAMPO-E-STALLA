@@ -4,6 +4,7 @@ import { S } from '../state.js';
 import * as store from '../store.js';
 import { N, okD, today, soloCifre, dataIntera as gg } from '../util.js';
 import { serialeAData } from './xlsx.js';
+import { fatture } from './dati-base.js';
 import { leggiNumero, r2 } from '../numeri.js';
 
 const testa = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -162,4 +163,8 @@ export function spiegaManca(r) {
   if (r.nc || /nota\s+di\s+credito/i.test(t)) return 'nota di credito: scaricala dal cassetto fiscale insieme alle fatture.';
   if (/integrazione|autofattura|reverse|TD1[6-9]/i.test(t)) return 'integrazione o autofattura (inversione contabile): la emetti tu per una fattura ricevuta, si scarica dal cassetto fiscale.';
   return '';
+}
+/** Riepilogo per la panoramica: elenchi con fatture mancanti. */
+export function mancantiAnno(y) {
+  return ['Acquisto', 'Vendita'].map(t => { const el = elenco(t, y); if (!el) return null; const fs = fatture(); return Object.assign({ tipo: t, senza: !fs.some(f => f.tipo === t && f.anno === y) }, confronta(el, fs).conta); }).filter(Boolean);
 }

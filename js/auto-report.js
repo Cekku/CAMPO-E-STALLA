@@ -11,7 +11,7 @@ import { S, UI } from './state.js';
 import * as store from './store.js';
 import { registra, vai } from './automazioni.js';
 import * as R from './report.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 
 const unisci = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a[0] || '');
 const apri = m => () => { UI.f.rp_m = m; UI.f.rp_live = false; vai({ tab: 'report' }); };

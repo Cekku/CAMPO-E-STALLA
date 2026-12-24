@@ -13,7 +13,7 @@ import { openEdit } from './forms.js';
 import { isPCG, pcgImport } from './pcg.js';
 import { avviaNdvi, aggiornaNdvi, confrontaCampo } from './ndvimappa.js';
 import { collegamento } from './catasto.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import { CatastoVettoriale, ZOOM_PARTICELLE, seguiStato } from './catastomappa.js';
 import { conParticelle, particelleDa } from './particelle.js';
 import { CONFINE_FVG } from './confine-fvg.js';

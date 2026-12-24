@@ -1,6 +1,6 @@
 // Tracciabilità degli alimenti per il caseificio: registro approvvigionamenti (dalle fatture) e alimenti autoprodotti.
 // La logica è in js/tracciabilita.js; qui ci sono la pagina e le azioni.
-import { contiVisibili } from './conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { S, UI } from '../state.js';
 import { esc, nf, fd, valoreDi as val } from '../util.js';
 import { ic } from '../icons.js';

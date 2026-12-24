@@ -13,7 +13,7 @@ import { render as trRender } from './tracciabilita.js';
 import { progettoView, sospendi3d } from './progetto3d.js';
 import { boxOf, benessere } from '../herd.js';
 import { fattureMese } from '../auto-latte.js';
-import { contiVisibili } from './conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { colonne, linee, COL } from '../conti/grafici.js';
 import { tabella, bottoniExport } from '../conti/tabelle.js';
 

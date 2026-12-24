@@ -5,7 +5,7 @@
 import { S } from './state.js';
 import { nf, fd, eur, plural as quante } from './util.js';
 import { registra } from './automazioni.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import * as MF from './magfatture.js';
 import { importoNetto } from './magriconosci.js';
 

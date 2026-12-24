@@ -13,7 +13,7 @@ import { S, UI, bus, COLS } from './state.js';
 import * as store from './store.js';
 import { lsGet, lsSet } from './util.js';
 import { toast } from './ui.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import { RISERVATE as RACC_RISERVATE } from './conti/dati.js';
 
 /** Aree del Centro: [chiave, etichetta, icona]. */

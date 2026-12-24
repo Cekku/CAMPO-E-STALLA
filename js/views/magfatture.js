@@ -7,7 +7,7 @@ import { empty, openSheet, closeSheet, toast, arm } from '../ui.js';
 import { UNITA } from '../domain.js';
 import * as MF from '../magfatture.js';
 import { importoNetto, gruppi, qta } from '../magriconosci.js';
-import { movRow } from './magazzino.js';
+import { movRow } from './magazzino-riga.js';
 
 const info = x => `${fd(x.data)} · ${esc(x.r.controparte || '')} · ${nf(x.r.quantita, 2)} ${esc(x.r.um || '')} · ${eur(importoNetto(x.r), 2)}`;
 const TIPO = { reso: ' · <b>reso (nota di credito)</b>', prezzo: ' · <b>correzione di prezzo (nota di credito)</b>', carico: '' };

@@ -9,7 +9,7 @@ import { S, get as memRec } from './state.js';
 import * as store from './store.js';
 import { nf, fd, MESI_MIN as MESI, euroDue as euro } from './util.js';
 import { registra, controllaPonte } from './automazioni.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import { eFatturaLatte, leggiFatturaLatte } from './latte-fattura.js';
 
 export const MEM_Q = 'latte-fatture';          // config: documenti già visti dall'automazione delle quantità

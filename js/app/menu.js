@@ -7,7 +7,8 @@ import { allAlerts, campoHa, capoI } from '../domain.js';
 import { sync } from '../store.js';
 import { canInstall } from '../install.js';
 import { temaAtt, TEMI } from '../views/impostazioni.js';
-import { contiVisibili, GRUPPI as GRUPPI_CONTI } from '../views/conti.js';
+import { GRUPPI as GRUPPI_CONTI } from '../views/conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { schedaDi } from '../views/guida.js';
 import { rigaUtente } from './stato-barra.js';
 

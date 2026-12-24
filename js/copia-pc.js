@@ -10,7 +10,7 @@ import { today, isoOf, base64 } from './util.js';
 import { VERSION } from './version.js';
 import { allegatiDi, dovuta, registrazioniVere } from './copia-conta.js';
 import { registra, controllaPonte } from './automazioni.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 
 export const OGNI_COPIA = 7, OGNI_PROVA = 30, ID = 'copia-pc';
 export const stato = () => S.econfig.find(x => x.id === ID) || null;

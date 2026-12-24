@@ -13,7 +13,7 @@ import { campoInfo, giac } from './domain.js';
 import { previsione } from './razauto.js';
 import { isTrattore, compDi, stato } from './trattori.js';
 import { statoPagamento } from './conti/banca.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import { nativa, pc } from './nativo.js';
 import { stabile } from './unione.js';
 import { TIPI, tipiDi, sceltePredefinite, vociScadenza, VOCI_MAX } from '../supabase/functions/_shared/avvisi.js';

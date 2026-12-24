@@ -4,7 +4,7 @@
 import { S } from './state.js';
 import * as store from './store.js';
 import { registra, controllaPonte } from './automazioni.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import * as PA from './conti/personale-auto.js';
 import { movimentiBanca } from './conti/centri.js';
 

@@ -4,7 +4,7 @@ import { UI } from '../state.js';
 import { esc, minuscolo as norm } from '../util.js';
 import { ic } from '../icons.js';
 import { GUIDA, AREE_GUIDA } from '../guida.js';
-import { contiVisibili } from './conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 
 // La scheda che spiega la pagina aperta (pulsante ? in alto): prima quella della stessa sottopagina, poi quella della pagina nell'area giusta
 export function schedaDi(tab, sub, area) {

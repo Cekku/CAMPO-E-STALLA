@@ -10,7 +10,7 @@ import { umNorm, convertiQ } from './conti/preventivi.js';
 import { scriviGriglia, leggiXlsx, serialeAData } from './conti/xlsx.js';
 import { scarica } from './conti/tabelle.js';
 import { nativa, stampaHtml } from './nativo.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import { leggiNumero } from './numeri.js';
 
 let _ridisegna = () => {};

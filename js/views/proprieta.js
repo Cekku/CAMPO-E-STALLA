@@ -11,7 +11,7 @@ import { registro, bottoniExport, tabella } from '../conti/tabelle.js';
 import { togliNulle } from '../pac.js';
 import * as P from '../conti/proprieta.js';
 import * as M from '../proprietamappa.js';
-import { contiVisibili } from './conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { ha } from '../proprietamappa.js';
 
 const RIS = 'Dati personali di terzi presi dalle visure catastali: documento riservato, da non consegnare ad altri.';

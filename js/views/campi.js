@@ -11,7 +11,7 @@ import { stackBar, spark } from './charts.js';
 import { campoNdviCached, ndviLabel, ndviColor } from '../ndvi.js';
 import { opRow, noteCard } from './oggi.js';
 import { tabella, bottoniExport } from '../conti/tabelle.js';
-import { contiVisibili } from './conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { analisiDi, tessitura, reazione, rapportoCN, VOCI_SUOLO } from '../suolo.js';
 import { cartaDivisione } from './dividi.js';
 import { soloLettura } from '../store.js';

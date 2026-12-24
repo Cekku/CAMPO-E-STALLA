@@ -4,7 +4,8 @@
 //   RLS = PLV − spese varie − affitti dei terreni − salari pagati
 //   Spese varie / PLV: intorno al 25% nella media; oltre il 40% l'azienda è in difficoltà
 import { N } from '../util.js';
-import { righeAnno, cfg, bilancio, calc, DA_CLASSIFICARE } from './dati.js';
+import { righeAnno, cfg, bilancio, DA_CLASSIFICARE } from './dati-base.js';
+import { calc } from './dati-anno.js';
 import { r2 } from '../numeri.js';
 
 export const VOCI = {

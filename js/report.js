@@ -16,7 +16,7 @@ import { fatture, righe, litriRiga } from './conti/dati.js';
 import { DA_CLASSIFICARE, CAT_LATTE, CAT_PREMI } from './conti/regole.js';
 import { mesiBanca } from './conti/sospesi.js';
 import { cedolini, bilanciniPaghe, dipendenti, verifica, versamenti, TIPI_PAG } from './conti/paghe.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import { dubbi as dubbiCentro, elenco as automazioni } from './automazioni.js';
 
 export const VER = 1;

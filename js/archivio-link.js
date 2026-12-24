@@ -6,7 +6,7 @@ import { S, get } from './state.js';
 import { put, remove } from './store.js';
 import { esc, fd, today, diff, okD, soloParole as norm, compatto } from './util.js';
 import { ic } from './icons.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import { leggiNumero } from './numeri.js';
 
 export const TIPI = {

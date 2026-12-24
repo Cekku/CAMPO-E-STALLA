@@ -30,4 +30,5 @@ paths:
 - **Pagina nuova**: `VIEWS` e `TITLES` in `pagine.js`, voce in `MENU` (e `TOP`, `BNAV`) in `menu.js`, file in `SHELL`, scheda nella Guida.
 - **Pulsante nuovo**: una riga in `azioni-*.js`, o il prefisso della pagina in `PREFISSI`. Con `await` dentro va scritto `attesa(async …)`: senza, un errore dopo l'attesa non mostrerebbe il messaggio. `prove/pulsanti.test.mjs` ferma i pulsanti senza azione.
 - **Spostare codice senza cambiare niente**: `git worktree add /tmp/prima origin/main`, poi `node strumenti/prove/confronto-pulsanti.mjs /tmp/prima .` (e `--telefono`; `--parte=1/4` … `4/4` in quattro processi). Gli stessi gesti su due copie: pagine, pulsanti veri, ogni azione del codice, caselle, moduli, tasti.
-- **Da fare nella fase 7, una versione alla volta**: gli intrecci fra i file dei Conti, poi i file più grandi (`forms.js`, `map.js`, `conti/paghe.js`).
+- **Intrecci sciolti nella 1.103.0** (Conti, più mezzi e magazzino): nessun file ne richiama un altro che a giro richiama lui. Lo controlla `prove/intrecci.test.mjs`, che vieta anche a `js/conti/` di richiamare le pagine `js/views/`. Se si ferma: il pezzo usato da tutti e due va in un file suo, più in basso.
+- **Da fare nella fase 7, una versione alla volta**: i file più grandi (`forms.js`, `map.js`, `conti/paghe.js`).

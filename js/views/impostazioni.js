@@ -14,7 +14,7 @@ const ruoloTxt = m => m.role === 'titolare' ? 'Titolare' : PERMESSI[sceltaDi(m)]
 import { canInstall, isStandalone } from '../install.js';
 import { VERSION } from '../version.js';
 import { avvioVeloce, avvioGuasto } from '../avvio-veloce.js';
-import { contiVisibili } from './conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { RISERVATE } from '../conti/dati.js';
 import { avvisiSection } from '../avvisi.js';
 

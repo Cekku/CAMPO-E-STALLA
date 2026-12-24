@@ -7,7 +7,7 @@ import * as store from './store.js';
 import { fd, nf, uid, today, plural, senzaId } from './util.js';
 import { registra, controllaPonte } from './automazioni.js';
 import { capoI } from './domain.js';
-import { contiVisibili } from './views/conti.js';
+import { contiVisibili } from './conti/visibili.js';
 import * as SA from './siallevauto.js';
 import * as G from './gasolio.js';
 

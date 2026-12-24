@@ -5,7 +5,7 @@ import { esc, nf, fd } from '../util.js';
 import { ic } from '../icons.js';
 import { toast, arm, empty } from '../ui.js';
 import * as store from '../store.js';
-import { contiVisibili } from './conti.js';
+import { contiVisibili } from '../conti/visibili.js';
 import { tabella, bottoniExport } from '../conti/tabelle.js';
 import { gruppi, visti, VISTI, MAX, GIORNI } from '../errori.js';
 
