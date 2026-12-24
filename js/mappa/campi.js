@@ -196,7 +196,7 @@ export function renderCard() {
   <button class="btn sm ghost wide" data-act="mapMulti" data-id="${c.id}">${ic('square-check')}Seleziona più campi insieme a questo</button>`;
 }
 
-export function modeBar(html) { const b = $('#mapBar'); b.innerHTML = html; b.hidden = !html; b.classList.remove('multi-bar'); $('#mapCard').hidden = !!html || !MP.selected; $('#map').classList.toggle('drawing', !!html && MP.mode !== 'multi'); $('#mapView').classList.toggle('has-bar', !!html); }
+export function modeBar(html) { const b = $('#mapBar'); b.innerHTML = html; b.hidden = !html; b.classList.remove('multi-bar'); $('#mapCard').hidden = !!html || !MP.selected; $('#map').classList.toggle('drawing', !!html && MP.mode !== 'multi'); $('#map').classList.toggle('disegna', MP.mode === 'draw'); $('#mapView').classList.toggle('has-bar', !!html); }
 
 export function endMode() {
   if (!MP.map) return;
