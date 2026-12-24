@@ -4,6 +4,8 @@ paths:
   - "js/app/**"
   - "js/forms.js"
   - "js/moduli/**"
+  - "js/map.js"
+  - "js/mappa/**"
   - "prove/pulsanti.test.mjs"
   - "strumenti/prove/confronto-pulsanti.mjs"
 ---
@@ -39,4 +41,5 @@ paths:
 Stesso metodo: codice spostato com'era. Il file di prima resta come **porta unica** (riesporta i nomi): chi importa non cambia, e le note più vecchie che lo nominano valgono ancora.
 
 - **`js/forms.js`** (1.104.0) → `openEdit` e l'elenco `SPEC`; le definizioni dei moduli sono in `js/moduli/`: `campi.js` (campi, suolo), `attivita.js` (operazioni, carichi, con meteo, orari, etichetta), `magazzino.js` (prodotti, movimenti), `mezzi.js` (mezzi, manutenzioni, operatori, strutture), `stalla.js` (silos, capi, eventi, latte, razioni), `note.js`, `coltura.js` (coltura per annata, più campi insieme), `aiuti.js` (elenchi a scelta). Un modulo nuovo: la definizione nel file della sua area e una voce in `SPEC`.
-- **Da fare**: `map.js`, `conti/paghe.js`.
+- **`js/map.js`** (1.105.0) → `buildMap`, `showMap`, pannelli (livelli, ricerca del luogo, aggiungi). In `js/mappa/`: `stato.js`, `strati.js` (sfondi, catasto a immagini), `rotella.js`, `colori.js` (colore dei campi, legenda), `campi.js` (disegno, campo scelto, scheda, più campi, `endMode`), `disegno.js` (nuovo confine, modifica, divisione), `particella.js` (catasto toccato o cercato), `vigore.js` (NDVI), `punto.js` (punto della nota), `importa.js` (file dei confini, `fitAll`). Le variabili in comune (`map`, `mode`, `selected`, `multi`…) stanno nell'oggetto `MP` di `stato.js`: un file non può riassegnare la variabile di un altro, quindi si scrive `MP.mode = …`. Una parte non richiama mai `map.js`.
+- **Da fare**: `conti/paghe.js`.

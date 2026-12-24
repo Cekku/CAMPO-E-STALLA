@@ -1,6 +1,7 @@
 ---
 paths:
   - "js/map.js"
+  - "js/mappa/**"
   - "js/geo.js"
   - "js/catasto.js"
   - "js/catastomappa.js"
