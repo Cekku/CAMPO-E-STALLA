@@ -141,4 +141,44 @@ t('PDF con testo di un altro formato: errore', e === 'formato di fattura non ric
 e = await errore(() => FP.xmlDaP7m(new TextEncoder().encode('0123 niente fattura qui dentro')));
 t('p7m senza fattura dentro: errore', /impossibile estrarre/.test(e), e);
 
+sezione('8. Dalla 1.101.4: variante della visualizzazione e fattura senza IVA con il codice del gestionale');
+/** Stampa con "Data" sopra le altre intestazioni, "% IVA" staccati, descrizione vicina al codice e "M odalità pagamento". */
+const variante = () => {
+  const p = new Pagina(), NOI = 'AZIENDA AGRICOLA FINTA S.S.';
+  p.t(40, 60, 'Cedente/prestatore (fornitore)', { size: 8, font: 'B' }); p.t(299, 60, 'Cessionario/committente (cliente)', { size: 8, font: 'B' });
+  ['Identificativo fiscale ai fini IVA: IT09876543210', 'Denominazione: ' + NOI].forEach((x, i) => p.t(40, 72 + 9 * i, x)); ['Identificativo fiscale ai fini IVA: IT02345678901', 'Denominazione: SILOS FINTI SOC. COOP.'].forEach((x, i) => p.t(299, 72 + 9 * i, x));
+  p.t(381, 131, 'Data'); p.t(40, 135, 'Tipologia documento'); p.t(200, 135, 'Art. 73'); p.t(260, 135, 'Numero documento'); p.t(459, 135, 'Codice destinatario'); p.t(376, 139, 'documento');
+  p.t(40, 147, 'TD02'); p.t(268, 147, '1/ZZ001'); p.t(367, 147, '14-04-2025'); p.t(459, 147, '0000000');
+  const y = 170; p.t(40, y, 'Cod. articolo', { size: 6 }); p.t(100, y, 'Descrizione'); p.t(300, y, 'Quantità'); p.t(345, y, 'Prezzo unitario'); p.t(410, y, 'UM'); p.t(430, y, 'Sconto o magg.'); p.t(490, y, '%'); p.t(501, y, 'IVA'); p.t(520, y, 'Prezzo totale');
+  const riga = (yy, cod, desc, q, pu, tot) => { p.t(40, yy, cod); p.t(83, yy, desc); p.d(340, yy, q); p.d(405, yy, pu); p.t(410, yy, 'kg'); p.d(510, yy, '4,00'); p.d(560, yy, tot); };
+  p.t(83, 182, 'DDT 0 del 10-07-2024'); riga(191, 'ORZ', 'ORZO NAZIONALE 2024', '1.000,00', '0,20', '200,00'); p.t(83, 200, 'Pesata N.: 9/99 10/07/2024'); p.t(83, 209, 'Tipo dato: PROVA');
+  riga(221, 'QUA', 'QUALITA SANA', '1.000,00', '0,05', '50,00'); p.t(83, 230, 'DI PROVA'); p.t(83, 239, 'Rif. testo: PROVA');
+  p.t(40, 260, 'RIEPILOGHI IVA E TOTALI', { size: 8, font: 'B' }); p.t(40, 272, 'esigibilità iva / riferimenti normativi'); p.t(215, 272, '%'); p.t(226, 272, 'IVA'); p.d(330, 272, 'Spese accessorie'); p.d(380, 272, 'Arr.'); p.d(470, 272, 'Totale imponibile'); p.d(560, 272, 'Totale imposta');
+  p.t(40, 282, 'I (esigibilità immediata)'); p.d(231, 282, '4,00'); p.d(470, 282, '250,00'); p.d(560, 282, '10,00');
+  p.t(40, 300, 'Importo bollo'); p.t(200, 300, 'Sconto/Maggiorazione'); p.t(330, 300, 'Arr.'); p.t(450, 300, 'Totale documento'); p.d(560, 310, '260,00');
+  p.t(40, 330, 'M'); p.t(51, 330, 'odalità pagamento'); p.t(150, 330, 'IBAN'); p.t(400, 330, 'Data scadenza'); p.t(500, 330, 'Importo'); p.t(40, 340, 'MP05 Bonifico'); p.t(400, 340, '30-04-2025'); p.d(560, 340, '260,00');
+  return creaPdf([p]);
+};
+[f] = await FP.leggiFileFattura('variante.pdf', variante());
+t('tipo, numero e data anche con "Data" su un\'altra riga', f.tipoDoc === 'TD02' && f.numero === '1/ZZ001' && f.data === '2025-04-14' && f.chiave === '09876543210|1/ZZ001|2025-04-14' && f.cliente === 'SILOS FINTI SOC. COOP.', [f.chiave, f.cliente]);
+t('riepilogo con "% IVA" staccati: aliquota 4; pagamento e scadenza', riga(f.riepiloghi[0], { aliquota: 4, imponibile: 250, imposta: 10 }) && f.controllo === 'OK' && uguale(f.totale, 260) && f.pagamenti[0].scadenza === '2025-04-30', [f.riepiloghi, f.pagamenti, f.controllo]);
+t('la prima parola della descrizione non finisce nel codice, pesate e riferimenti restano fuori', f.righe.length === 2 && riga(f.righe[0], { codice: 'ORZ', descrizione: 'ORZO NAZIONALE 2024' }) && riga(f.righe[1], { codice: 'QUA', descrizione: 'QUALITA SANA DI PROVA' }), f.righe);
+
+const gamma = (cod, norma) => {
+  const p = new Pagina(), h = { size: 6 }; p.t(40, 40, 'AZIENDA AGRICOLA FINTA S.S.'); p.t(320, 40, 'Spett.le'); p.t(40, 67, 'PI: 09876543210 CF: 09876543210'); p.t(320, 49, 'ROTTAMI FINTI SRL'); p.t(320, 58, 'VIA DEL MERCATO 5'); p.t(320, 76, 'P.IVA 02345678901');
+  ['COD.CLIENTE', 'PARTITA IVA', 'NUMERO', 'DATA', 'PAG.'].forEach((x, i) => p.t([40, 120, 260, 340, 420][i], 90, x)); ['C1', '02345678901', '77', '20/11/2025', '1'].forEach((x, i) => p.t([40, 120, 260, 340, 420][i], 99, x));
+  p.t(40, 145, 'ARTICOLO', h); p.t(95, 145, 'D E S C R I Z I O N E', h); p.t(280, 145, 'U.M.', h); p.d(330, 145, "QUANTITA'", h); p.d(400, 145, 'PREZZO UNITARIO', h); p.d(430, 145, 'SC.1%', h); p.d(460, 145, 'SC.2%', h); p.d(525, 145, 'IMPORTO NETTO', h); p.d(560, 145, 'IVA', h);
+  p.t(40, 165, '4'); p.t(95, 165, 'FERRO VECCHIO'); p.t(280, 165, 'KG'); p.d(330, 165, '1.000,00'); p.d(400, 165, '0,20'); p.d(525, 165, '200,00'); p.d(560, 165, cod);
+  p.d(150, 230, 'IMPONIBILE'); p.d(200, 230, 'AL.IVA'); p.t(230, 230, 'DESCRIZIONE'); p.d(380, 230, 'IVA'); p.d(150, 239, '200,00'); p.d(200, 239, cod); p.t(340, 239, norma);
+  p.t(40, 253, 'TOTALE FATTURA'); p.d(380, 253, '200,00'); p.t(40, 271, 'SCADENZE'); p.t(40, 280, '1) 200,00 20/11/2025'); return creaPdf([p]);
+};
+[f] = await FP.leggiFileFattura('gamma-74.pdf', gamma('375', 'Art. 74 c. 7'));
+t('"375 Art. 74": senza IVA, il 74 non è un importo e il 375 non è un\'aliquota', f.iva === 0 && f.imponibile === 200 && f.controllo === 'OK' && riga(f.riepiloghi[0], { aliquota: 0, imposta: 0, natura: 'Art. 74' }) && f.righe[0].aliquota === 'Art. 74', [f.riepiloghi, f.righe, f.controllo]);
+
+// già inserita a mano, corretta: rileggere lo stesso PDF non la raddoppia e non la cambia
+const { S } = await modulo('state.js'); const IM = await modulo('conti/importa.js'); [f] = await FP.leggiFileFattura('variante.pdf', variante());
+const aMano = { id: IM.idFattura('09876543210|1/ZZ001|2025-04-14'), chiave: '09876543210|1/ZZ001|2025-04-14', data: '2025-04-14', numero: '1/ZZ001', tipo: 'Vendita', controparte: 'SILOS FINTI', piva: '02345678901', imponibile: 250, iva: 10, totale: 260, controllo: 'OK', righe: [{ codice: '', descrizione: 'ORZO SCRITTO A MANO', categoria: 'Cereali e foraggi', catManuale: true, importo: 250, aliquota: 4 }] };
+S.fatture = [structuredClone(aMano)]; const es = await IM.salvaFatture([f]);
+t('fattura inserita a mano: niente doppione e niente sovrascritto', es.nuove === 0 && es.doppie === 1 && es.corrette === 0 && JSON.stringify(S.fatture) === JSON.stringify([aMano]), [es, S.fatture]);
+
 fine('lettori-fatture');

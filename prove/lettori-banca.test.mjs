@@ -75,4 +75,20 @@ t('CIN letto come "$" o come cifra: rimesso con il controllo mod-97', B.pulisciI
 t('minuscole e spazi tolti', B.pulisciIban('it60 x054 2811 1010 0000 0123 456') === IBAN);
 t('IBAN sbagliato non si inventa: resta com\'era', B.pulisciIban('IT61X0542811101000000123456') === 'IT61X0542811101000000123456');
 
+sezione('6. Stampa dello sportello Intesa (dalla 1.101.4)');
+const RIGHE = ['31.12.2025 10:00 PROVA', 'S 99999/1000/00001234 *EURO*', 'DATA DESCRIZIONE VALUTA IMPORTO SALDO CONT.', '- 03.01 BOLLO E/C REND. 31.12.24 25,00- 975,00', '- 16.01 DEL.FISCO/INPS/REG 16.01.25 200,00-', '- 16.01 COMM.BOLL.PROVA 16.01.25 1,50- 773,50', '- 17.02 ACCR BON ISTANT 17.02.25 1.000,00 1.773,50', '- 30.12 CANONE MENSILE 02.01.26 2.000,00- 226,50-', 'SALDO CONTABILE AL 30.12.2025 226,50-'];
+const stampa = righe => { const p = new Pagina(); righe.forEach((x, i) => p.t(40, 40 + 12 * i, x, { font: 'C' })); return creaPdf([p]); };
+const sp = await B.leggiEstrattoPdf(stampa(RIGHE));
+t('cinque movimenti con il segno in fondo', sp.map(m => m.importo).join() === '-25,-200,-1.5,1000,-2000', sp.map(m => m.importo));
+t('giorno senza anno: 3 gennaio con valuta 31/12, 30 dicembre con valuta 2 gennaio', sp[0].data === '2025-01-03' && sp[0].valuta === '2024-12-31' && sp[4].data === '2025-12-30', sp.map(m => m.data));
+const PG = await modulo('conti/paghe.js');
+t('F24, commissioni e bollo riconosciuti dalle abbreviazioni', PG.riconosci(sp[1]).tipo === 'f24' && sp[0].tipoOp === 'spese bancarie' && sp[2].tipoOp === 'spese bancarie', sp.map(m => [m.descrizione, m.tipoOp]));
+t('riconosciuta come estratto, gli altri documenti no', B.pareSportello(RIGHE.join('\n')) && !B.pareSportello(await testo('estratto-conto.pdf')) && !B.pareSportello(await testo('fattura-ade.pdf')));
+let es = await errore(() => B.leggiEstrattoPdf(stampa(RIGHE.map(r => r.replace('773,50', '770,00')))));
+t('saldo che non torna: errore, niente movimenti a metà', /non torna/.test(es), es);
+es = await errore(() => B.leggiEstrattoPdf(stampa(RIGHE.map(r => r.replace('25,00- 975,00', '2 5,00- 975,00')))));
+t('riga dei movimenti che non si legge: errore, non si perde in silenzio', /non si legge bene/.test(es), es);
+es = await errore(() => B.leggiEstrattoPdf(stampa(RIGHE.map(r => r.replace(/^(SALDO.*)226,50-/, '$1200,00-')))));
+t('saldo finale che non torna: errore', /saldo finale/.test(es), es);
+
 fine('lettori-banca');

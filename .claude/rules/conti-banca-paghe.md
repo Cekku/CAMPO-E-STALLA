@@ -95,3 +95,7 @@ Chiesto da Marco: il Centro automatico (`js/automazioni.js`, altra sessione) dev
 - `versamenti`: un F24 senza mese vale solo per scadenze degli ultimi 62 giorni, altrimenti non si assegna (prima gli F24 di oggi coprivano le ritenute di anni fa).
 - Non riconosciuti: gli assegni si trovano solo per importo; telefono con il nome scritto attaccato ("TELECOMITALIA") resta senza fattura.
 - Prove: `prove/estratti-riletti.test.mjs` (33).
+
+### Stampa dello sportello Intesa Sanpaolo (1.101.4, 24/12/2026, chiesto da Marco)
+
+`pareSportello` e `movimentiSportello` in `banca.js`, usati da `leggiEstrattoPdf` e `leggiDocumento` prima del lettore a colonne. Righe `- gg.mm DESCRIZIONE gg.mm.aa importo[-] [saldo[-]]`: il meno è in fondo, il giorno è senza anno (vale l'anno più vicino alla valuta: 3 gennaio con valuta 31 dicembre). Il saldo, quando c'è, si controlla con i movimenti: anche quello finale, e una riga dei movimenti che non si legge ferma la lettura con un errore: meglio niente che movimenti sbagliati. `ESTESE` scrive per intero le abbreviazioni: `DEL.FISCO/INPS/REG` è un F24 (senza, `riconosci` lo prendeva per contributi INPS).
