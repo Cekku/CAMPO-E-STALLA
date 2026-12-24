@@ -2,6 +2,11 @@
 paths:
   - "js/conti/paghe-parse.js"
   - "js/conti/paghe.js"
+  - "js/conti/paghe-base.js"
+  - "js/conti/paghe-calcolo.js"
+  - "js/conti/paghe-cedolini.js"
+  - "js/conti/paghe-movimenti.js"
+  - "js/conti/paghe-doppi.js"
   - "js/conti/bonifici-parse.js"
   - "js/conti/banca.js"
   - "js/conti/pagamenti-fatture.js"
