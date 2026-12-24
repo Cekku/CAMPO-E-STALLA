@@ -40,3 +40,4 @@ paths:
 - `unaSolaPersona`: una lista filtrata su una persona o ditta (oltre l'80% dei movimenti) è `parziale`, non copre il periodo.
 - I movimenti che non sono né persone, né fatture, né banca non si registrano e non si segnalano: come per ogni estratto.
 - Prova a secco sui dati veri: 637 recuperati, 138 pagamenti di fatture, 72 F24, 29 di banca, 43 da controllare, nessun doppione.
+- **1.101.4** (24/12/2026): `LETTORE_ESTRATTI` = 3, ma la rilettura con il 3 vale solo per i record `nonletto`; quelli già letti dalla 1.101.3 (`lettore` 2) non si toccano. La stampa dello sportello Intesa dà il conto `filiale/categoria/numero` e resta `parziale`: non copre il periodo per gli altri documenti. Lo stesso conto scritto come IBAN si riconosce (`stessoConto`: l'IBAN finisce con categoria e numero). F24, contributi e fondo pensione già salvati con stessa data e importo non si ripetono (`giaPers`, come `giaBanca` per le spese).

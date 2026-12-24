@@ -97,7 +97,7 @@ function leggiGamma(pagine) {
   const iCp = idx(p1, r => testo(r).includes('CONDIZIONI') && testo(r).includes('PAGAMENTO'));
   let modo = '';
   if (iCp !== null && iCp + 1 < p1.length) { const xB = ancora(p1[iCp], 'BANCA', 'x0') || 9999; modo = testo(p1[iCp + 1].filter(w => w.x0 < xB - 5)); }
-  let ddt = '', voce = null, ultimoTop = null;
+  let ddt = '', voce = null, ultimoTop = null; const senzaIva = new Map();
   for (const righe of usate) {
     const iT = idx(righe, r => testo(r).includes('ARTICOLO') && testo(r).includes('U.M.'));
     if (iT === null) continue;
@@ -135,7 +135,12 @@ function leggiGamma(pagine) {
         for (const r2_ of righe.slice(i + 1)) {
           const t2 = testo(r2_); if (t2.includes('BOLLI') || t2.includes('TOTALE')) break;
           const nums = assegnaNumeri(r2_, anc, 35);
-          if (nums.imponibile && nums.aliquota) fatt.riepiloghi.push({ aliquota: numIt(nums.aliquota.text), imponibile: numIt(nums.imponibile.text), imposta: nums.imposta ? numIt(nums.imposta.text) : 0 });
+          if (!nums.imponibile || !nums.aliquota) continue;
+          // senza IVA (reverse charge, esente…): al posto dell'aliquota c'è un codice del gestionale (375) e al posto dell'imposta
+          // la norma ("Art. 74 c."), il cui numero non è un importo
+          const norma = /\bArt\.?\s*\d+/i.exec(t2);
+          if (norma && numIt(nums.aliquota.text) > 100) { senzaIva.set(nums.aliquota.text, norma[0]); fatt.riepiloghi.push({ aliquota: 0, imponibile: numIt(nums.imponibile.text), imposta: 0, natura: norma[0] }); }
+          else fatt.riepiloghi.push({ aliquota: numIt(nums.aliquota.text), imponibile: numIt(nums.imponibile.text), imposta: nums.imposta ? numIt(nums.imposta.text) : 0 });
         }
       }
       if (t.trim() === 'SCADENZE') {
@@ -144,6 +149,7 @@ function leggiGamma(pagine) {
       }
     });
   }
+  for (const r of fatt.righe) if (senzaIva.has(r.aliquota)) r.aliquota = senzaIva.get(r.aliquota);
   if (fatt.pagamenti.length) fatt.totale = r2(fatt.pagamenti.reduce((t, p) => t + (p.importo || 0), 0));
   else if (modo) fatt.pagamenti = [{ modalita: modo, scadenza: null, importo: null }];
   return fatt;
@@ -211,7 +217,7 @@ function leggiRiepiloghi(righe) {
       if (t.includes('imponibile') && t.includes('imposta')) {
         cols = {};
         for (const w of r) {
-          if (w.text === '%IVA') cols.aliquota = w.x1; else if (w.text === 'accessorie') cols.spese = w.x1; else if (w.text === 'Arr.') cols.arr = w.x1;
+          if (w.text === '%IVA' || (w.text === 'IVA' && (r[r.indexOf(w) - 1] || {}).text === '%')) cols.aliquota = w.x1; else if (w.text === 'accessorie') cols.spese = w.x1; else if (w.text === 'Arr.') cols.arr = w.x1;
           else if (w.text === 'imponibile') cols.imponibile = w.x1; else if (w.text === 'imposta') cols.imposta = w.x1;
         }
       }
@@ -250,13 +256,14 @@ export async function leggiFatturaPdf(data) {
   const iTip = idx(p1, r => testo(r).includes('Tipologia') && testo(r).includes('documento'));
   if (iCed === null || iTip === null) throw new Error('non sembra una fattura elettronica nel formato standard');
   const wc = p1[iCed].find(w => w.text.startsWith('Cessionario')); const xCli = wc ? wc.x0 : 299;
-  const blocco = p1.slice(iCed + 1, iTip);
+  const blocco = p1.slice(iCed + 1, iTip).filter(r => testo(r) !== 'Data'); // "Data" da sola è dell'intestazione sotto
   const ced = campiAnagrafica(blocco, 0, xCli - 2), ces = campiAnagrafica(blocco, xCli - 2, 9999);
   const nome = c => { if (c.denominazione) return c.denominazione; for (const k of ['cognome nome', 'nome cognome', 'cognome e nome', 'nome e cognome']) if (c[k]) return c[k]; return [c.cognome, c.nome].filter(Boolean).join(' '); };
   const piva = c => (c['identificativo fiscale ai fini iva'] || '').replace(/ /g, '').replace(/^[A-Z]{2}/, '') || c['codice fiscale'] || '';
   fatt.fornitore = nome(ced); fatt.pivaFornitore = piva(ced); fatt.cliente = nome(ces); fatt.pivaCliente = piva(ces);
-  const hdr = p1[iTip], val = p1[iTip + 1] || [];
-  const wn = hdr.find(w => w.text === 'Numero'), wd = hdr.find(w => w.text === 'Data'), wa = hdr.find(w => w.text === '73');
+  // "Data / documento" può essere scritto su due righe: "Data" sta sopra le altre intestazioni e i valori una riga più sotto
+  const hdr = p1[iTip], val = p1.slice(iTip + 1, iTip + 4).find(r => r.some(w => /^TD\d\d$/.test(w.text))) || p1[iTip + 1] || [];
+  const wn = hdr.find(w => w.text === 'Numero'), wd = hdr.find(w => w.text === 'Data') || (wn && (p1[iTip - 1] || []).find(w => w.text === 'Data' && w.x0 > wn.x0)), wa = hdr.find(w => w.text === '73');
   const xNum = wn ? wn.x0 : null, xDat = wd ? wd.x0 : null, xArt = wa ? wa.x1 : (xNum || 0) - 40;
   fatt.tipoDoc = (val.find(w => /^TD\d\d$/.test(w.text)) || {}).text || '';
   const date = val.filter(w => DATA.test(w.text)); fatt.data = date.length ? dataIt(date[0].text) : null;
@@ -275,7 +282,10 @@ export async function leggiFatturaPdf(data) {
     // "Sconto o magg." a volte va su due righe e "Sconto" non si legge (resta "magg." sotto): senza, la tabella si scartava tutta
     if (xs.Sconto == null && xs.UM != null && xs['%IVA'] != null) { const w2 = [...h, ...(righe[iTab + 1] || [])].find(w => /^(sconto|magg\.?)$/i.test(w.text) && w.x0 > xs.UM && w.x0 < xs['%IVA']); xs.Sconto = w2 ? w2.x0 : (xs.UM + xs['%IVA']) / 2; }
     if (prezzi.length < 2 || ['Cod.', 'Quantità', 'UM', 'Sconto', '%IVA'].some(k => xs[k] == null)) continue;
-    const xCodFine = xs['Cod.'] + 58, xQta = xs['Quantità'], xPu = prezzi[0].x0, xUm = xs.UM, xSc = xs.Sconto, xIva = xs['%IVA'], xTot = prezzi[1].x0;
+    // descrizione più vicina al codice (stampa con "% IVA" staccato): comincia dove iniziano le righe senza codice
+    const art = righe[iTab].find(w => w.text === 'articolo'); let xCodFine = xs['Cod.'] + 58; const staccata = !h.some(w => w.text === '%IVA') && !!art;
+    if (staccata) { const xd = righe.slice(iTab + 1).filter(r => r.length && r[0].x0 > art.x1 + 2 && r[0].x0 < xCodFine).map(r => Math.round(r[0].x0)); const piu = xd.find((x, i) => xd.indexOf(x) !== i); if (piu != null) xCodFine = piu - 2; }
+    const xQta = xs['Quantità'], xPu = prezzi[0].x0, xUm = xs.UM, xSc = xs.Sconto, xIva = xs['%IVA'], xTot = prezzi[1].x0;
     for (const r of righe.slice(iTab + 1)) {
       const t = testo(r);
       if (t.includes('RIEPILOGHI IVA') || t.startsWith('Copia della fattura elettronica')) break;
@@ -298,6 +308,7 @@ export async function leggiFatturaPdf(data) {
         const codice = []; for (const c of cod) { if (c.startsWith('(')) break; codice.push(c); }
         voce = { codice: codice.join(' '), descrizione: td, quantita: numIt(campi.qta || ''), um: campi.um || '', prezzo: numIt(campi.pu || ''), sconto: (campi.sconto || []).join(' '), aliquota: campi.iva || '', importo: numIt(campi.tot || '') || 0, ddt };
         fatt.righe.push(voce); ultimoTop = r[0].top;
+      } else if (staccata && /^(Pesata|Tipo dato|Rif\.)/.test(td)) { voce = null; ultimoTop = null;
       } else if (mDdt) { ddt = `${mDdt[1]} del ${mDdt[2]}`; voce = null; ultimoTop = null; }
       else if (voce && vicino) {
         if (td) voce.descrizione = (voce.descrizione + ' ' + td).trim();
@@ -311,7 +322,7 @@ export async function leggiFatturaPdf(data) {
       const t = testo(r);
       if (t.includes('RIEPILOGHI IVA')) fatt.riepiloghi.push(...leggiRiepiloghi(righe.slice(i + 1)));
       if (t.includes('Totale documento')) totaliDocumento(fatt, r, [...righe.slice(i + 1, i + 4), ...(pagine[pagine.indexOf(righe) + 1] || []).slice(0, 6)]);
-      if (t.includes('Modalità pagamento')) for (const rr of righe.slice(i + 1, i + 8)) {
+      if (t.replace(/\s/g, '').includes('Modalitàpagamento')) for (const rr of righe.slice(i + 1, i + 8)) {
         const t2 = testo(rr); if (t2.startsWith('Copia della fattura') || t2.includes('Allegati')) break;
         if (/^(MP\d\d)\b/.test(t2)) {
           const dts = rr.filter(w => DATA.test(w.text)).map(w => w.text); const nums = rr.filter(w => NUM.test(w.text)).map(w => w.text);

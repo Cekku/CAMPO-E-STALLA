@@ -29,7 +29,7 @@ const cfgAuto = () => (S.econfig.find(x => x.id === 'cfg') || {}).auto || {};
 const TIPI = /^(Fattura(-elettronica|-acconto)?|Nota-di-credito|Nota-di-addebito|Busta-paga|Bilancino-paghe|Estratto-conto|Bonifico|Distinta-bonifici|Dichiarazione-IVA|Bilancio|Elenco-fatture(-passive|-attive)?)$/;
 const EST = /^\.?(pdf|xml|p7m|zip|xlsx)$/i; // il catalogo scrive l'estensione con il punto (".pdf")
 const ORDINE = t => /^Estratto-conto$/.test(t) ? 0 : /^(Fattura|Nota)/.test(t) ? 1 : /^(Busta-paga|Bilancino-paghe)$/.test(t) ? 2 : /^(Bonifico|Distinta-bonifici)$/.test(t) ? 3 : 4;
-const LETTORE_ESTRATTI = 2; // versione del lettore degli estratti conto in PDF: aumentarla li fa rileggere una volta sola
+const LETTORE_ESTRATTI = 3; // versione del lettore degli estratti conto in PDF: 2 = movimenti che si perdevano, 3 = stampa dello sportello Intesa
 const giorni = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
 
 /** Da quando prendere i documenti: impostazione, altrimenti il primo anno con le fatture. */
@@ -45,8 +45,9 @@ export const attivo = () => cfgAuto().attivo !== false;
 const CONTABILE = /^(Bonifico|Distinta-bonifici)$/;
 const NON_LETTA = "formato di contabile che l'app non sa leggere", NON_LETTA_COPERTA = "formato non letto, ma quei giorni sono già nell'estratto conto";
 const contabileDaRileggere = r => r.stato === 'ignorato' && CONTABILE.test(r.tipoDoc || '') && (r.lettore || 1) < LETTORE_BONIFICI && [NON_LETTA, NON_LETTA_COPERTA].some(m => String(r.msg || '').startsWith(m));
-// estratti conto in PDF letti fino alla 1.101.2, che perdeva dei movimenti (non quelli che hai lasciato fuori tu)
-const estrattoDaRileggere = r => r.tipoDoc === 'Estratto-conto' && /\.pdf$/i.test(r.nome || '') && r.stato !== 'ignorato' && (r.lettore || 1) < LETTORE_ESTRATTI;
+// estratti conto in PDF letti fino alla 1.101.2, che perdeva dei movimenti, e quelli che non si leggevano per niente
+// (non quelli che hai lasciato fuori tu)
+const estrattoDaRileggere = r => r.tipoDoc === 'Estratto-conto' && /\.pdf$/i.test(r.nome || '') && r.stato !== 'ignorato' && (r.lettore || 1) < (r.stato === 'nonletto' ? LETTORE_ESTRATTI : 2);
 export const daRileggere = r => contabileDaRileggere(r) || estrattoDaRileggere(r);
 
 /** Impronte dei documenti che l'app conosce già (registrazioni, originali, documenti già passati di qui). */
@@ -74,12 +75,17 @@ export async function intestazione(bytes) {
   if (String.fromCharCode(...bytes.subarray(0, 4)) !== '%PDF') return { conto: '', da: '', a: '' };
   const { leggiPdf, testoPagina } = await import('./pdftext.js');
   const pg = await leggiPdf(bytes); const t = pg.slice(0, 1).map(testoPagina).join('\n').replace(/\s+/g, ' ');
+  // stampa dello sportello: il conto è "filiale/categoria/numero"
+  if ((await import('./banca.js')).pareSportello(pg.map(testoPagina).join('\n'))) return { conto: (/\b\d{5}\/\d{4}\/\d{8}\b/.exec(t) || [])[0] || '', da: '', a: '', sportello: true };
   const ib = (t.replace(/(IT\s?\d\d)\s?([A-Z])\s?/g, '$1$2').match(/IT\d{2}[A-Z]\d{10}[0-9A-Z]{12}/) || [])[0] || '';
   const p = t.match(/(\d{2})\/(\d{2})\/(\d{4})\s*-\s*(\d{2})\/(\d{2})\/(\d{4})/);
   return { conto: ib, da: p ? `${p[3]}-${p[2]}-${p[1]}` : '', a: p ? `${p[6]}-${p[5]}-${p[4]}` : '' };
 }
 const periodi = () => records().filter(r => r.da && r.a);
-const coperto = (data, conto, escluso) => periodi().some(p => p.impronta !== escluso && (!conto || !p.conto || p.conto === conto) && data >= p.da && data <= p.a);
+// lo stesso conto scritto come IBAN e come "filiale/categoria/numero": l'IBAN finisce con categoria e numero
+const codaConto = c => { const m = /^\d{5}\/(\d{4})\/(\d{8})$/.exec(c || ''); return m ? m[1] + m[2] : ''; };
+const stessoConto = (a, b) => a === b || (!!codaConto(a) && b.endsWith(codaConto(a))) || (!!codaConto(b) && a.endsWith(codaConto(b)));
+const coperto = (data, conto, escluso) => periodi().some(p => p.impronta !== escluso && (!conto || !p.conto || stessoConto(p.conto, conto)) && data >= p.da && data <= p.a);
 
 /* ---------------- cosa è sicuro ---------------- */
 const MOTIVI_SICURI = new Set(['numero e importo', 'nome e importo']);
@@ -187,15 +193,19 @@ async function uno(d) {
       // degli estratti completi, altrimenti un estratto vero dello stesso anno caricato dopo verrebbe saltato
       // un CSV scaricato dalla banca è spesso una ricerca (per esempio i soli stipendi) e non dice il conto: mai completo
       const completo = !x.csv && x.righe.length >= 8 && x.righe.filter(r => r.tipo === 'banca').length / x.righe.length < 0.85 && !unaSolaPersona(x.righe);
-      if (estratto) { const h = await intestazione(bytes); const ds = x.righe.map(r => r.data).filter(Boolean).sort(); conto = h.conto; extra = completo ? { conto: h.conto, da: h.da || ds[0] || '', a: h.a || ds[ds.length - 1] || '' } : { conto: h.conto, parziale: true }; }
+      if (estratto) { const h = await intestazione(bytes); const ds = x.righe.map(r => r.data).filter(Boolean).sort(); conto = h.conto; extra = completo && !h.sportello ? { conto: h.conto, da: h.da || ds[0] || '', a: h.a || ds[ds.length - 1] || '' } : { conto: h.conto, parziale: true }; }
       let saltate = 0;
       // spese della banca già salvate (stessa data, importo e verso), anche da un estratto con le descrizioni scritte diverse
       const giaBanca = new Map(); for (const b of S.econfig) if (b.tipo === 'banca') { const k = b.data + '|' + r2(b.importo) + '|' + !!b.entrata; giaBanca.set(k, (giaBanca.get(k) || 0) + 1); }
+      // lo stesso per F24, contributi e fondo pensione: ogni pagamento già salvato vale per una riga sola
+      const suoi = new Set(x.righe.map(r => r.id)), giaPers = new Map(); const kPers = r => r.tipo + '|' + r.data + '|' + r2(r.importo);
+      for (const p of S.pagamenti) if (['f24', 'contributi', 'fondo'].includes(p.tipo) && !suoi.has(p.id)) giaPers.set(kPers(p), (giaPers.get(kPers(p)) || 0) + 1);
       const vive = riletto ? soloRecuperati(x.righe, d.impronta, BK.parole) : x.righe.filter(r => {
         // giorno coperto: la contabile vale solo se la sua fattura risulta ancora senza questo pagamento (il lettore degli
         // estratti salta dei movimenti); quelle già segnate e tutto il resto si saltano
         if (estratto ? coperto(r.data, conto, d.impronta) : coperto(r.data, '', d.impronta) && !(r.tipo === 'fattura' && !r.gia)) { saltate++; return false; }
         if (r.tipo === 'banca') { const k = r.data + '|' + r2(r.importo) + '|' + !!r.entrata; const n = giaBanca.get(k) || 0; if (n) { giaBanca.set(k, n - 1); saltate++; return false; } }
+        if (!r.gia) { const k = kPers(r), n = giaPers.get(k) || 0; if (n) { giaPers.set(k, n - 1); saltate++; return false; } }
         return true;
       });
       const sicure = vive.filter(r => rigaSicura(r, PG.CON_DIP));

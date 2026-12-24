@@ -2,6 +2,7 @@
 // riconoscimento di beneficiario/ordinante, IBAN e causale, abbinamento alle fatture e ai pagamenti del personale.
 import { S } from '../state.js';
 import * as store from '../store.js';
+import { diff, okD } from '../util.js';
 import { leggiNumero, r2 } from '../numeri.js';
 import { idMovimento, cercaGiaSegnati, fatturaPer, statoPagamento, registraSuFatture } from './pagamenti-fatture.js';
 
@@ -121,14 +122,47 @@ export function arricchisci(m) {
   return Object.assign(m, { controparte: controparte.replace(/\s+/g, ' '), beneficiario: m.importo < 0 && tipoOp !== 'spese bancarie' ? controparte : '', iban: iban.length >= 15 ? iban : '', causale, tipoOp });
 }
 
+/* ---------------- stampa dello sportello Intesa Sanpaolo ---------------- */
+// Righe a larghezza fissa: "- 16.01   DEL.FISCO/INPS/REG   16.01.25   200,00-   773,50": giorno senza anno, valuta, importo
+// con il meno in fondo per le uscite, saldo solo sull'ultima riga del giorno
+const RE_SPORTELLO = /^-?\s*(\d{2})\.(\d{2})\s+(\S.*?)\s+(\d{2})\.(\d{2})\.(\d{2})\s+(\d[\d.]*,\d{2})(-?)(?:\s+(\d[\d.]*,\d{2})(-?))?$/;
+export const pareSportello = t => /SALDO\s+CONT\./i.test(t) && String(t).split('\n').filter(r => RE_SPORTELLO.test(r.trim())).length >= 2;
+// le abbreviazioni della banca scritte per esteso, così si riconoscono F24 e spese
+/** @type {[RegExp, string][]} */
+const ESTESE = [[/^DEL\.FISCO\/INPS\/REG\b/, 'DELEGA F24 DEL.FISCO/INPS/REG'], [/^COMM\.\s*/, 'COMMISSIONI '], [/^BOLLO E\/C REND\./, 'IMPOSTA DI BOLLO E/C'], [/^PAG\.BOLL\./, 'PAGAMENTO BOLLETTINO '], [/^ACCR BON\b/, 'ACCREDITO BONIFICO']];
+export function movimentiSportello(righe) {
+  const out = []; let saldo = null, giorno = 0;
+  for (const riga of righe) {
+    const x = String(riga).trim(), m = RE_SPORTELLO.exec(x);
+    if (!m) {
+      if (/^-\s*\d{2}\.\d{2}\s/.test(x)) throw new Error('Una riga dei movimenti non si legge bene: ' + x.slice(0, 60));
+      const fin = saldo !== null && /^SALDO\s+CONTABILE\s+AL\b.*?\s(\d[\d.]*,\d{2})(-?)$/i.exec(x);
+      if (fin && Math.abs(saldo + giorno - (fin[2] ? -1 : 1) * leggiNumero(fin[1])) > 0.01) throw new Error('Il saldo finale non torna con i movimenti letti.');
+      continue;
+    }
+    const valuta = iso(`${m[4]}.${m[5]}.20${m[6]}`); if (!valuta) continue;
+    // l'anno del movimento è quello che lo mette più vicino alla valuta (3 gennaio con valuta 31 dicembre)
+    const y = +valuta.slice(0, 4); const data = [y, y + 1, y - 1].map(a => `${a}-${m[2]}-${m[1]}`).filter(okD).sort((a, b) => Math.abs(diff(a, valuta)) - Math.abs(diff(b, valuta)))[0]; if (!data) continue;
+    const importo = r2((m[8] ? -1 : 1) * leggiNumero(m[7])); let d = m[3].replace(/\s+/g, ' '); for (const [re, x] of ESTESE) d = d.replace(re, x);
+    out.push({ data, valuta, importo, descrizione: d.trim() }); giorno = r2(giorno + importo);
+    if (m[9]) {
+      const s = r2((m[10] ? -1 : 1) * leggiNumero(m[9]));
+      if (saldo !== null && Math.abs(saldo + giorno - s) > 0.01) throw new Error(`Il saldo del ${data.split('-').reverse().join('/')} non torna con i movimenti letti.`);
+      saldo = s; giorno = 0;
+    }
+  }
+  return out;
+}
+
 /* ---------------- lettura del PDF ---------------- */
 // anche la "lista movimenti" con una sola colonna IMPORTO (segno davanti) e il saldo contabile in testa (1.41.0)
 export const pareEstratto = t => (/DARE|AVERE|ADDEBITI|ACCREDITI|USCITE|ENTRATE/i.test(t) || (/SALDO\s+CONTABILE/i.test(t) && /DATA\s+MOV\.?\s+VALUTA\s+IMPORTO/i.test(t))) && /(DESCRIZIONE|OPERAZIONE|CAUSALE)/i.test(t) && /\d{2}\/\d{2}\/\d{4}/.test(t) && /(ESTRATTO|MOVIMENT|SALDO|VALUTA)/i.test(t);
 
 /** Legge un estratto conto in PDF; se le pagine sono immagini usa la lettura ottica (serve la connessione la prima volta). */
 export async function leggiEstrattoPdf(bytes, avanzamento = () => { }) {
-  const { leggiPdf, parole } = await import('./pdftext.js');
+  const { leggiPdf, parole, testoPagina } = await import('./pdftext.js');
   const pagine = await leggiPdf(bytes);
+  const testo = pagine.map(testoPagina).join('\n'); if (pareSportello(testo)) return movimentiSportello(testo.split('\n')).map(arricchisci);
   if (pagine.some(p => p.chars.length > 50)) return movimentiDaParole(pagine.map(p => ({ width: p.width, height: p.height, words: parole(p) }))).map(arricchisci);
   const { ocrPagine } = await import('./ocr-testo.js');
   return movimentiDaParole(await ocrPagine(bytes, avanzamento)).map(arricchisci);
