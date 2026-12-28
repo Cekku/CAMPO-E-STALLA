@@ -19,7 +19,7 @@ export function btnOrig(file, imp, label = 'Apri') {
 }
 
 /* ---------------- vista del documento ---------------- */
-const leggibile = s => String(s || '').replace(/(?<!\d)-|-(?!\d)/g, ' ').replace(/_/g, ' · ').replace(/\s+/g, ' ').trim();
+const leggibile = s => String(s || '').replace(/(?<! )(?<!\d)-|-(?!\d)(?! )/g, ' ').replace(/ - /g, ' · ').replace(/_/g, ' · ').replace(/\s+/g, ' ').trim();
 export async function apriOriginale(imp, file) {
   const v = OR.originale(imp);
   const nome = (v && v.nome) || file || 'Documento';

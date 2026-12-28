@@ -738,13 +738,11 @@ def applica_correzioni(db, corr, chi, conferma=(), motivo=None):
         est = os.path.splitext(r['percorso_scelto'] or '')[1].lower()
         if c.get('n'):          # nome scelto a mano: si tolgono solo i caratteri vietati da Windows
             base = c['n'][:-len(est)] if est and c['n'].lower().endswith(est) else c['n']
-            base = re.sub(r'\s+', '-', re.sub(r'[\\/:*?"<>|\x00-\x1f]', ' ', base).strip()).strip('-.')[:120]
+            base = re.sub(r'\s+', ' ', re.sub(r'[\\/:*?"<>|\x00-\x1f]', ' ', base).strip()).strip(' -.')[:120]
             nome = (base + est) if base else None
         else:
-            nome = nome_proposto(d, anno if not d else None, tipo, pers if area and area.startswith('05') and pers else contro,
-                                 pulisci_nome(descr, 50) if descr else None, est)
-            if data and len(data) == 7 and nome:       # solo anno e mese
-                nome = data + nome[4:] if nome.startswith(str(anno)) else nome
+            nome = nome_proposto(d or (data if data and len(data) == 7 else None), anno if not d else None, tipo, pers if area and area.startswith('05') and pers else contro,
+                                 pulisci_nome(descr, 80) if descr else None, est)
         if r['stato'] == 'riservato':
             stato = 'riservato'
         else:

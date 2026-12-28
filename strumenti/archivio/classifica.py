@@ -330,19 +330,51 @@ def regola(testo, nome):
     return None, None, None, None
 
 
-def nome_proposto(data, anno, tipo, contro, descr, est):
-    if data:
-        parti = [data.isoformat()]
-    elif anno:
-        parti = [str(anno)]
+FATTURE = ('Fattura-elettronica', 'Fattura', 'Fattura-differita', 'Nota-di-credito', 'Nota-di-addebito', 'Parcella', 'Autofattura')
+RX_IMPORTO = re.compile(r'(?:^|(?<=[-_ ]))[\d.,]*\d(?:EUR|€)(?=$|[-_ ])', re.I)
+RX_NUMERO = re.compile(r'(?:^|(?<=[-_ ]))n-((?:[A-Z]{1,4}-)?[^-_ ]*\d[^-_ ]*(?:-[^-_ ]*\d[^-_ ]*)*)(?=$|[-_ ])')
+RX_STIPENDIO = re.compile(r'(?i)^(stipendio|salario|tredicesima|quattordicesima)\b')
+
+
+def _con_spazi(s):
+    """'Bolletta-energia-n-98-2022' -> 'Bolletta energia n 98-2022': i trattini restano solo fra due cifre."""
+    return re.sub(r'\s+', ' ', re.sub(r'_|(?<!\d)-|-(?!\d)', ' ', s or '')).strip(' .,')
+
+
+def nome_proposto(data, anno, tipo, contro, descr, est, massimo=120):
+    """Contenuto davanti, data in fondo, mai l'importo (scelto da Marco il 28/12/2026):
+    fatture 'Ditta - Merce - n NUM - data', stipendi 'Stipendio agosto 2021 - Nome - bonifico - data',
+    tutto il resto 'Tipo - Chi - Dettaglio - n NUM - data'. data: date, 'AAAA-MM' o None."""
+    quando = data if isinstance(data, str) else data.isoformat() if data else str(anno) if anno else ''
+    descr = RX_IMPORTO.sub('', descr or '')
+    m = RX_NUMERO.search(descr)
+    numero = 'n ' + m[1] if m else ''
+    if m:
+        descr = descr[:m.start()] + ' ' + descr[m.end():]
+    dett, chi = _con_spazi(descr), _con_spazi(contro)
+    dett = dett[:1].upper() + dett[1:]
+    if tipo in FATTURE:
+        genere = '' if tipo.startswith('Fattura') and (chi or numero) else _con_spazi(tipo)
+        pezzi = [chi, genere, dett]
+    elif tipo == 'Bonifico' and RX_STIPENDIO.match(dett):
+        pezzi = [dett, chi, 'bonifico']
     else:
-        parti = []
-    for x in (tipo, contro, descr):
+        pezzi = [_con_spazi(tipo), chi, dett]
+    parti = []
+    for x in pezzi:
         if x and not any(x.lower() in p.lower() for p in parti):
-            parti.append(pulisci_nome(x, 50))
-    if len(parti) <= (1 if (data or anno) else 0):
+            parti.append(re.sub(r'[\\/:*?"<>|\x00-\x1f]', '', x))
+    if not parti and not numero:
         return None
-    return '_'.join(p for p in parti if p)[:120] + est
+    coda = ([numero] if numero else [])
+    if quando and not (' - '.join(parti + coda)).endswith(quando):
+        coda.append(quando)
+    fine = ' - '.join(coda)
+    testa = ' - '.join(parti)
+    spazio = massimo - len(est) - len(fine) - (3 if fine and testa else 0)
+    if len(testa) > spazio:                     # si accorcia il contenuto a parola intera: numero e data restano
+        testa = testa[:max(spazio, 0) + 1].rsplit(' ', 1)[0].rstrip(' -.,')
+    return ' - '.join(x for x in (testa, fine) if x) + est
 
 
 def classifica(info, mappa_fn, persone, nomi_azienda):

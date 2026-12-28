@@ -1,10 +1,11 @@
 """Nomi proposti più specifici, ricavati dal CONTENUTO del documento (non dal nome del file).
 
-Forma invariata: AAAA-MM-GG_Tipo_Controparte_Descrizione (massimo ~100 caratteri), per esempio
-  2025-07-23_Fattura-elettronica_Ditta-Esempio-Srl_n-SI2514177_Mangime-complementare_5.472EUR.pdf
-  2022-06-13_Bonifico_Mario-Rossi_Stipendio-maggio-2022_1.400EUR.pdf
+Forma (28/12/2026): il contenuto davanti, la data in fondo, mai l'importo (massimo ~100 caratteri), per esempio
+  Ditta Esempio Srl - Mangime complementare - n SI2514177 - 2025-07-23.pdf
+  Stipendio maggio 2022 - Mario Rossi - bonifico - 2022-06-13.pdf
+La descrizione nel catalogo tiene l'importo (serve ad abbinare i documenti alle registrazioni): si toglie solo dal nome.
 Solo il nome nel catalogo: nessun file viene rinominato sul disco. I contenuti corretti a mano
-(classificato_da='utente') non si toccano. Nomi uguali per documenti diversi: suffisso -2, -3…
+(classificato_da='utente') non si toccano. Nomi uguali per documenti diversi: suffisso (2), (3)…
 
 Qui solo regole generiche sui moduli (fattura elettronica dell'Agenzia, contabili della banca, Modello 4,
 cedolini, F24…): nessun nome vero. I nomi dell'azienda vengono da config.json ("nomi_azienda").
@@ -598,25 +599,20 @@ def componi(data, anno, tipo, contro, descr, est):
             d = dt.date.fromisoformat(data)
         except ValueError:
             d = None
+    elif data and len(data) == 7:
+        d = data
     a = anno if not d else None
-    if data and len(data) in (4, 7):
-        a = int(data[:4])
-    nome = nome_proposto(d, a, tipo, contro, descr, '')
-    if nome and data and len(data) == 7 and nome.startswith(data[:4]):
-        nome = data + nome[4:]
-    if not nome:
-        return None
-    while len(nome) > MAX_NOME and descr and descr.count('-') >= 2:
-        parti = descr.split('-')             # accorcia la voce in mezzo: il numero all'inizio e l'importo in fondo restano
-        descr = '-'.join(parti[:-2] + parti[-1:])
-        nome = nome_proposto(d, a, tipo, contro, descr, '') or nome
-        if data and len(data) == 7 and nome.startswith(data[:4]):
-            nome = data + nome[4:]
-    return nome[:MAX_NOME].rstrip('-_.')
+    if data and len(data) == 4:
+        a = int(data)
+    return nome_proposto(d, a, tipo, contro, descr, '', MAX_NOME)
+
+
+# nome dato a mano nello stile nuovo ("Ditta - Gasolio auto - n 12 - 2024-06-25"): vale più di quello calcolato
+STILE_NUOVO = re.compile(r'^(?!\d{4}-\d\d).{3,} - (19|20)\d\d(-\d\d(-\d\d)?)?$')
 
 
 def numera(nomi):
-    """{rowid: (base, est, fisso)} -> {rowid: nome finale}: i nomi uguali (senza badare a maiuscole) prendono -2, -3…
+    """{rowid: (base, est, fisso)} -> {rowid: nome finale}: i nomi uguali (senza badare a maiuscole) prendono (2), (3)…
     I nomi 'fissi' (scelti o corretti a mano) tengono il loro."""
     usati, out = set(), {}
     ordine = sorted(nomi.items(), key=lambda x: (not x[1][2], x[0]))
@@ -627,7 +623,7 @@ def numera(nomi):
         n, cand = 1, base + est
         while cand.lower() in usati and not fisso:
             n += 1
-            cand = f'{base}-{n}{est}'
+            cand = f'{base} ({n}){est}'
         usati.add(cand.lower())
         out[i] = cand
     return out
@@ -659,7 +655,11 @@ def rifai_nomi(db, cfg, persone=(), solo=None, prova=False):
             v['anno'] = int(cambi['data_doc'][:4])
         if tocca:
             contro = v['persona'] if (r['area'] or '').startswith('05') and v['persona'] else v['controparte']
-            base = componi(v['data_doc'], v['anno'], v['tipo'], contro, v['descrizione'], est)
+            sul_disco = os.path.splitext(os.path.basename((r['percorso_scelto'] or '').replace('\\', '/')))[0]
+            if dentro(r['percorso_scelto']) and STILE_NUOVO.match(sul_disco):
+                base = sul_disco
+            else:
+                base = componi(v['data_doc'], v['anno'], v['tipo'], contro, v['descrizione'], est)
         else:                                       # non toccati: tengono il nome che hanno
             vecchio = r['nome_proposto'] or ''
             base = (vecchio[:-len(est)] if est and vecchio.lower().endswith(est) else vecchio) or None

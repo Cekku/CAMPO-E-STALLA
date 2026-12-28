@@ -88,7 +88,7 @@ const cercabile = (col, x) => col === 'fatture' ? [x.controparte, x.numero, x.da
 export function scelte(col, d, q, max = 12) {
   const giaQui = new Set(((recDi(d.impronta) || {}).link || []).filter(l => l.col === col).map(l => l.id));
   const testo = testoDi(d);
-  const T = { norm: norm(testo), compatto: compatto(testo), importi: importi(d.nome_proposto) };
+  const T = { norm: norm(testo), compatto: compatto(testo), importi: importi([d.nome_proposto, d.descrizione].join(' ')) };
   let L = (S[col] || []).filter(x => !giaQui.has(x.id) && !(col === 'capi' && x.uscita));
   const qq = norm(q).split(' ').filter(Boolean);
   if (qq.length) L = L.filter(x => { const s = norm(cercabile(col, x)); return qq.every(w => s.includes(w)); });
