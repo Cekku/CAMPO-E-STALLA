@@ -39,3 +39,12 @@ test('conti: con i nomi "Aprile 27 - Ditta" il giorno non vale come numero e l\'
   assert.equal(trovaNelCatalogo(g('2024-04-27'), [d]).d, d);
   assert.equal(trovaNelCatalogo(g('2021-04-27'), [d]), null);
 });
+
+test('archivio: vendite uguali di anni diversi non sono doppioni, nello stesso anno sì', () => {
+  const dir = fileURLToPath(new URL('../strumenti/archivio', import.meta.url));
+  const py = 'import sys,json; sys.path.insert(0,sys.argv[1]); import nomi; n="8 - Aprile 30 - Cliente"; print(json.dumps(list(nomi.numera({1:(n,".pdf",False,2024),2:(n,".pdf",False,2025),3:(n,".pdf",False,2025),4:("a",".pdf",False)}).values())))';
+  let r;
+  for (const p of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) { r = spawnSync(p, ['-B', '-c', py, dir], { encoding: 'utf8' }); if (!r.error) break; }
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), ['8 - Aprile 30 - Cliente.pdf', '8 - Aprile 30 - Cliente.pdf', '8 - Aprile 30 - Cliente (2).pdf', 'a.pdf']);
+});

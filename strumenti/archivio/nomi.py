@@ -614,20 +614,25 @@ def componi(data, anno, tipo, contro, descr, est, vendita=False):
 STILE_NUOVO = re.compile(r'^(?:\d{4}-\d\d-\d\d - |\d+(?:-\w+)? - (?=(?:' + RX_MESI + r') \d))?(?!\d)(?!(?:scan\w*|img|image|doc|documento|file)\b)[^\W\d_].{2,} - \S', re.I)
 
 
+# vendite: mese e giorno senza anno
+SENZA_ANNO = re.compile(r'^(?:\d+(?:-\w+)? - )?(?:' + RX_MESI + r') \d\d - ', re.I)
+
+
 def numera(nomi):
-    """{rowid: (base, est, fisso)} -> {rowid: nome finale}: i nomi uguali (senza badare a maiuscole) prendono (2), (3)…
+    """{rowid: (base, est, fisso, gruppo)} -> {rowid: nome finale}: i nomi uguali (senza badare a maiuscole) prendono (2), (3)…
+    gruppo (facoltativo): l'anno delle vendite, che nel nome non c'è: "8 - Aprile 30 - Cliente" di due anni non è un doppione.
     I nomi 'fissi' (scelti o corretti a mano) tengono il loro."""
     usati, out = set(), {}
     ordine = sorted(nomi.items(), key=lambda x: (not x[1][2], x[0]))
-    for i, (base, est, fisso) in ordine:
+    for i, (base, est, fisso, *gruppo) in ordine:
         if not base:
             out[i] = None
             continue
         n, cand = 1, base + est
-        while cand.lower() in usati and not fisso:
+        while (cand.lower(), *gruppo) in usati and not fisso:
             n += 1
             cand = f'{base} ({n}){est}'
-        usati.add(cand.lower())
+        usati.add((cand.lower(), *gruppo))
         out[i] = cand
     return out
 
@@ -660,13 +665,13 @@ def rifai_nomi(db, cfg, persone=(), solo=None, prova=False):
             contro = v['persona'] if (r['area'] or '').startswith('05') and v['persona'] else v['controparte']
             sul_disco = os.path.splitext(os.path.basename((r['percorso_scelto'] or '').replace('\\', '/')))[0]
             if dentro(r['percorso_scelto']) and STILE_NUOVO.match(sul_disco):
-                base = sul_disco
+                base, fisso = sul_disco, True               # sul disco è già unico nella sua cartella
             else:
                 base = componi(v['data_doc'], v['anno'], v['tipo'], contro, v['descrizione'], est, r['sotto'] == 'Vendite')
         else:                                       # non toccati: tengono il nome che hanno
             vecchio = r['nome_proposto'] or ''
             base = (vecchio[:-len(est)] if est and vecchio.lower().endswith(est) else vecchio) or None
-        nuovi[r['id']] = (base, est, fisso or not tocca)
+        nuovi[r['id']] = (base, est, fisso or not tocca, v['anno'] if base and SENZA_ANNO.match(base) else None)
         campi[r['id']] = (r, v, tocca)
     finali = numera(nuovi)
     cambiati, elenco = 0, []
