@@ -288,7 +288,7 @@ Sono numeri per gestire l'azienda. Non sostituiscono il commercialista e non ser
 
 1. Il programma sul PC guarda le cartelle scelte e dà a ogni file un'impronta: così riconosce copie, spostamenti e file cambiati.
 2. Legge il testo; per le scansioni usa la lettura ottica, prima veloce e poi, dove serve, più precisa.
-3. Classifica in 17 aree con tipo, data, ditta o persona, e propone un nome. Usa prima le cartelle e le regole, poi l'IA del PC per i casi incerti.
+3. Classifica in 17 aree con tipo, data, ditta o persona, e propone un nome senza importo: le fatture di acquisto con la data davanti ("2026-04-27 - Fornitore - n 123"), quelle di vendita con numero, mese e giorno ("16 - Aprile 27 - Cliente"), gli altri documenti con il contenuto davanti e la data in fondo ("Contratto - Ditta - Affitto terreni - 2026-04-27"). I file già nominati così nella cartella principale tengono il loro nome. Usa prima le cartelle e le regole, poi l'IA del PC per i casi incerti.
 4. Dall'app confermi o correggi: ogni correzione diventa un esempio per le volte dopo.
 
 Il catalogo non sposta e non copia i file. I documenti con password o PIN scritti dentro si segnano come riservati: il loro testo non si salva e non va a nessuna intelligenza artificiale.

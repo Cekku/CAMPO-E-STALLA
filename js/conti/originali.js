@@ -116,6 +116,9 @@ const VUOTE = new Set(['srl', 'spa', 'snc', 'sas', 'ss', 'soc', 'societa', 'coop
 const parole = s => new Set(norm(s).split(' ').filter(w => w.length >= 3 && !VUOTE.has(w) && !/^\d+$/.test(w)));
 const importiDi = s => [...String(s || '').matchAll(/(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s?(?:EUR|€)/gi)].map(m => leggiNumero(m[1]));
 const testoDoc = d => [d.nome_proposto, d.nome_file, d.descrizione].filter(Boolean).join(' ');
+// vendite, "16 - Aprile 27 - Cliente.pdf": il giorno non è il numero, quello davanti sì (senza la serie: 16/06 → 16)
+const MESE_GIORNO = /\b(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre) \d{1,2}(?= - )/gi;
+const numeroDavanti = d => { for (const n of [d.nome_proposto, d.nome_file]) { const m = /^(\d+)(?:-\w+)? - (?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre) \d/i.exec(n || ''); if (m) return m[1]; } return ''; };
 const nomeBase = s => String(s || '').toLowerCase().replace(/\.(pdf|xml|p7m|zip|xlsx?|csv|txt)$/g, '');
 
 /** Punti di somiglianza fra una fattura (numero, controparte, data, totale) e un documento del catalogo, con i motivi. */
@@ -124,10 +127,11 @@ export function puntiFattura(x, d) {
   const pc = parole(x.controparte || x.nome), pd = parole([d.controparte, d.nome_proposto].join(' '));
   const comuni = [...pc].filter(w => pd.has(w)).length; if (comuni) { p += 2 + Math.min(comuni, 3); perche.push('ditta'); }
   // il numero si cerca senza date e importi, che hanno cifre anche loro
-  const senza = T.replace(/(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s?(?:EUR|€)/gi, ' ').replace(/\b\d{4}-\d{2}(-\d{2})?\b/g, ' ').replace(/\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b/g, ' ');
+  const senza = T.replace(/(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s?(?:EUR|€)/gi, ' ').replace(MESE_GIORNO, ' ').replace(/\b\d{4}-\d{2}(-\d{2})?\b/g, ' ').replace(/\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b/g, ' ');
   const num = compatto(x.numero), pezzi = norm(x.numero).split(' ').filter(Boolean), tratti = norm(senza).replace(/ /g, '-');
+  const stessoAnno = okD(x.data) && d.data && d.data.slice(0, 4) === x.data.slice(0, 4);
   const come = pezzi.length > 1 ? pezzi.map((q, i) => (i ? q : q.replace(/^0+(?=.)/, ''))).join('[^0-9a-z]+') : num.replace(/^0+/, '');
-  if (num.replace(/^0+/, '') && (new RegExp('(^|[^0-9a-z])0*' + come + '($|[^0-9a-z])').test(tratti) || (num.length >= 5 && compatto(senza).includes(num)))) { p += 5; perche.push('numero'); }
+  if (num.replace(/^0+/, '') && (new RegExp('(^|[^0-9a-z])0*' + come + '($|[^0-9a-z])').test(tratti) || (num.length >= 5 && compatto(senza).includes(num)) || (pezzi.length === 2 && stessoAnno && numeroDavanti(d) === pezzi[0].replace(/^0+/, '')))) { p += 5; perche.push('numero'); }
   if (okD(x.data) && d.data) { if (d.data.length === 10) { const g = Math.abs(diff(x.data, d.data)); if (g === 0) { p += 3; perche.push('data'); } else if (g <= 5) { p += 1; perche.push('data vicina'); } } else if (x.data.startsWith(d.data)) p += 1; }
   const tot = Math.abs(N(x.totale)); if (tot && importiDi(T).some(v => Math.abs(v - tot) <= 0.02)) { p += 3; perche.push('importo'); }
   // contabili, DDT e altri documenti dell'area fatture non sono la fattura
@@ -142,7 +146,9 @@ export function trovaNelCatalogo(g, docs, idx = indice(docs)) {
   const r0 = g.regs[0];
   const stessi = (idx.nome.get(nomeBase(g.file)) || []);
   const unici = [...new Map(stessi.map(d => [d.impronta, d])).values()];
-  if (unici.length === 1) return { d: unici[0], come: 'stesso nome del file', punti: 20 };
+  // i nomi delle fatture non dicono l'anno: con un anno diverso è un altro documento, si cerca dal contenuto
+  const altroAnno = d => r0.fatt && okD(r0.fatt.data) && d.data && d.data.slice(0, 4) !== r0.fatt.data.slice(0, 4) && !puntiFattura(r0.fatt, d).perche.includes('numero');
+  if (unici.length === 1 && !altroAnno(unici[0])) return { d: unici[0], come: 'stesso nome del file', punti: 20 };
   if (unici.length > 1) {
     // più file con lo stesso nome: si sceglie con l'anno (o la fattura)
     const sc = unici.map(d => ({ d, p: r0.fatt ? puntiFattura(r0.fatt, d).p : (r0.anno && String(d.data || d.anno || '').startsWith(String(r0.anno)) ? 3 : 0) + (r0.mese && String(d.data || '').slice(5, 7) === String(r0.mese).padStart(2, '0') ? 2 : 0) })).sort((a, b) => b.p - a.p);

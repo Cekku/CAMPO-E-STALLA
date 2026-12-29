@@ -742,7 +742,7 @@ def applica_correzioni(db, corr, chi, conferma=(), motivo=None):
             nome = (base + est) if base else None
         else:
             nome = nome_proposto(d or (data if data and len(data) == 7 else None), anno if not d else None, tipo, pers if area and area.startswith('05') and pers else contro,
-                                 pulisci_nome(descr, 80) if descr else None, est)
+                                 pulisci_nome(descr, 80) if descr else None, est, vendita=sotto == 'Vendite')
         if r['stato'] == 'riservato':
             stato = 'riservato'
         else:

@@ -1,7 +1,9 @@
 """Nomi proposti più specifici, ricavati dal CONTENUTO del documento (non dal nome del file).
 
-Forma (28/12/2026): il contenuto davanti, la data in fondo, mai l'importo (massimo ~100 caratteri), per esempio
-  Ditta Esempio Srl - Mangime complementare - n SI2514177 - 2025-07-23.pdf
+Forma (28-29/12/2026): mai l'importo (massimo ~100 caratteri). Fatture di acquisto con la data davanti, di vendita con numero, mese e giorno,
+gli altri con la data in fondo:
+  2025-07-23 - Ditta Esempio Srl - n SI2514177.pdf
+  12 - Luglio 23 - Cliente Esempio Srl.pdf
   Stipendio maggio 2022 - Mario Rossi - bonifico - 2022-06-13.pdf
 La descrizione nel catalogo tiene l'importo (serve ad abbinare i documenti alle registrazioni): si toglie solo dal nome.
 Solo il nome nel catalogo: nessun file viene rinominato sul disco. I contenuti corretti a mano
@@ -592,7 +594,7 @@ def migliora(r, testo, nostri, persone=(), parole_az=(), a_mano=False):
     return cambi
 
 
-def componi(data, anno, tipo, contro, descr, est):
+def componi(data, anno, tipo, contro, descr, est, vendita=False):
     d = None
     if data and len(data) == 10:
         try:
@@ -604,11 +606,12 @@ def componi(data, anno, tipo, contro, descr, est):
     a = anno if not d else None
     if data and len(data) == 4:
         a = int(data)
-    return nome_proposto(d, a, tipo, contro, descr, '', MAX_NOME)
+    return nome_proposto(d, a, tipo, contro, descr, '', MAX_NOME, vendita)
 
 
-# nome dato a mano nello stile nuovo ("Ditta - Gasolio auto - n 12 - 2024-06-25"): vale più di quello calcolato
-STILE_NUOVO = re.compile(r'^(?!\d{4}-\d\d).{3,} - (19|20)\d\d(-\d\d(-\d\d)?)?$')
+# nome dato a mano nello stile nuovo ("Contratto - Ditta", "16 - Aprile 27 - Cliente", "2026-04-27 - Fornitore - n 12"):
+# vale più di quello calcolato. Non lo sono i nomi con altri numeri davanti e quelli dei programmi (scan, IMG…)
+STILE_NUOVO = re.compile(r'^(?:\d{4}-\d\d-\d\d - |\d+(?:-\w+)? - (?=(?:' + RX_MESI + r') \d))?(?!\d)(?!(?:scan\w*|img|image|doc|documento|file)\b)[^\W\d_].{2,} - \S', re.I)
 
 
 def numera(nomi):
@@ -659,7 +662,7 @@ def rifai_nomi(db, cfg, persone=(), solo=None, prova=False):
             if dentro(r['percorso_scelto']) and STILE_NUOVO.match(sul_disco):
                 base = sul_disco
             else:
-                base = componi(v['data_doc'], v['anno'], v['tipo'], contro, v['descrizione'], est)
+                base = componi(v['data_doc'], v['anno'], v['tipo'], contro, v['descrizione'], est, r['sotto'] == 'Vendite')
         else:                                       # non toccati: tengono il nome che hanno
             vecchio = r['nome_proposto'] or ''
             base = (vecchio[:-len(est)] if est and vecchio.lower().endswith(est) else vecchio) or None

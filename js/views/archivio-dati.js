@@ -153,8 +153,13 @@ const MODELLI = [
   ['15', 'Attestato', 'Ente di Formazione Esempio', 'Patentino fitosanitari', '.pdf'],
   ['99.1', 'Documento', null, 'Scansione senza titolo', '.pdf'],
 ];
-/** nome proposto come sul PC (nomi.py): contenuto davanti, data in fondo, mai l'importo */
-const nomeProva = (data, tipo, chi, descr, est) => [...(/^Fattura/.test(tipo || '') ? [chi, descr] : [tipo, chi, descr]), data].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]/g, ' ') + est;
+/** nome proposto come sul PC (nomi.py): acquisti con la data davanti, vendite con numero, mese e giorno, gli altri con la data in fondo; mai l'importo */
+const MESI_N = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
+const nomeProva = (data, tipo, chi, descr, est, sotto) => {
+  const f = /^Fattura/.test(tipo || ''), g = /^\d{4}-(\d\d)-(\d\d)$/.exec(data || '');
+  const pezzi = f && g ? [sotto === 'Vendite' ? `${MESI_N[+g[1] - 1]} ${g[2]}` : data, chi, descr] : [...(f ? [chi, descr] : [tipo, chi, descr]), data];
+  return pezzi.filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]/g, ' ') + est;
+};
 let DOCS = null;
 function docs() {
   if (DOCS) return DOCS;
@@ -181,7 +186,7 @@ function docs() {
           confidenza: st === 'da_rivedere' ? 'bassa' : st === 'proposto' ? 'media' : 'alta', stato: k === 15 && anno === 2024 ? 'riservato' : st,
           classificato_da: st === 'confermato' ? (r % 2 ? 'cartella' : 'claude') : st === 'proposto' ? 'regole' : 'llm',
           aggiornato: `${anno}-${String(mese).padStart(2, '0')}-${String(giorno).padStart(2, '0')}T10:00:00`,
-          nome_proposto: nomeProva(data, tipo, contoP, descr, est),
+          nome_proposto: nomeProva(data, tipo, contoP, descr, est, sotto),
           copie_p: copie.map(c => c + '\\' + nomeFile),
           testo: `${tipo} — ${contro || ''}\n${descr} ${anno}.\n${tipo === 'Preventivo' ? `Farina di mais nazionale ${27 + caso(3)},${10 + caso(80)} €/q\nFarina di estrazione soia 48% ${440 + caso(40)},00 €/t\nOfferta valida 30 giorni. Pagamento 60 gg d.f.f.m.\n` : ''}Documento di prova inventato: serve solo a vedere l'archivio senza il ponte acceso.`,
         });
@@ -216,7 +221,7 @@ function prova(percorso, metodo, corpo) {
       if (c.a) { if (!CODICI[c.a]) { errori[id] = 'area sconosciuta'; continue; } [d.area, d.sotto] = CODICI[c.a]; d.codice = c.a; }
       if ('t' in c) d.tipo = c.t || null; if ('c' in c) d.controparte = c.c || null; if ('p' in c) d.persona = c.p || null; if ('x' in c) d.descrizione = c.x || null;
       if ('d' in c) { d.data = c.d || null; if (c.d) d.anno = +c.d.slice(0, 4); }
-      d.nome_proposto = c.n || nomeProva(d.data || d.anno, d.tipo, d.controparte, d.descrizione, d.estensione);
+      d.nome_proposto = c.n || nomeProva(d.data || d.anno, d.tipo, d.controparte, d.descrizione, d.estensione, d.sotto);
       if (d.stato !== 'riservato') d.stato = 'confermato'; d.classificato_da = 'utente'; d.confidenza = 'alta'; d.aggiornato = new Date().toISOString().slice(0, 19);
       aggiornati.push(pubblico(d));
     }

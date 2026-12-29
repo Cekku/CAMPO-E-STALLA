@@ -331,8 +331,10 @@ def regola(testo, nome):
 
 
 FATTURE = ('Fattura-elettronica', 'Fattura', 'Fattura-differita', 'Nota-di-credito', 'Nota-di-addebito', 'Parcella', 'Autofattura')
+MESI_NOME = ('Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre')
 RX_IMPORTO = re.compile(r'(?:^|(?<=[-_ ]))[\d.,]*\d(?:EUR|€)(?=$|[-_ ])', re.I)
 RX_NUMERO = re.compile(r'(?:^|(?<=[-_ ]))n-((?:[A-Z]{1,4}-)?[^-_ ]*\d[^-_ ]*(?:-[^-_ ]*\d[^-_ ]*)*)(?=$|[-_ ])')
+RX_SERIE = re.compile(r'(?<=\d)-(?:03|06|10)$')      # serie delle nostre fatture: autofatture, vendite, conto terzi
 RX_STIPENDIO = re.compile(r'(?i)^(stipendio|salario|tredicesima|quattordicesima)\b')
 
 
@@ -341,9 +343,11 @@ def _con_spazi(s):
     return re.sub(r'\s+', ' ', re.sub(r'_|(?<!\d)-|-(?!\d)', ' ', s or '')).strip(' .,')
 
 
-def nome_proposto(data, anno, tipo, contro, descr, est, massimo=120):
-    """Contenuto davanti, data in fondo, mai l'importo (scelto da Marco il 28/12/2026):
-    fatture 'Ditta - Merce - n NUM - data', stipendi 'Stipendio agosto 2021 - Nome - bonifico - data',
+def nome_proposto(data, anno, tipo, contro, descr, est, massimo=120, vendita=False):
+    """Mai l'importo (scelto da Marco il 28 e 29/12/2026). Fatture con la data davanti: di acquisto
+    '2026-04-27 - Fornitore - n NUM' (come le salva Gestione Documenti, senza merce se c'è il numero), di vendita
+    '16 - Aprile 27 - Cliente - Merce' (numero senza la serie, l'anno lo dice la cartella).
+    Per gli altri contenuto davanti e data in fondo: stipendi 'Stipendio agosto 2021 - Nome - bonifico - data',
     tutto il resto 'Tipo - Chi - Dettaglio - n NUM - data'. data: date, 'AAAA-MM' o None."""
     quando = data if isinstance(data, str) else data.isoformat() if data else str(anno) if anno else ''
     descr = RX_IMPORTO.sub('', descr or '')
@@ -352,9 +356,16 @@ def nome_proposto(data, anno, tipo, contro, descr, est, massimo=120):
     if m:
         descr = descr[:m.start()] + ' ' + descr[m.end():]
     dett, chi = _con_spazi(descr), _con_spazi(contro)
+    davanti = ''
+    if tipo in FATTURE and re.fullmatch(r'\d{4}-\d\d-\d\d', quando) and (chi or numero or dett):
+        davanti, quando = f'{MESI_NOME[int(quando[5:7]) - 1]} {quando[8:]}' if vendita else quando, ''
+        if numero and vendita:
+            davanti, numero = f"{RX_SERIE.sub('', numero[2:])} - {davanti}", ''
+        elif numero and chi:
+            dett = ''
     dett = dett[:1].upper() + dett[1:]
     if tipo in FATTURE:
-        genere = '' if tipo.startswith('Fattura') and (chi or numero) else _con_spazi(tipo)
+        genere = '' if tipo.startswith('Fattura') and (chi or numero or davanti[:1].isdigit()) else _con_spazi(tipo)
         pezzi = [chi, genere, dett]
     elif tipo == 'Bonifico' and RX_STIPENDIO.match(dett):
         pezzi = [dett, chi, 'bonifico']
@@ -371,10 +382,10 @@ def nome_proposto(data, anno, tipo, contro, descr, est, massimo=120):
         coda.append(quando)
     fine = ' - '.join(coda)
     testa = ' - '.join(parti)
-    spazio = massimo - len(est) - len(fine) - (3 if fine and testa else 0)
+    spazio = massimo - len(est) - len(fine) - (3 if fine and testa else 0) - (len(davanti) + 3 if davanti else 0)
     if len(testa) > spazio:                     # si accorcia il contenuto a parola intera: numero e data restano
         testa = testa[:max(spazio, 0) + 1].rsplit(' ', 1)[0].rstrip(' -.,')
-    return ' - '.join(x for x in (testa, fine) if x) + est
+    return ' - '.join(x for x in (davanti, testa, fine) if x) + est
 
 
 def classifica(info, mappa_fn, persone, nomi_azienda):
@@ -431,6 +442,6 @@ def classifica(info, mappa_fn, persone, nomi_azienda):
     return {
         'area': area, 'sotto': sotto, 'tipo': tipo, 'data_doc': d.isoformat() if d else None, 'anno': anno,
         'controparte': contro, 'persona': persona, 'descrizione': descr, 'confidenza': conf,
-        'nome_proposto': nome_proposto(d, anno, tipo or None, contro, descr, est), 'fonte': fonte,
+        'nome_proposto': nome_proposto(d, anno, tipo or None, contro, descr, est, vendita=sotto == 'Vendite'), 'fonte': fonte,
         'fonte_data': fonte_data, 'percorso_scelto': percorso,
     }
