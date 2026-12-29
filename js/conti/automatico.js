@@ -19,6 +19,8 @@ import * as store from '../store.js';
 import { today } from '../util.js';
 import { r2 } from '../numeri.js';
 import { LETTORE_BONIFICI } from './bonifici-parse.js';
+import { elenco, numNorm } from './elenco.js';
+import { pivaPropria } from './dati-base.js';
 
 export const PRE = 'au-';
 export const record = imp => S.econfig.find(x => x.id === PRE + imp) || null;
@@ -48,7 +50,10 @@ const contabileDaRileggere = r => r.stato === 'ignorato' && CONTABILE.test(r.tip
 // estratti conto in PDF letti fino alla 1.101.2, che perdeva dei movimenti, e quelli che non si leggevano per niente
 // (non quelli che hai lasciato fuori tu)
 const estrattoDaRileggere = r => r.tipoDoc === 'Estratto-conto' && /\.pdf$/i.test(r.nome || '') && r.stato !== 'ignorato' && (r.lettore || 1) < (r.stato === 'nonletto' ? LETTORE_ESTRATTI : 2);
-export const daRileggere = r => contabileDaRileggere(r) || estrattoDaRileggere(r);
+// fatture prese per copie fino alla 1.106.3, che guardava solo ditta e importo (o un numero corto nel nome del file) senza leggere il
+// PDF: si rileggono una volta sola, anche quelle collegate alla fattura sbagliata
+const copiaDaRileggere = r => r.stato === 'fatto' && !r.copie && !CONTABILE.test(r.tipoDoc || '') && r.tipoDoc !== 'Estratto-conto' && /^copia (della fattura|di una fattura)\b/.test(r.msg || '');
+export const daRileggere = r => contabileDaRileggere(r) || estrattoDaRileggere(r) || copiaDaRileggere(r);
 
 /** Impronte dei documenti che l'app conosce già (registrazioni, originali, documenti già passati di qui). */
 async function note() {
@@ -56,7 +61,7 @@ async function note() {
   const s = new Set(OR.perFile().map(g => g.imp).filter(Boolean));
   for (const x of S.econfig) { const id = String(x.id); if (id.startsWith('do-')) s.add(id.slice(3)); if (id.startsWith(PRE) && !daRileggere(x)) s.add(id.slice(PRE.length)); if (x.imp) s.add(x.imp); }
   for (const f of S.fatture) for (const p of f.pagamentiBanca || []) if (p.imp) s.add(p.imp);
-  for (const r of records()) if (estrattoDaRileggere(r)) s.delete(r.impronta); // anche se i suoi movimenti sono già salvati
+  for (const r of records()) if (estrattoDaRileggere(r) || copiaDaRileggere(r)) s.delete(r.impronta); // anche se i suoi movimenti sono già salvati
   return s;
 }
 
@@ -101,13 +106,23 @@ function rigaSicura(r, CON_DIP) {
 const CAMPI_RIGA = ['id', 'data', 'importo', 'entrata', 'descrizione', 'beneficiario', 'iban', 'causale', 'fonte', 'imp', 'tipo', 'dip', 'ambigui', 'nuovo', 'incerto', 'fatt', 'proposte', 'motivo', 'comp', 'modalita', 'voce'];
 const snella = r => Object.fromEntries(CAMPI_RIGA.filter(k => r[k] !== undefined && r[k] !== '').map(k => [k, r[k]]));
 
+/** La stessa fattura già caricata da un altro file. Stessa ditta e stesso importo non bastano (canoni, rate, noleggi): il numero deve
+ *  essere quello, o quello scritto corto ("6" per "6/001") con la stessa data. Ritorna { copia } oppure { altra } = simile ma con un altro numero. */
 function fatturaSimile(f) {
   const p = [f.pivaFornitore, f.pivaCliente].filter(Boolean); const tot = Math.abs(+f.totale || 0);
-  return S.fatture.find(g => g.piva && p.includes(g.piva) && Math.abs(Math.abs(+g.totale || 0) - tot) <= 0.05 && g.data && f.data && giorni(g.data, f.data) <= 60);
+  const sim = S.fatture.filter(g => g.piva && p.includes(g.piva) && Math.abs(Math.abs(+g.totale || 0) - tot) <= 0.05 && g.data && f.data && giorni(g.data, f.data) <= 60);
+  const n = numNorm(f.numero), corto = s => String(s || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean).map(x => x.replace(/^0+(?=.)/, ''));
+  const uguale = g => { const m = numNorm(g.numero); if (!n || !m || n.replace(/^0+/, '') === m.replace(/^0+/, '')) return true; const a = corto(f.numero), b = corto(g.numero); return g.data === f.data && (a.length === 1 || b.length === 1) && a[0] === b[0]; };
+  return { copia: sim.find(uguale) || null, altra: sim[0] || null };
+}
+/** L'elenco del portale di quell'anno c'è e la fattura non è fra le sue righe: può essere una versione sostituita. */
+function fuoriElenco(f, propria) {
+  const e = elenco(propria && f.pivaFornitore === propria ? 'Vendita' : 'Acquisto', +String(f.data).slice(0, 4)); if (!e || !(e.righe || []).length) return false;
+  const n = numNorm(f.numero).replace(/^0+/, ''), tot = Math.abs(+f.totale || 0); return !e.righe.some(r => numNorm(r.numero).replace(/^0+/, '') === n && Math.abs(Math.abs(+r.totale || 0) - tot) <= 0.05);
 }
 
 /** Il PDF di cortesia (o la copia) di una fattura già caricata dall'XML: si riconosce dai dati del catalogo
- *  (ditta, numero, data, importo nel nome) senza leggerlo, come le "fatture mancanti" (originali.puntiFattura). */
+ *  (ditta, numero, data, importo nel nome), come le "fatture mancanti" (originali.puntiFattura). Vale solo se il PDF non si legge. */
 function giaCaricata(d, OR) {
   if (!/^(Fattura|Nota)/.test(d.tipo || '') || !d.data) return null;
   const rif = d.data.length === 10 ? d.data : d.data.length === 7 ? d.data + '-15' : null; if (!rif) return null;
@@ -145,29 +160,35 @@ async function uno(d) {
   const AD = await import('../views/archivio-dati.js'); const M = await import('./importa.js'); const OR = await import('./originali.js');
   const PG = await import('./paghe.js'); const BK = await import('./banca.js');
   const gia = giaCaricata(d, OR); const prima = record(d.impronta); const riletto = !!prima && estrattoDaRileggere(prima) && prima.stato !== 'nonletto';
-  if (gia) {
-    const LK = await import('../archivio-link.js');
-    if (!LK.collegatiA('fatture', gia.id).some(x => x.impronta === d.impronta)) await LK.collega(d, 'fatture', gia.id);
-    const rec = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome: d.nome_file, tipoDoc: d.tipo, data: d.data, quando: today(), stato: 'fatto', msg: `copia della fattura n. ${gia.numero} già caricata: collegata` };
-    await store.put('econfig', PRE + d.impronta, rec); return rec;
-  }
+  const LK = await import('../archivio-link.js');
+  const eraCopia = !!prima && copiaDaRileggere(prima);
+  // il documento va sulla sua fattura; quelli presi per copie fino alla 1.106.3 si tolgono da quella sbagliata
+  const collegaA = async id => { if (eraCopia) for (const l of ((LK.recDi(d.impronta) || {}).link || []).filter(l => l.col === 'fatture' && l.id !== id)) await LK.scollega(d.impronta, 'fatture', l.id); if (id && !LK.collegatiA('fatture', id).some(x => x.impronta === d.impronta)) await LK.collega(d, 'fatture', id); };
   const file = await AD.scaricaFile(d.impronta); const nome = file.name || d.nome_file; const bytes = new Uint8Array(await file.arrayBuffer());
-  const base = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome, tipoDoc: d.tipo, data: d.data, quando: today(), ...(CONTABILE.test(d.tipo || '') ? { lettore: LETTORE_BONIFICI } : d.tipo === 'Estratto-conto' ? { lettore: LETTORE_ESTRATTI } : {}) };
+  const base = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome, tipoDoc: d.tipo, data: d.data, quando: today(), ...(CONTABILE.test(d.tipo || '') ? { lettore: LETTORE_BONIFICI } : d.tipo === 'Estratto-conto' ? { lettore: LETTORE_ESTRATTI } : { copie: 2 }) }; // copie: 2 = confrontata con le altre anche per numero
   const ris = []; await M.leggiDocumento(nome, bytes, ris); await OR.segna(ris, 0, nome, bytes);
   // rilettura non riuscita: resta tutto com'era, periodo compreso
   if (riletto && !ris.some(x => x.tipo === 'bonifici')) { const { id, ...data } = prima; const rec = Object.assign(data, { lettore: LETTORE_ESTRATTI }); await store.put('econfig', PRE + d.impronta, rec); return rec; }
+  // PDF che non si legge: se il nome del file dice ditta e numero di una fattura già caricata è la sua copia
+  if (ris.every(x => x.tipo === 'errore') && (gia || eraCopia)) {
+    if (gia) await collegaA(gia.id);
+    const { id, ...vecchio } = prima || {}; const rec = gia ? Object.assign(base, { nome: d.nome_file, stato: 'fatto', msg: `copia della fattura n. ${gia.numero} già caricata: collegata` }) : Object.assign(vecchio, { copie: 2 });
+    await store.put('econfig', PRE + d.impronta, rec); return rec;
+  }
+  if (eraCopia) await collegaA(null); // letto: il collegamento giusto si rimette qui sotto
   const fatti = [], dubbi = [], righeDubbie = []; let salvato = false, extra = {};
   for (const x of ris) {
     if (x.tipo === 'errore') { dubbi.push(x.errore); continue; }
     if (x.tipo === 'fattura') {
       const f = x.f; const ida = M.idFattura(f.chiave);
-      if (S.fatture.some(g => g.id === ida)) { await M.salvaFatture([f]); fatti.push('fattura già presente'); continue; } // salva solo l'impronta
+      if (S.fatture.some(g => g.id === ida)) { await M.salvaFatture([f]); await collegaA(ida); fatti.push('fattura già presente'); continue; } // salva solo l'impronta
       if (f.fonte !== 'xml') {
         const sim = fatturaSimile(f);
-        if (sim) { fatti.push(`copia di una fattura già caricata (n. ${sim.numero})`); continue; }
+        if (sim.copia) { await collegaA(sim.copia.id); fatti.push(`copia di una fattura già caricata (n. ${sim.copia.numero})`); continue; }
         const annoOk = !!f.data && (!d.data || Math.abs(+String(f.data).slice(0, 4) - +String(d.data).slice(0, 4)) <= 1);
         // nota di credito letta da un PDF (riconosciuta dal testo): il segno va controllato, non si salva da sola (1.63)
         if (/^TD0[48]$/.test(f.tipoDoc || '')) { dubbi.push(`nota di credito${f.numero ? ' n. ' + f.numero : ''} letta da un PDF: controlla che sia davvero una nota e il segno`); continue; }
+        if (sim.altra && fuoriElenco(f, pivaPropria())) { dubbi.push(`fattura n. ${f.numero} del ${f.data}: stesso importo della n. ${sim.altra.numero} e non è nell'elenco del portale, può essere una versione sostituita`); continue; }
         if (!String(f.controllo || '').startsWith('OK') || !annoOk) { dubbi.push(`fattura${f.numero ? ' n. ' + f.numero : ''}${f.data ? ' del ' + f.data : ''}: ${!f.data ? 'data non letta' : !annoOk ? "l'anno letto non torna con la data del documento" : f.controllo}`); continue; }
       }
       const o = await M.salvaFatture([f]); salvato = true; fatti.push(o.nuove ? `fattura n. ${f.numero}` : 'fattura già presente');
@@ -254,6 +275,7 @@ export async function esegui(onPasso = avvisa) {
     // prima gli estratti conto già caricati a mano senza periodo ricordato
     const OR = await import('./originali.js'); const docs = await OR.caricaCatalogo(); const n = await note();
     for (const d of docs.filter(d => d.tipo === 'Estratto-conto' && /pdf$/i.test(d.estensione || '') && n.has(d.impronta) && !record(d.impronta))) { try { await periodoDiUnoGiaCaricato(d); } catch (e) { console.warn(e); } }
+    await (await import('./pagamenti-fatture.js')).spostaPagamenti();
     const L = await daLeggere(); STATO.tot = L.length; onPasso();
     for (const d of L) {
       if (STATO.fermo) break;

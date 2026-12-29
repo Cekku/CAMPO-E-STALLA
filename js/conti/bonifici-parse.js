@@ -10,10 +10,13 @@ const dataIt = s => { const m = /(\d{2})[/.-](\d{2})[/.-](\d{4})/.exec(s || '');
 const strutturaContabile = t => /^\s*Beneficiario\b/im.test(t) && /^\s*Importo\b/im.test(t) && (/Data esecuzione\s*:?\s*\d{2}[/.-]\d{2}[/.-]\d{4}/i.test(t) || /^\s*(Causale bancaria|DATI BONIFICO)\b/im.test(t));
 /** Riconosce il testo di una contabile di bonifico. La parola "fattura" sta spesso nella causale ("Saldo fattura n. …"):
  *  in quel caso devono esserci le righe della contabile e nessuna voce propria di una fattura. */
-export const pareBonifico = t => /bonific/i.test(t) && /beneficiario/i.test(t) && /\bIBAN\b/i.test(t) && /importo/i.test(t) && !/cedente\s*\/\s*prestatore/i.test(t)
+export const pareBonifico = t => pareMovimento(t) || pareContabile(t);
+/** Stampa del dettaglio di un movimento ("DATI MOVIMENTO"): il beneficiario è nella descrizione, dopo "A fav:". */
+export const pareMovimento = t => /^\s*DATI MOVIMENTO\b/im.test(t) && /Tipo movimento\s+Dare/i.test(t) && /DISPOSIZIONI DI BONIFICO/i.test(t) && /\bA fav\s*:/i.test(t);
+const pareContabile = t => /bonific/i.test(t) && /beneficiario/i.test(t) && /\bIBAN\b/i.test(t) && /importo/i.test(t) && !/cedente\s*\/\s*prestatore/i.test(t)
   && (!/fattura/i.test(t) || (strutturaContabile(t) && !/\bimponibile\b|\baliquota\b|totale\s+documento/i.test(t)));
 /** Versione del lettore delle contabili: aumentarla fa rileggere una volta sola le contabili lasciate fuori (automatico.js). */
-export const LETTORE_BONIFICI = 2;
+export const LETTORE_BONIFICI = 3; // 3 = dettaglio di un movimento (1.106.4)
 
 /**
  * Mese di competenza dalla causale ("stipendio mese Dicembre 2025", "stip. 12/2025", "tredicesima", "stipendio febbraio").
@@ -62,10 +65,22 @@ export function competenzeDaCausale(c, data = '', rigoroso = false) {
   return [];
 }
 
+function leggiMovimento(righe) {
+  const t = righe.join('\n'); const uno = re => ((re.exec(t) || [])[1] || '').trim();
+  // la descrizione è spezzata su più righe, con la sua etichetta in mezzo
+  const desc = righe.slice(righe.findIndex(r => /DISPOSIZIONI DI BONIFICO/i.test(r))).filter(r => !/^Descrizione operazione$/i.test(r)).join(' ').replace(/\s*\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}.*$/, '');
+  const pezzo = re => ((re.exec(desc) || [])[1] || '').trim();
+  const importo = leggiNumero(uno(/^Importo\s*-\s*([\d.]+,\d{2})/im)); const data = dataIt(uno(/^Data esecuzione\s+(\S+)/im));
+  const beneficiario = pezzo(/\bA fav\s*:\s*(.*?)\s*(?:ID\.\s?MSG|ID\.\s?END|RICON\.|$)/i); const causale = pezzo(/\bRICON\.(?:\s*\d+\.)?\s*:?\s*(.*)$/i);
+  if (!importo || !data || !beneficiario) throw new Error('Nella contabile non ho trovato beneficiario e importo del bonifico.');
+  return [{ beneficiario, iban: pezzo(/\bbenef\w*\s*:\s*([A-Z]{2}\d{2}[A-Z0-9]{10,30})/i), importo, data, causale, causaleBancaria: '', id: pezzo(/END TO END\s*:\s*(\S+)/i), stato: '', ordinante: uno(/^Denominazione conto\s+(.+)$/im), comp: competenzaDaCausale(causale, data), stipendio: /stipend|salari|retribu|busta paga|mensilit|tredicesima|quattordicesima/i.test(causale) }];
+}
+
 /** Legge una contabile o una distinta di bonifici: ritorna l'elenco dei bonifici. */
 export async function leggiBonifici(bytes, pagine) {
   pagine = pagine || await leggiPdf(bytes);
   const righe = pagine.map(testoPagina).join('\n').split('\n').map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (pareMovimento(righe.join('\n'))) return leggiMovimento(righe);
   const comune = { data: null, ordinante: '' };
   const out = []; let cur = null;
   const val = (r, re) => { const m = re.exec(r); return m ? m[1].trim() : null; };
