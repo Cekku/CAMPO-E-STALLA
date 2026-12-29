@@ -86,7 +86,7 @@ function sezConti(c) {
   // da pagare: fatture d'acquisto non ancora abbinate a un pagamento, scadute da meno di 6 mesi o in scadenza entro il mese dopo
   const banca = mesiBanca(); const da = inizio(mesePrima(mesePrima(mesePrima(mesePrima(mesePrima(mesePrima(c.mese))))))), fino = fine(meseDopo(c.mese));
   // come statoPagamento, ma con i pagamenti fatti fino alla fine del mese del report (un mese salvato dopo resta com'era)
-  const statoAl = f => { const tot = Math.abs(N(f.totale)); const pg = r2((f.pagamentiBanca || []).filter(p => !okD(p.data) || p.data <= c.rif).reduce((t, p) => t + N(p.importo), 0)); const residuo = r2(tot - pg); return { residuo, stato: residuo <= 0.01 ? 'pagata' : pg > 0 ? 'in parte' : f.scadenza && f.scadenza < c.rif ? 'scaduta' : 'da pagare' }; };
+  const statoAl = f => { const tot = Math.abs(N(f.totale)); const pg = r2((f.pagamentiBanca || []).filter(p => !okD(p.data) || p.data <= c.rif).reduce((t, p) => t + N(p.importo) + N(p.ritenuta), 0)); const residuo = r2(tot - pg); return { residuo, stato: residuo <= 0.01 ? 'pagata' : pg > 0 ? 'in parte' : f.scadenza && f.scadenza < c.rif ? 'scaduta' : 'da pagare' }; };
   const aperte = banca.size ? F.filter(f => f.tipo === 'Acquisto' && N(f.totale) > 0 && okD(f.data) && f.data <= c.rif && !/MP01|contant/i.test(f.pagamento || '')).map(f => ({ f, st: statoAl(f), sc: okD(f.scadenza) && f.scadenza >= (f.data || '') ? f.scadenza : f.data }))
     .filter(x => x.st.stato !== 'pagata' && okD(x.sc) && x.sc >= da && x.sc <= fino)
     .map(x => ({ scadenza: x.sc, chi: x.f.controparte || '', numero: x.f.numero || '', totale: r2(Math.abs(N(x.f.totale))), residuo: r2(x.st.residuo), stato: x.st.stato })).sort((a, b) => a.scadenza.localeCompare(b.scadenza)) : [];
