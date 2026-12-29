@@ -1,4 +1,4 @@
-// Archivio → File nuovi (1.109.0): i file arrivati in Download con cartella e nome proposti dal programma sul PC
+// Archivio → File nuovi (1.110.0): i file arrivati in Download con cartella e nome proposti dal programma sul PC
 // (strumenti/archivio/smista.py). Niente si sposta da solo: ogni file va in archivio solo con "Sposta", e si può annullare.
 import { bus, UI } from '../state.js';
 import { esc, nf, fd } from '../util.js';

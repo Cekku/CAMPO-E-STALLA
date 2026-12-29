@@ -1,4 +1,4 @@
-// File nuovi dell'archivio (strumenti/archivio/smista.py, 1.109.0): nomi letti dai moduli, spostamento e annulla su una
+// File nuovi dell'archivio (strumenti/archivio/smista.py, 1.110.0): nomi letti dai moduli, spostamento e annulla su una
 // cartella finta. Le prove vere sono in Python (prova_smista.py); qui si leggono i risultati.
 import './avvio.mjs';
 import { t, sezione, fine } from './aiuto.mjs';

@@ -27,7 +27,7 @@ export const CSP = [
   `connect-src 'self' data: blob: ${CONSENTITI.join(' ')}`,
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",   // blob: e wasm: lettura ottica (Tesseract) e pdf.js
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://irdat-ortofoto.regione.fvg.it ${CONSENTITI.join(' ')}`,
+  `img-src 'self' data: blob: https://irdat-ortofoto.regione.fvg.it https://geoportale.agea.gov.it ${CONSENTITI.join(' ')}`,
   "font-src 'self' data:", "worker-src 'self' blob:", "frame-src 'self' blob:", "object-src 'self' blob:", "media-src 'self' blob:",
   "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
 ].join('; ');

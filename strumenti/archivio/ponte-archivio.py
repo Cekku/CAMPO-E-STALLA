@@ -42,9 +42,9 @@ import urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import archivio as A  # noqa: E402
 import copie as CS  # noqa: E402  copie di sicurezza dell'app (1.80.0)
-import smista as SM  # noqa: E402  proposte di cartella e nome per i file arrivati (1.109.0)
+import smista as SM  # noqa: E402  proposte di cartella e nome per i file arrivati (1.110.0)
 
-VERSIONE = 8          # 8 (1.109.0): file nuovi, /smista
+VERSIONE = 8          # 8 (1.110.0): file nuovi, /smista
 # 7 (1.86.0): ammesso il programma per il PC (campoestalla://app)
 # 6 (1.84.0): copie vuote o molto più piccole rifiutate, originali dei Conti dall'archivio
 PORTA = 1236

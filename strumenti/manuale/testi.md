@@ -52,7 +52,7 @@ L'infrastruttura è l'insieme dei pezzi che fanno funzionare l'app. Sono in tre 
 
 | Si ferma… | Continua a funzionare | Non funziona |
 |---|---|---|
-| La rete | Aprire l'app, leggere e registrare; mappe già viste, tranne l'ortofoto della Regione | Sincronizzazione, meteo nuovo, mappe nuove, satellite, catasto, Claude. Le modifiche partono da sole quando la rete torna |
+| La rete | Aprire l'app, leggere e registrare; mappe già viste, tranne le foto AGEA e della Regione | Sincronizzazione, meteo nuovo, mappe nuove, satellite, catasto, Claude. Le modifiche partono da sole quando la rete torna |
 | Il PC dell'ufficio | Tutta l'app su telefono e altri computer, rassegna, avvisi | Archivio dei documenti, carico automatico dei documenti, IA sul PC, copia settimanale |
 | Il ponte | Tutto il resto dell'app, anche sul PC | Come sopra: il collegamento con l'archivio e i documenti |
 | Supabase | L'app sui singoli dispositivi con i dati già scaricati | Sincronizzazione, primo accesso, allegati non ancora scaricati, rassegna, avvisi, particelle nuove del catasto e, se la chiave non è sul dispositivo, Chiedi con Claude |
@@ -334,8 +334,9 @@ Questi sono i servizi di altri che l'app interroga. Dove c'è scritto "posizione
 | Open-Meteo (`open-meteo.com`) | Previsioni e meteo passato | Posizione |
 | Planetary Computer di Microsoft (`planetarycomputer.microsoft.com`) | Immagini Sentinel-2 | Posizione dei campi |
 | Agenzia delle Entrate (`agenziaentrate`) | Mappa e particelle del catasto | Posizione |
-| Regione FVG (`regione.fvg.it`) | Ortofoto | Posizione |
-| Esri (`arcgisonline.com`) | Foto dall'alto e nomi dei luoghi | Posizione |
+| AGEA (`geoportale.agea.gov.it`) | Foto dall'alto del 2023, sfondo di partenza della mappa | Posizione |
+| Regione FVG (`regione.fvg.it`) | Ortofoto 2017-2020, da scegliere nei livelli | Posizione |
+| Esri (`arcgisonline.com`) | Foto dall'alto fuori regione o quando AGEA o la Regione non rispondono, e nomi dei luoghi | Posizione |
 | OpenTopoMap (`opentopomap.org`) | Mappa del rilievo | Posizione |
 | OpenStreetMap (`openstreetmap.org`) | Mappa stradale e ricerca dei luoghi | Posizione o luogo cercato |
 | Ministero della Salute (`salute.gov.it`) | Banca dati dei fitofarmaci | Niente |

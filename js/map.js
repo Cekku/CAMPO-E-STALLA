@@ -9,7 +9,7 @@ import { CatastoVettoriale, seguiStato } from './catastomappa.js';
 import { propAggancia, aggiornaProp, pannelloProp } from './proprietamappa.js';
 import { pacAggancia, aggiornaPac, pannelloPac } from './pacmappa.js';
 import { MP, prefs, savePrefs } from './mappa/stato.js';
-import { FvgLayer, FVG_BOUNDS, filtroCanvas, SatLayer, CatastoLayer, avvisoCatasto, statoCatasto, applyLayers, esriSeServe, updateCatHint } from './mappa/strati.js';
+import { AgeaLayer, FvgLayer, FVG_BOUNDS, filtroCanvas, SatLayer, CatastoLayer, avvisoCatasto, statoCatasto, applyLayers, esriSeServe, updateCatHint } from './mappa/strati.js';
 import { rotellaFluida } from './mappa/rotella.js';
 import { lontano, restyle, select, drawFields, renderCard, renderWeather } from './mappa/campi.js';
 import { prendiPunto } from './mappa/punto.js';
@@ -56,6 +56,7 @@ function buildMap() {
   // il satellite Esri serve solo dove la vista esce dal riquadro della Regione: dentro scaricava 20-22 tessere coperte dall'ortofoto
   MP.esriFuori = new SatLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 19, maxZoom: 21, zIndex: 1, className: 'sat-tiles', attribution: 'Esri' });
   MP.base.fvg = L.layerGroup([fvg]);
+  MP.base.agea = L.layerGroup([new AgeaLayer('https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_2023/ImageServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, bounds: FVG_BOUNDS, updateWhenZooming: false, keepBuffer: 4, zIndex: 2, className: 'sat-tiles' + (filtroCanvas ? '' : ' fvg-css'), attribution: 'Foto 2023 © AGEA (CC BY 4.0)' })]);
   MP.overlays.nomi = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { pane: 'labels', maxNativeZoom: 19, maxZoom: 21 });
   MP.overlays.particelle = new CatastoLayer('CP.CadastralParcel', { pane: 'catastoImg', minZoom: 15, maxZoom: 21, maxNativeZoom: 20, attribution: 'Catasto © Agenzia delle Entrate (CC BY 4.0)', className: 'catasto-tiles' });
   MP.overlays.fogli = new CatastoLayer('CP.CadastralZoning', { pane: 'catastoImg', minZoom: 12, maxZoom: 21, maxNativeZoom: 20, className: 'catasto-tiles fogli' });
@@ -110,7 +111,7 @@ export function goPlace(b) {
 
 /* ---------- strati ---------- */
 export function layersPanel() {
-  const bases = [['fvg', 'Ortofoto FVG'], ['osm', 'Stradale'], ['topo', 'Rilievo']];
+  const bases = [['agea', 'Foto 2023'], ['fvg', 'Foto Regione'], ['osm', 'Stradale'], ['topo', 'Rilievo']];
   const radio = (k, l) => `<label class="lp-row"><span>${l}</span><input type="radio" name="colorBy" value="${k}"${prefs.colorBy === k ? ' checked' : ''}></label>`;
   const sw = (k, l, s) => `<label class="lp-row"><span>${l}${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" class="switch" name="${k}"${prefs[k] ? ' checked' : ''}></label>`;
   openSheet('Livelli mappa', `<form id="lpForm" class="lp">
@@ -118,7 +119,7 @@ export function layersPanel() {
     <h3>Colora campi per</h3>${radio('coltura', 'Colture')}${radio('conduzione', 'Conduzione')}${radio('gruppo', 'Gruppi')}${radio('comune', 'Comuni')}${radio('attivita', 'Ultime attività')}${radio('nessuno', 'Nessun colore')}
     <h3>Colori dei campi</h3>
     <label class="lp-row slider"><span>Intensità dei colori<small>Più alta = campi più pieni, meno foto visibile</small></span><input type="range" name="intensita" min="10" max="90" step="5" value="${prefs.intensita || 30}"></label>
-    <h3>Visualizza</h3>${sw('etichette', 'Nomi dei campi')}${sw('note', 'Note')}${sw('nomi', 'Strade e luoghi', 'Solo sull\'ortofoto')}
+    <h3>Visualizza</h3>${sw('etichette', 'Nomi dei campi')}${sw('note', 'Note')}${sw('nomi', 'Strade e luoghi', 'Solo sulle foto dall\'alto')}
     <h3>Mostra livelli su mappa</h3>${sw('ndvi', 'Dati dal satellite', 'Vigore (NDVI), acqua, foto: solo sul campo toccato o sui campi scelti')}${sw('particelle', 'Catasto: particelle', 'Agenzia delle Entrate, visibili da vicino')}${sw('fogli', 'Catasto: fogli di mappa')}
     ${pannelloProp(sw)}
     ${pannelloPac(sw, soloLettura())}
@@ -127,7 +128,7 @@ export function layersPanel() {
 
 export function applyPanel() {
   const f = $('#lpForm'); if (!f) return;
-  prefs.base = (f.querySelector('input[name=base]:checked') || {}).value || 'fvg';
+  prefs.base = (f.querySelector('input[name=base]:checked') || {}).value || 'agea';
   prefs.colorBy = (f.querySelector('input[name=colorBy]:checked') || {}).value || 'coltura';
   prefs.intensita = +(f.querySelector('input[name=intensita]') || {}).value || 30;
   ['etichette', 'note', 'nomi', 'particelle', 'fogli', 'ndvi'].forEach(k => { prefs[k] = !!f.querySelector(`input[name=${k}]`).checked; });
