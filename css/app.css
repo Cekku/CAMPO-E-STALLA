@@ -220,7 +220,7 @@ button.kpi:hover { background: var(--sunk); }
 .k-mesi i.fut { background: none; border-bottom: 1px dashed var(--line-2); border-radius: 0; }
 .kpi.zero .k-v { font-family: var(--f-body); font-size: 21px; font-weight: 600; letter-spacing: 0; color: var(--muted); padding: 8px 0 4px; }
 .kpi .k-s b.t-bad { font-weight: 700; }
-@media (max-width: 899px) { .kpis, .kpis.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi { padding: 12px 14px 14px; } .k-v { font-size: 28px; } .kpis.three .kpi:last-child { grid-column: 1 / -1; } .k-spark { display: none; } }
+@media (max-width: 899px) { .kpis, .kpis.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi { padding: 12px 14px 14px; } .k-v { font-size: 28px; } .kpis.three .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; } .k-spark { display: none; } }
 
 /* ---------- avvisi ---------- */
 .alerts { display: flex; flex-direction: column; padding: 0 8px 8px; }

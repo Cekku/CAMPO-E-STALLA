@@ -25,6 +25,14 @@ Con il cloud la riservatezza è garantita dalle regole RLS in `supabase/schema.s
 - `tabelle.js`: tabelle ordinabili con esportazione **Excel / CSV / stampa-PDF**; `xlsx.js`, `zip.js` scritti a mano.
 - Fatture mancanti (`elenco.js`, vista `views/conti-verifiche.js`) e reddito lordo standard (`rls.js`): vedi `.claude/rules/conti-controllo-rls.md`.
 
+## Panoramica (1.107.0, 29/12/2026) — `conti/panoramica.js`, disegno in `views/conti.js`
+
+- Acquisti divisi in **spese correnti** e **investimenti** (`eInvestimento`: categorie "Investimenti…"; il bestiame resta fra le spese). Torta e fornitori sono senza investimenti. Confronto con l'anno prima sui soli mesi chiusi (`mesiChiusi`).
+- Bilancino di metà anno: `ceAl(y)` legge "AL 30.09" dal nome del file; `parametri(y)` divide i costi del conto economico per litri e giorni dello stesso periodo (`datiFino`), il resto è dell'anno intero.
+- **Da incassare / da pagare** (`daSaldare`, solo anno in corso): fatture aperte che scadono dopo l'ultimo estratto conto (`estrattiFino`: il conto in uso più indietro; fermo da più di 120 giorni non conta). Le più vecchie senza pagamento si contano a parte: di solito sono solo da abbinare. Gli effetti (RiBa) non sono letti, quindi il numero è indicativo.
+- Valori della stalla impossibili (`stallaDaMostrare`): trattino con il motivo sotto.
+- Prove: `prove/panoramica.test.mjs`.
+
 ## Gruppi del Bilancio e filtri sul telefono (1.99.3, fase 6 del piano, 22/12/2026)
 
 - Approvati da Marco sulle immagini. `BILANCIO` in `views/conti.js` = Risultati, Patrimonio, IVA, Controlli: le 14 pagine di prima, nessuna tolta. `GRUPPI[1]` si ricava da lì (lo usano il menu in alto e la barra in basso). **Una pagina nuova del Bilancio va in uno dei quattro gruppi**, oltre che in `SUBS` e `MENU`.

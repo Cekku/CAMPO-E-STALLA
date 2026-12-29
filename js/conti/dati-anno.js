@@ -1,7 +1,7 @@
 // Conti, secondo piano: conto economico e stato patrimoniale dell'anno, dati tecnici, indici.
 // Usa dati-base.js, paghe e beni; reddito lordo standard (rls.js) e centri di costo (centri.js) partono da qui.
 import { S, D } from '../state.js';
-import { N, diff, yearOf, addDays, today } from '../util.js';
+import { N, diff, yearOf, addDays, today, okD } from '../util.js';
 import { campoHa, cropOf } from '../domain.js';
 import { calcolaAnno, indici } from './schema.js';
 import { DATI } from './analisi.js';
@@ -110,6 +110,18 @@ export function datiTecnici(y) {
     val.giorni = st.giorni; val.giorni_latte = st.giorni_latte;
     return { auto, man, val, da, F: fa };
   });
+}
+/** Ultimo giorno del conto economico quando il bilancino è di metà anno ("… AL 30.09" nel nome del file); '' se è dell'anno intero. */
+export function ceAl(y) {
+  const m = /(?:^|[^A-Za-z])AL[\s._-]*(\d{1,2})[\s._/-](\d{1,2})(?!\d)/i.exec(((bilancio(y) || {}).bilancino || {}).file || ''); if (!m) return '';
+  const d = `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; return okD(d) && d < `${y}-12-31` ? d : '';
+}
+/** Dati tecnici fino a un giorno: litri e giorni dello stesso periodo del conto economico, le vacche restano la media dell'anno. */
+export function datiFino(y, al) {
+  const { val, da } = datiTecnici(y); const gg = diff(`${y}-01-01`, al) + 1; const quota = v => (v == null ? null : v * gg / val.giorni);
+  const latte = S.latte.filter(l => yearOf(l.data) === y && l.data <= al).reduce((t, l) => t + N(l.litri), 0);
+  const ven = righeAnno(y).filter(r => r.tipo === 'Vendita' && r.categoria === CAT_LATTE && r.data <= al).reduce((t, r) => t + litriRiga(r), 0);
+  return Object.assign({}, val, { giorni: gg, lav_fam: N(val.lav_fam) * gg / 365 || null, tasso_cap: N(val.tasso_cap) * gg / 365 || null, latte_prod: da.latte_prod === 'registro del latte' ? latte || null : quota(val.latte_prod), latte_ven: da.latte_ven === 'fatture' ? ven || null : quota(val.latte_ven) });
 }
 export const dim = y => { const d = datiTecnici(y).val; return { sau: d.sau, ula: d.ula, capi: d.capi }; };
 export const ind = y => memo('ind' + y, [S.bilanci, S.paghe, S.econfig, S.capi, S.eventi, S.campi, S.latte, S.fatture], () => indici(calc(y), dim(y)));
