@@ -93,7 +93,7 @@ function fotoORiserva(s, url, c, coords, disegna, done) {
   img.src = url;
 }
 // Ortofoto AGEA (volo 2023 per il Friuli, 20 cm, CC BY 4.0): tessere già pronte fino allo zoom 18, trasparenti fuori dalle regioni del volo.
-// Fuori dal Friuli non si chiede: lì si vede il satellite Esri, come con l'ortofoto della Regione.
+// Fuori dal Friuli il server risponde con tessere trasparenti (misurato su Slovenia, Austria, mare e Veneto): lì si vede il satellite Esri.
 export const AgeaLayer = window.L ? L.TileLayer.extend({
   createTile(coords, done) {
     const c = document.createElement('canvas'), sz = this.getTileSize(); c.width = sz.x; c.height = sz.y;
