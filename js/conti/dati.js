@@ -1,17 +1,23 @@
 // Dati del modulo Conti: la porta d'ingresso per le pagine. I calcoli stanno su tre piani e si richiamano solo verso il basso:
 // dati-base.js (impostazioni e fatture) → dati-anno.js (prospetti dell'anno) → rls.js e centri.js → qui (parametri e PLV).
 // Chi sta sotto (beni, rls, centri…) usa dati-base e dati-anno, mai questo file: lo controlla prove/intrecci.test.mjs.
-import { N } from '../util.js';
+import { N, today } from '../util.js';
 import { calcolaParametri } from './analisi.js';
 import { memo, righeAnno, anniBilancio, anniFatture } from './dati-base.js';
-import { calc, ind, datiTecnici, dipendenze } from './dati-anno.js';
+import { calc, ind, datiTecnici, datiFino, ceAl, dipendenze } from './dati-anno.js';
 import { rls } from './rls.js';
 import { centri } from './centri.js';
 
 export * from './dati-base.js';
 export * from './dati-anno.js';
 
-export const parametri = y => memo('par' + y, dipendenze(), () => { const t = datiTecnici(y); return calcolaParametri(calc(y), ind(y), t.val, Object.assign({}, t.F, plvAnno(y))); });
+/** Parametri dell'anno. Con un bilancino di metà anno quelli che usano il conto economico prendono litri e giorni dello stesso periodo. */
+export const parametri = y => memo('par' + y, dipendenze(), () => {
+  const t = datiTecnici(y), F = Object.assign({}, t.F, plvAnno(y)), c = calc(y); const P = calcolaParametri(c, ind(y), t.val, F);
+  const al = c.has.ce ? ceAl(y) : ''; if (!al || al >= today()) return P;
+  const senza = calcolaParametri(Object.assign({}, c, { has: Object.assign({}, c.has, { ce: false }) }), ind(y), t.val, F), parte = calcolaParametri(c, ind(y), datiFino(y, al), F);
+  return Object.fromEntries(Object.keys(P).map(k => [k, senza[k] == null || k === 'costo_pieno' ? parte[k] : P[k]]));
+});
 
 // alimenti comprati: categorie delle fatture di acquisto (mangimi, materie prime, integratori, foraggi)
 const ALIMENTI = /mangim|materie prime|integrat|additiv|foragg|alimen/i;

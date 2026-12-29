@@ -304,10 +304,10 @@ export const GUIDA = [
 
   // ---------- Conti ----------
   { id: 'panoramica', area: 'conti', titolo: 'Panoramica', icona: 'layout-dashboard', vai: ['conti', 'panoramica'],
-    cosa: 'Il riassunto dell\'anno: vendite, acquisti, categorie e fornitori principali, e cosa c\'è da sistemare.',
-    passi: ['Scegli l\'annata in alto.', 'Guarda vendite e acquisti con il confronto sull\'anno prima.', 'Controlla le cose da sistemare (fatture da verificare, mancanti, da classificare).', 'Tocca una voce per aprire la pagina dove sistemarla.'],
-    consigli: ['Area riservata al titolare.'],
-    parole: 'riepilogo riassunto anno vendite acquisti conti da sistemare cruscotto' },
+    cosa: 'Il riassunto dell\'anno: vendite, spese correnti, investimenti, utile, soldi da incassare e da pagare, e cosa c\'è da sistemare.',
+    passi: ['Scegli l\'annata in alto.', 'Guarda vendite e spese correnti: per l\'anno in corso il confronto con l\'anno prima è sui soli mesi già finiti.', 'Gli investimenti (fabbricati, impianti e mezzi comprati) stanno a parte, così non falsano le spese di tutti i giorni.', 'Guarda "Da incassare e da pagare": sono le fatture senza un pagamento visto in banca che scadono dopo l\'ultimo estratto conto. Senza estratti aggiornati può contenere fatture già pagate.', 'Controlla le cose da sistemare (fatture da verificare, mancanti, senza categoria, elenchi ed estratti conto da caricare).', 'Tocca una voce per aprire la pagina dove sistemarla.'],
+    consigli: ['Se accanto a EBITDA e Utile c\'è un giorno, il bilancino del commercialista arriva solo fino a lì.', 'Quando un valore della stalla non è possibile (per esempio troppi litri per vacca) c\'è un trattino e sotto il motivo.', 'Area riservata al titolare.'],
+    parole: 'riepilogo riassunto anno vendite acquisti conti da sistemare cruscotto investimenti spese correnti incassare pagare scadenze ebitda utile' },
   { id: 'fatture', area: 'conti', titolo: 'Fatture', icona: 'receipt', vai: ['conti', 'fatture'],
     cosa: 'Tutte le fatture caricate, divise per acquisti e vendite, con categorie e pagamenti.',
     passi: ['Cerca una fattura per numero, ditta o importo. Sul telefono ditta, categoria, mese e stato sono dietro il pulsante "Filtri": il numero dice quanti ne hai accesi.', 'Toccala per vedere le righe e cambiare la categoria.', 'Controlla quelle da verificare e quelle senza pagamento in banca (In sospeso).', 'Per cambiare una categoria a tante fatture usa le regole (pagina "Regole delle categorie").'],

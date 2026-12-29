@@ -1,20 +1,21 @@
 // Conti: panoramica, caricamento dei documenti, regole delle categorie e azioni del modulo economico
 import { S, UI, azienda } from '../state.js';
-import { esc, nf, fd, N, $, $$ } from '../util.js';
+import { esc, nf, fd, N, today, diff, MESI_NOMI as MESI_L, $, $$ } from '../util.js';
 import { ic } from '../icons.js';
 import * as store from '../store.js';
 import { sync } from '../store.js';
 import { toast, closeSheet, arm, tabs, openSheet } from '../ui.js';
-import { fatture, righe, regole, cfg, pivaPropria, anniFatture, anniBilancio, calc, ind, parametri, bilancio, DA_CLASSIFICARE, salvaCfg, letturaOk as ok } from '../conti/dati.js';
+import { fatture, righe, regole, cfg, pivaPropria, anniFatture, anniBilancio, calc, ind, parametri, ceAl, datiTecnici, bilancio, DA_CLASSIFICARE, salvaCfg, letturaOk as ok } from '../conti/dati.js';
 import { REGOLE_PREDEFINITE } from '../conti/regole.js';
 import { tabella, ordina, primeRighe, mostraAltre, esporta, fmtVal } from '../conti/tabelle.js';
 import { colonne, barre, torta, PALETTE, COL } from '../conti/grafici.js';
-import { vFatture, vControparti, vProdotti, vCategorie, vMensile, vLatte, schedaFattura, schedaProdotto, mensili, MESI, datalistCat, IA, daConfermare } from './conti-fatture.js';
+import { vFatture, vControparti, vProdotti, vCategorie, vMensile, vLatte, schedaFattura, schedaProdotto, MESI, datalistCat, IA, daConfermare } from './conti-fatture.js';
 import { vCE, vSP, vCespiti, vIndici, vAnalisi, vIva, vControlli } from './conti-bilancio.js';
 import { vPersonale, vDipendenti, vCedolini, vPagamenti, vVerifica, vPrestiti, personaleAct, personaleChange, tabellaMovimenti, modificaRiga } from './conti-personale.js';
 import { anomalie as anomaliePaghe } from '../conti/paghe.js';
 import { vMancanti, vRls, mancantiAct } from './conti-verifiche.js';
-import { mancantiAnno } from '../conti/elenco.js';
+import { mancantiAnno, elenco } from '../conti/elenco.js';
+import * as PN from '../conti/panoramica.js';
 import { vDocumenti, documentiAct, documentiChange } from './conti-documenti.js';
 import { vSospesi, sospesiAct, sospesiChange } from './conti-sospesi.js';
 import { vCentri } from './conti-centri.js';
@@ -63,23 +64,26 @@ function panoramica() {
   const y = UI.anno; const fs = fatture();
   if (!fs.length && !S.bilanci.length && !S.paghe.length) return `<section class="card welcome"><div class="wl-art">${ic('wallet', 'huge')}</div><div class="wl-body"><span class="eyebrow">Conti dell'azienda</span><h2>Fatture, bilancio e margini in un posto solo</h2><p>Carica le fatture elettroniche (XML, P7M o lo ZIP scaricato dal cassetto fiscale), i PDF delle fatture, le dichiarazioni IVA e i bilancini del commercialista, oppure il vecchio file Excel del conto economico. L'app legge tutto da sola e collega i conti ai dati di stalla e campi.</p><div class="btns"><button class="btn action" data-act="sub" data-tab="conti" data-sec="conti" data-sub="importa">${ic('file-up')}Carica i primi documenti</button></div></div></section>`;
   const tot = (yy, t) => fs.filter(f => f.anno === yy && f.tipo === t).reduce((s, f) => s + N(f.imponibile), 0);
-  const ven = tot(y, 'Vendita'), acq = tot(y, 'Acquisto'), venP = tot(y - 1, 'Vendita'), acqP = tot(y - 1, 'Acquisto');
-  const dl = (a, b) => { if (!b) return ''; const d = (a - b) / Math.abs(b); return `<span class="k-delta ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${nf(Math.abs(d) * 100, 1)}%</span> sul ${y - 1}`; };
-  const c = calc(y), I = ind(y), P = parametri(y);
+  const M = PN.mesi(y), Mp = PN.mesi(y - 1), nM = PN.mesiChiusi(y), inCorso = nM < 12; const periodo = inCorso && nM ? `, gennaio${nM > 1 ? '–' + MESI_L[nM - 1].toLowerCase() : ''}` : '';
+  const dl = (k, su = true) => { const a = PN.somma(M[k], nM), b = PN.somma(Mp[k], nM); if (!b) return ''; const d = (a - b) / Math.abs(b); return `<span class="k-delta ${d >= 0 === su ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${nf(Math.abs(d) * 100, 1)}%</span> sul ${y - 1}${periodo}`; };
+  const c = calc(y), I = ind(y), P = parametri(y), al = c.has.ce ? ceAl(y) : '', alT = al ? ` al ${fd(al)}` : '';
+  const ST = PN.stallaDaMostrare(P, c, datiTecnici(y).F, al);
   const anni = [...new Set([...anniFatture(), ...anniBilancio()])].filter(a => a <= y).sort((a, b) => a - b).slice(-5);
-  const A = mensili('Acquisto', [y]), Vn = mensili('Vendita', [y]);
   // categorie e fornitori
-  const rs = righe().filter(r => r.anno === y && r.tipo === 'Acquisto'); const pc = new Map(); rs.forEach(r => pc.set(r.categoria, (pc.get(r.categoria) || 0) + N(r.importo)));
+  const rs = righe().filter(r => r.anno === y && r.tipo === 'Acquisto' && !PN.eInvestimento(r.categoria)); const pc = new Map(); rs.forEach(r => pc.set(r.categoria, (pc.get(r.categoria) || 0) + N(r.importo)));
   const cats = [...pc.entries()].sort((a, b) => b[1] - a[1]); const topCat = cats.slice(0, 7).map(([l, v], k) => ({ label: l, v, color: PALETTE[k] })); const resto = cats.slice(7).reduce((t, x) => t + x[1], 0); if (resto > 0) topCat.push({ label: 'Altre categorie', v: resto, color: '#A9B4AE' });
-  const pf = new Map(); fs.filter(f => f.anno === y && f.tipo === 'Acquisto').forEach(f => pf.set(f.controparte, (pf.get(f.controparte) || 0) + N(f.imponibile)));
+  const pf = new Map(); rs.forEach(r => pf.set(r.controparte, (pf.get(r.controparte) || 0) + N(r.importo)));
   const topF = [...pf.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const daVer = fs.filter(f => !ok(f)).length, daCl = righe().filter(r => r.categoria === DA_CLASSIFICARE).length;
+  const daVer = fs.filter(f => !ok(f)).length, daClT = righe().filter(r => r.categoria === DA_CLASSIFICARE), daCl = daClT.length, daClY = daClT.filter(r => r.anno === y).length;
   const todo = [];
   { const n = daSistemare(); if (n) todo.push(['arrow-right-left', n === 1 ? '1 correzione da approvare nelle fatture salvate' : `${n} correzioni da approvare nelle fatture salvate`, 'Righe finite per errore in "Animali domestici" e autofatture fra le vendite: guarda prima e dopo, poi conferma', 'sistema']); }
   for (const x of scadenzeVicine()) todo.push(['handshake', x.t, `${x.s} · il ${x.data.split('-').reverse().join('/')}`, 'preventivi', 'pv_id', x.c.id]);
   if (daVer) todo.push(['triangle-alert', daVer === 1 ? '1 fattura da verificare' : `${daVer} fatture da verificare`, 'La somma delle righe non coincide con l\'imponibile', 'fatture', 'cf_stato', 'verifica']);
-  if (daCl) todo.push(['tags', daCl === 1 ? '1 riga senza categoria' : `${daCl} righe senza categoria`, 'Assegna la categoria o aggiungi una regola', 'fatture', 'cf_stato', 'daclass']);
+  if (daCl) todo.push(['tags', daCl === 1 ? '1 riga senza categoria' : `${daCl} righe senza categoria`, `${daClY} del ${y}, ${daCl - daClY} degli altri anni. Assegna la categoria o aggiungi una regola`, 'fatture', 'cf_stato', 'daclass']);
   for (const m of mancantiAnno(y)) if (m.manca && !m.senza) todo.push(['scan-search', m.manca === 1 ? `1 fattura ${m.tipo === 'Vendita' ? 'emessa' : 'ricevuta'} non caricata` : `${m.manca} fatture ${m.tipo === 'Vendita' ? 'emesse' : 'ricevute'} non caricate`, `Sono nell'elenco del ${y} ma non tra le fatture caricate`, 'mancanti', 'cm_tipo', m.tipo]);
+  for (const [t, n] of [['Acquisto', 'ricevute'], ['Vendita', 'emesse']]) if (!elenco(t, y) && fs.some(f => f.anno === y && f.tipo === t)) todo.push(['scan-search', `Manca l'elenco delle fatture ${n} del ${y}`, 'Scaricalo dal portale e caricalo: serve a sapere se le fatture ci sono tutte', 'importa']);
+  const quest = y === +today().slice(0, 4); const est = quest ? PN.estrattiFino() : '', SA = quest ? PN.daSaldare(est) : null;
+  if (est && diff(est, today()) > 45) todo.push(['landmark', `Almeno un conto in banca è fermo al ${fd(est)}`, 'I pagamenti e gli incassi dopo quel giorno possono mancare: carica gli estratti nuovi', 'importa']);
   if (!c.has.ce) todo.push(['scale', `Conto economico ${y} vuoto`, 'Carica il bilancino o inserisci gli importi', 'ce']);
   const ivaScaduta = new Date().toISOString().slice(0, 10) > `${y + 1}-04-30`;
   const ivaAnni = S.bilanci.filter(b => b.iva).map(b => +b.id).sort((a, b) => a - b);
@@ -89,14 +93,14 @@ function panoramica() {
   const trend = anni.length > 1 ? (anni.some(a => calc(a).has.ce)
     ? colonne(anni.map(String), [{ name: 'Valore della produzione', values: anni.map(a => calc(a).ce[26]), color: COL.ven }, { name: 'Costi della produzione', values: anni.map(a => calc(a).ce[78]), color: COL.acq }, { name: 'Utile', values: anni.map(a => calc(a).ce[105]), color: COL.diff }])
     : colonne(anni.map(String), [{ name: 'Vendite (fatture)', values: anni.map(a => tot(a, 'Vendita')), color: COL.ven }, { name: 'Acquisti (fatture)', values: anni.map(a => tot(a, 'Acquisto')), color: COL.acq }])) : '';
-  return `<div class="kpis">${kpi('Vendite ' + y, fmtVal(ven, 'eur'), dl(ven, venP) || 'imponibile delle fatture emesse', 'trending-up')}${kpi('Acquisti ' + y, fmtVal(acq, 'eur'), dl(acq, acqP) || 'imponibile delle fatture ricevute', 'trending-down')}${kpi('EBITDA ' + y, c.has.ce ? fmtVal(I.ebitda, 'eur') : '—', c.has.ce ? 'margine operativo lordo' : 'serve il conto economico', 'gauge')}${kpi('Utile ' + y, c.has.ce ? fmtVal(c.ce[105], 'eur') : '—', c.has.ce ? (I.contr ? 'contributi PAC/PSR ' + fmtVal(I.contr, 'eur') : 'dal conto economico') : 'serve il conto economico', 'wallet', c.has.ce && c.ce[105] < 0 ? 't-bad' : '')}</div>
+  return `<div class="kpis three">${kpi('Vendite ' + y, fmtVal(PN.somma(M.vendite), 'eur'), dl('vendite') || 'imponibile delle fatture emesse', 'trending-up')}${kpi('Spese correnti ' + y, fmtVal(PN.somma(M.correnti), 'eur'), dl('correnti', false) || 'fatture ricevute, senza investimenti', 'trending-down')}${kpi('Investimenti ' + y, fmtVal(PN.somma(M.investimenti), 'eur'), 'fabbricati, impianti e mezzi comprati', 'warehouse')}${kpi('EBITDA' + (alT || ' ' + y), c.has.ce ? fmtVal(I.ebitda, 'eur') : '—', c.has.ce ? 'margine operativo lordo' : 'serve il conto economico', 'gauge')}${kpi('Utile' + (alT || ' ' + y), c.has.ce ? fmtVal(c.ce[105], 'eur') : '—', c.has.ce ? (I.contr ? 'contributi PAC/PSR ' + fmtVal(I.contr, 'eur') : 'dal conto economico') : 'serve il conto economico', 'wallet', c.has.ce && c.ce[105] < 0 ? 't-bad' : '')}${SA ? kpi('Da incassare e da pagare', `${fmtVal(SA.incassare, 'eur')} <small class="muted">/</small> ${fmtVal(SA.pagare, 'eur')}`, `${est ? 'fatture senza pagamento visto in banca, che scadono dopo il ' + fd(est) : 'fatture senza pagamento visto in banca, dagli ultimi 90 giorni in poi'}${SA.nonAbbinate ? ` · altre ${SA.nonAbbinate} più vecchie sono da abbinare` : ''}`, 'landmark') : kpi('Fatture ' + y, nf(fs.filter(f => f.anno === y).length), 'caricate, fra vendite e acquisti', 'receipt')}</div>
   ${todo.length ? `<section class="card"><div class="card-h"><h2>${ic('list-checks')}Da sistemare</h2><span class="count">${todo.length}</span><button class="btn sm ghost" data-act="c-go" data-sub="sospesi">Tutto in sospeso</button></div><div class="alerts">${todo.map(([i, t, s, sub, f, v]) => `<button class="alert warn" data-act="c-go" data-sub="${sub}"${f ? ` data-f="${f}" data-v="${v}"` : ''}><span class="a-ic">${ic(i)}</span><span class="a-tx"><b>${esc(t)}</b><span>${esc(s)}</span></span>${ic('chevron-right', 'chev')}</button>`).join('')}</div></section>` : ''}
   ${saluteCard(y)}
-  <div class="grid-2"><section class="card"><div class="card-h"><h2>${ic('chart-column')}Acquisti e vendite mese per mese</h2><button class="btn sm ghost" data-act="c-go" data-sub="mensile">Dettaglio</button></div>${colonne(MESI, [{ name: 'Acquisti', values: A[y], color: COL.acq }, { name: 'Vendite', values: Vn[y], color: COL.ven }])}</section>
+  <div class="grid-2"><section class="card"><div class="card-h"><h2>${ic('chart-column')}Acquisti e vendite mese per mese</h2><button class="btn sm ghost" data-act="c-go" data-sub="mensile">Dettaglio</button></div>${colonne(MESI, [{ name: 'Vendite', values: M.vendite, color: COL.ven }, { name: 'Spese correnti', values: M.correnti, color: COL.acq }, { name: 'Investimenti', values: M.investimenti, color: COL.diff }])}</section>
   <section class="card"><div class="card-h"><h2>${ic('chart-line')}Andamento negli anni</h2><button class="btn sm ghost" data-act="c-go" data-sub="ce">Conto economico</button></div>${trend || '<div class="empty slim">Servono almeno due anni di dati.</div>'}</section></div>
-  <div class="grid-2"><section class="card"><div class="card-h"><h2>${ic('chart-pie')}Costi per categoria ${y}</h2><button class="btn sm ghost" data-act="c-go" data-sub="categorie">Tutte</button></div>${torta(topCat, { fmt: v => fmtVal(v, 'eur'), tot: 'acquisti' })}</section>
-  <section class="card"><div class="card-h"><h2>${ic('truck')}Principali fornitori ${y}</h2><button class="btn sm ghost" data-act="c-go" data-sub="fornitori">Tutti</button></div>${barre(topF.map(([l, v]) => ({ label: l, v, act: ` data-act="c-goCp" data-cp="${esc(l)}" data-tipo="Acquisto"` })), { fmt: v => fmtVal(v, 'eur') })}</section></div>
-  <section class="card"><div class="card-h"><h2>${ic('milk')}Stalla da latte ${y}</h2><button class="btn sm ghost" data-act="c-go" data-sub="analisi">Analisi completa</button></div><div class="kpis pad-x" style="padding-bottom:16px">${kpi('Litri per vacca', P.l_vacca ? nf(P.l_vacca) : '—', "all'anno")}${kpi('Prezzo del latte', fmtVal(P.prezzo_ce ?? P.prezzo_ft, 'eur3') || '—', 'al litro')}${kpi('Costo di produzione', fmtVal(P.costo_l, 'eur3') || '—', 'al litro, senza contributi', '', P.margine_l != null && P.margine_l < 0 ? 't-bad' : '')}${kpi('IOFC', fmtVal(P.iofc_latt_vg, 'eur2') || '—', 'per vacca munta al giorno')}</div></section>`;
+  <div class="grid-2"><section class="card"><div class="card-h"><h2>${ic('chart-pie')}Spese correnti per categoria ${y}</h2><button class="btn sm ghost" data-act="c-go" data-sub="categorie">Tutte</button></div>${torta(topCat, { fmt: v => fmtVal(v, 'eur'), tot: 'spese correnti' })}</section>
+  <section class="card"><div class="card-h"><h2>${ic('truck')}Principali fornitori ${y}, senza investimenti</h2><button class="btn sm ghost" data-act="c-go" data-sub="fornitori">Tutti</button></div>${barre(topF.map(([l, v]) => ({ label: l, v, act: ` data-act="c-goCp" data-cp="${esc(l)}" data-tipo="Acquisto"` })), { fmt: v => fmtVal(v, 'eur') })}</section></div>
+  <section class="card"><div class="card-h"><h2>${ic('milk')}Stalla da latte ${y}</h2><button class="btn sm ghost" data-act="c-go" data-sub="analisi">Analisi completa</button></div><div class="kpis pad-x" style="padding-bottom:16px">${kpi('Litri per vacca', ST.l_vacca ? nf(ST.l_vacca, 0) : '—', "all'anno")}${kpi('Prezzo del latte', fmtVal(ST.prezzo, 'eur3') || '—', 'al litro, premi compresi')}${kpi('Costo di produzione', fmtVal(ST.costo_l, 'eur3') || '—', 'al litro, senza contributi' + alT, '', ST.costo_l && P.margine_l != null && P.margine_l < 0 ? 't-bad' : '')}${kpi('IOFC', fmtVal(ST.iofc, 'eur2') || '—', 'per vacca munta al giorno' + alT)}</div>${ST.perche.length ? `<p class="muted small pad-x" style="padding-bottom:14px">Valori non mostrati: ${esc(ST.perche.join('; '))}.</p>` : ''}</section>`;
 }
 
 /* ---------------- carica documenti ---------------- */
