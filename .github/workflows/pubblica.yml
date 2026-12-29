@@ -67,6 +67,14 @@ jobs:
       url: ${{ steps.pagine.outputs.page_url || steps.pagine2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # la storia serve al capitolo "Le ultime modifiche" del manuale
+      # manuale PDF (dal 29/12/2026, strumenti/manuale/): rifatto a ogni pubblicazione. Se non riesce il sito esce lo stesso, con un avviso
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 'lts/*'
+      - name: Manuale PDF
+        run: node strumenti/manuale/genera.mjs || echo "::warning title=Manuale PDF::non creato, il sito esce senza"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

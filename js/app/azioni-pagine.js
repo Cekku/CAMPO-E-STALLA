@@ -7,6 +7,7 @@ import { closeSheet, sheetOpen, toast } from '../ui.js';
 import { openEdit } from '../forms.js';
 import { setTema, temaAtt, TEMI } from '../views/impostazioni.js';
 import { arAct, vediDoc } from '../views/archivio.js';
+import { scaricaManuale } from '../views/guida.js';
 import { apri as apriChiedi, alterna as alternaChiedi } from '../chiedi/pannello.js';
 import { closeTn } from './menu.js';
 import { render } from './disegno.js';
@@ -24,6 +25,7 @@ export const AZIONI_PAGINE = {
   temaGiro: () => { const n = { light: 'dark', dark: 'auto', auto: 'light' }[temaAtt()]; setTema(n); toast('Aspetto: ' + TEMI[n][1]); const t = $('#drawer [data-act=temaGiro] .ic'); if (t) t.outerHTML = ic(TEMI[n][0]); },
   guApri: (b, d) => { UI.f.guq = ''; UI.sub.guida = 'tutte'; UI.guApri = d.id; setTab('guida'); const el = document.getElementById('gu-' + d.id); if (el) el.scrollIntoView({ block: 'start' }); },
   guVai: (b, d) => { UI.area = d.area; saveUI(); return setTab(d.tab, d.sub); },   // dalla Guida alla pagina, nella sua area
+  guManuale: attesa(async () => { toast('Scarico il manuale…'); await scaricaManuale(); }),
   area: (b, d) => { UI.area = d.area; saveUI(); return setTab(d.area === 'conti' ? 'conti' : d.area === 'archivio' ? 'archivio' : d.area === 'notizie' ? 'notizie' : 'oggi'); },
   sub: (b, d) => { if (d.tab && UI.tab !== d.tab) { UI.tab = d.tab; UI.detail = null; UI.hist = []; } UI.sub[d.sec] = d.sub; saveUI(); render(); return window.scrollTo(0, 0); },
   open: (b, d) => { if (sheetOpen()) closeSheet(); return openDetail(d.type, d.id); },

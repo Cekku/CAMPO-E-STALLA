@@ -9,7 +9,7 @@ Questo file si rilegge a ogni chat: qui solo quello che vale per tutto il proget
 
 - Repository: `github.com/Cekku/CAMPO-E-STALLA` (ramo `main`; il ramo `conti` è tenuto allineato a `main` con `git branch -f conti main && git push -f origin conti`).
 - Pubblicazione: **GitHub Pages** (https://cekku.github.io/CAMPO-E-STALLA/) da GitHub Actions dopo le prove automatiche (`.github/workflows/pubblica.yml`): se una prova non passa il sito resta com'era. Il sito ha `noindex` e `robots.txt`: non deve comparire sui motori di ricerca.
-- Versione attuale: **1.107.1** (`js/version.js`) — a ogni rilascio aggiornare `js/version.js` e `VERSION` in `sw.js` (es. `ces-1.8.0`), e aggiungere i file nuovi alla lista `SHELL` del service worker. **Ogni modifica ai file del sito va con un cambio di versione**, altrimenti non arriva a nessuno (l'app si apre dalla copia). Lo controlla `.githooks/controlla-versione.py` (pre-commit, attivo con `git config core.hooksPath .githooks`): ferma il commit se manca il cambio di `VERSION`, se `version.js` e `sw.js` non sono uguali, se un file `js/` non è in `SHELL` o se cambia una libreria fuori da `SHELL` senza cambiare `LIB_CACHE`. Per un commit di soli commenti: `CES_SENZA_VERSIONE=1 git commit …`.
+- Versione attuale: **1.108.0** (`js/version.js`) — a ogni rilascio aggiornare `js/version.js` e `VERSION` in `sw.js` (es. `ces-1.8.0`), e aggiungere i file nuovi alla lista `SHELL` del service worker. **Ogni modifica ai file del sito va con un cambio di versione**, altrimenti non arriva a nessuno (l'app si apre dalla copia). Lo controlla `.githooks/controlla-versione.py` (pre-commit, attivo con `git config core.hooksPath .githooks`): ferma il commit se manca il cambio di `VERSION`, se `version.js` e `sw.js` non sono uguali, se un file `js/` non è in `SHELL` o se cambia una libreria fuori da `SHELL` senza cambiare `LIB_CACHE`. Per un commit di soli commenti: `CES_SENZA_VERSIONE=1 git commit …`.
 - Lingua dell'interfaccia e dei testi: **italiano semplice**, rivolto a un agricoltore, niente gergo tecnico.
 
 ## Architettura
@@ -64,11 +64,12 @@ Le note lunghe di ogni area sono in `.claude/rules/`: ognuna si carica da sola q
 | Avvisi sul telefono | `avvisi.md` | notifiche ad app chiusa |
 | Programma per il PC | `app-pc.md` | eseguibile Electron "Cecutti Hub" |
 | App Android | `app-android.md` | APK con Capacitor, firma, Release |
+| Manuale PDF | `strumenti/manuale/LEGGIMI.md` | manuale completo, rifatto da solo a ogni pubblicazione; testi da aggiornare in `testi.md` |
 | Prove automatiche | `prove.md` | `npm test`, giro delle pagine, controllo prima del commit |
 | Sito di prova | `strumenti/sito-prova/LEGGIMI.md` | copia dell'app con dati finti su Cloudflare (https://campo-e-stalla-prova.pages.dev), dal ramo `prova`; non prova accesso, sincronizzazione, avvisi, archivio |
 | Organizzazione | `organizzazione.md` | chi fa cosa fra i modelli (sempre caricata) |
 
-Quando aggiungi una funzione nuova: le note vanno nel file della sua area (e i file nuovi nei suoi `paths:`); qui solo se cambia qualcosa che vale per tutto il progetto. **E aggiorna sempre la Guida** (`js/guida.js`, chiesto da Marco il 17/11/2026): una scheda nuova per una pagina nuova, i passi cambiati per una funzione nuova o cambiata, parole chiave per la ricerca. Un'area nuova = un file nuovo in `.claude/rules/` e una riga in questa tabella.
+Quando aggiungi una funzione nuova: le note vanno nel file della sua area (e i file nuovi nei suoi `paths:`); qui solo se cambia qualcosa che vale per tutto il progetto. **E aggiorna sempre la Guida** (`js/guida.js`, chiesto da Marco il 17/11/2026): una scheda nuova per una pagina nuova, i passi cambiati per una funzione nuova o cambiata, parole chiave per la ricerca. **E il manuale PDF** (`strumenti/manuale/testi.md`, chiesto da Marco il 29/12/2026: "ogni volta me lo devi aggiornare"): Guida, automazioni e versioni ci entrano da sole; a mano si aggiorna quello che cambia nel funzionamento dietro le pagine, nell'infrastruttura, nei permessi o nei servizi esterni. Un'area nuova = un file nuovo in `.claude/rules/` e una riga in questa tabella.
 
 Supabase in breve: progetto `vamcoyvunyjqgzxujsal`, URL e chiave anon in `js/config.js`, i dati li proteggono le regole RLS (dettagli in `supabase-dati.md`).
 

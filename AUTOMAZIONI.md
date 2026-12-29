@@ -4,7 +4,7 @@ Elenco di **tutto quello che parte da solo**: dove gira, quando, cosa fa e come 
 Chiesto da Marco il 26/11/2026: "voglio sapere quali sono le automazioni che abbiamo impostato".
 **Regola: chi crea, cambia o toglie un'automazione aggiorna questo file nella stessa volta.**
 
-Ultimo aggiornamento: 22/12/2026.
+Ultimo aggiornamento: 29/12/2026.
 
 ## 1. Attività di Claude sul PC (app Claude, sezione "Pianificate" / "Scheduled")
 
@@ -34,9 +34,9 @@ Parte con Windows, nascosto vicino all'orologio, e resta acceso anche a finestra
 
 | Nome | Quando | Cosa fa |
 |---|---|---|
-| Ponte dell'archivio | controllato ogni minuto | Avvia `ponte-guardiano.py` e lo riaccende se è caduto; "Spegni" dall'icona lo lascia spento finché non lo riaccendi |
-| File nuovi dell'archivio | ogni 2 ore dalle 7 alle 21:30 | `archivio.py nuovi --log` (come l'attività di Windows); registro dei giri `ArchivioAzienda\programma-pc-log.txt` |
-| Scansioni vecchie | una volta al giorno, 10 minuti dopo l'avvio | `archivio.py ocr-avvio --minuti 120`, al massimo 2 ore |
+| Ponte dell'archivio | controllato ogni minuto | Avvia il ponte (`ponte-guardiano.py`) e lo riaccende se è caduto; "Spegni" dall'icona lo lascia spento finché non lo riaccendi |
+| File nuovi dell'archivio | ogni 2 ore dalle 7 alle 21:30 | Cerca i documenti nuovi sul PC, li legge e li classifica, come l'attività di Windows (`archivio.py nuovi --log`; registro dei giri `ArchivioAzienda\programma-pc-log.txt`) |
+| Scansioni vecchie | una volta al giorno, 10 minuti dopo l'avvio | Rilegge con la lettura ottica le scansioni vecchie, al massimo 2 ore (`archivio.py ocr-avvio --minuti 120`) |
 | Controllo aggiornamenti | ogni 3 ore | Cerca una versione nuova nelle Release; la mette quando la finestra è chiusa da 10 minuti, o subito con "Aggiorna ora" dall'icona |
 
 ## 3. Supabase (nel cloud, anche a PC spento)
@@ -56,6 +56,7 @@ Attivate davvero solo il 1/12/2026: fino ad allora mancavano pg_cron e tutti i s
 | Nome | Quando | Cosa fa |
 |---|---|---|
 | Prove e pubblicazione (`.github/workflows/pubblica.yml`) | a ogni invio su `main` | Mette TypeScript (`npm ci`) e fa girare `npm test`, compreso il controllo dei tipi dei Conti e dei lettori (`prove/tipi.test.mjs`, dal 27/11/2026); **il sito si pubblica solo se le prove passano**, altrimenti resta com'era e arriva una email. Dal 22/12/2026 anche il giro di tutte le pagine con l'azienda finta (`npm run giro`), su computer e telefono: errori, pagine vuote o troppo larghe, tempi oltre il limite. I tempi di ogni pagina restano fra gli allegati del giro su GitHub |
+| Manuale PDF dell'app (`strumenti/manuale/genera.mjs`, dentro `pubblica.yml`, dal 29/12/2026) | a ogni pubblicazione del sito | Rifà il manuale con le funzioni, le automazioni e le ultime versioni lette dal codice e lo mette sul sito; si scarica dalla pagina Guida |
 | APK Android (`.github/workflows/apk.yml`) | a ogni invio che tocca `app-android/`, o a mano | Crea e firma l'app Android e la mette nella Release della versione |
 | Programma per il PC (`.github/workflows/app-pc.yml`) | dopo ogni pubblicazione riuscita del sito su `main`, o a mano (Run workflow) | Crea l'installatore Windows e lo mette nella Release `v<versione>` con `latest.yml`, se non c'è già |
 | Sito di prova (Cloudflare Pages, progetto `campo-e-stalla-prova`, dal 22/12/2026) | a ogni invio sul ramo `prova` | Pubblica su https://campo-e-stalla-prova.pages.dev una copia dell'app con dati finti, staccata da Supabase, avvisi e ponte del PC (`strumenti/sito-prova/LEGGIMI.md`). Si ferma da Cloudflare → progetto → Settings → Branch control |
@@ -79,3 +80,4 @@ Attivate davvero solo il 1/12/2026: fino ad allora mancavano pg_cron e tutti i s
 | `.githooks/controlla-versione.py` | prima di ogni commit | Ferma il commit se manca il cambio di versione o se `sw.js` non è in ordine |
 | `.githooks/prove.py` | prima di ogni commit che tocca il codice | Fa girare `npm test` |
 | Promemoria della chat (`.claude/hooks/promemoria.py`) | all'inizio di ogni chat con Claude | Ricorda le regole di lavoro fra i modelli |
+| Controllo del manuale (`prove/manuale.test.mjs`, dentro `npm test`) | prima di ogni commit che tocca il codice | Ferma il commit se nell'app c'è una parte nuova (raccolta dei dati, funzione online, libreria, servizio esterno, area) che il manuale non descrive |
