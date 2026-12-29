@@ -34,6 +34,7 @@ sezione('3. Da incassare e da pagare');
 const ec = (conto, a) => ({ id: 'au-' + conto + a, tipo: 'automatico', tipoDoc: 'Estratto-conto', conto, a, da: '2026-01-01' });
 const est = [ec('IT00111111', '2026-10-22'), ec('IT00111111', '2026-06-30'), ec('IT00222222', '2026-10-27'), ec('IT00333333', '2025-03-31')];
 reset([], { econfig: est }); t('estratti: il conto più indietro, senza quelli fermi da mesi', PN.estrattiFino() === '2026-10-22', PN.estrattiFino());
+reset([], { econfig: [{ ...ec('IT00999999', '2026-09-30'), nome: 'Banca - Estratto conto 111111 - terzo trimestre.pdf' }, { ...ec('IT00111111', '2026-10-22'), nome: 'Banca - Movimenti conto 111111 - dal 2026-01-01.pdf' }] }); t('stesso conto con IBAN cambiato: vale l\'estratto più recente', PN.estrattiFino() === '2026-10-22', PN.estrattiFino());
 reset([], {}); t('nessun estratto', PN.estrattiFino() === '');
 reset([f('Vendita', '2026-10-31', 1100, 'Latte'), f('Acquisto', '2026-11-01', 400, 'Concimi', { scadenza: '2026-11-20' }), f('Acquisto', '2026-11-02', 600, 'Concimi', { scadenza: '2026-12-31' }), f('Acquisto', '2026-11-03', -100, 'Concimi'), f('Acquisto', '2026-05-01', 999, 'Concimi'), f('Acquisto', '2026-11-04', 70, 'Concimi', { pagamentiBanca: [{ mov: 'b1', importo: 70 }] })], { econfig: est });
 const d = PN.daSaldare();
