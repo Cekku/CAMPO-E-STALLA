@@ -178,7 +178,7 @@ Ognuno entra con il proprio account (email e password). I permessi li sceglie il
 |---|---|---|
 | Ore 6 (7 con l'ora legale) | Rassegna del giorno e prezzi aggiornati | Supabase |
 | Ore 7 (8 con l'ora legale) | Avvisi sul telefono, solo se c'è qualcosa da dire | Supabase |
-| Dalle 7 alle 21:30, ogni 2 ore | Ricerca dei documenti nuovi sul PC, lettura e classificazione | PC |
+| Dalle 7 alle 21:30, ogni 2 ore | Ricerca dei documenti nuovi sul PC, lettura, classificazione e proposte di cartella | PC |
 | Una volta al giorno | Rilettura delle scansioni vecchie, al massimo 2 ore | PC |
 | All'apertura dell'app e ogni 30 minuti | Giro del Centro automatico | App |
 | Una volta al giorno | Controllo del vigore dei campi dal satellite, fermo in inverno | App |
@@ -291,7 +291,13 @@ Sono numeri per gestire l'azienda. Non sostituiscono il commercialista e non ser
 3. Classifica in 17 aree con tipo, data, ditta o persona, e propone un nome senza importo: le fatture di acquisto con la data davanti ("2026-04-27 - Fornitore - n 123"), quelle di vendita con numero, mese e giorno ("16 - Aprile 27 - Cliente"), gli altri documenti con il contenuto davanti e la data in fondo ("Contratto - Ditta - Affitto terreni - 2026-04-27"). I file già nominati così nella cartella principale tengono il loro nome. Usa prima le cartelle e le regole, poi l'IA del PC per i casi incerti.
 4. Dall'app confermi o correggi: ogni correzione diventa un esempio per le volte dopo.
 
-Il catalogo non sposta e non copia i file. I documenti con password o PIN scritti dentro si segnano come riservati: il loro testo non si salva e non va a nessuna intelligenza artificiale.
+**File nuovi.** Dopo ogni giro il programma propone una cartella e un nome per i documenti arrivati in Download. Impara da come sono sistemati quelli già in archivio: guarda i più simili, e per ditta e numero legge il documento, non il nome dello scaricamento.
+
+- Il file si sposta solo quando premi "Sposta in archivio" nella pagina File nuovi. Da solo non si sposta niente.
+- Prima di spostarlo il programma controlla che sia ancora lo stesso file e che non ci sia già in archivio. Non sovrascrive e non cancella mai.
+- Ogni spostamento resta in un elenco con "Annulla", che rimette il file dov'era con il nome di prima.
+
+A parte questi spostamenti chiesti da te, il catalogo non sposta e non copia i file. I documenti con password o PIN scritti dentro si segnano come riservati: il loro testo non si salva e non va a nessuna intelligenza artificiale.
 
 Il **ponte** risponde solo dallo stesso PC e solo alle pagine dell'app. Per questo l'archivio non si apre dal telefono.
 

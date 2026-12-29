@@ -21,6 +21,11 @@ Richieste (risposte JSON, contratto descritto in CLAUDE.md, sezione "Archivio do
                               l'app sta caricando: parole con la posizione, pagina per pagina. Non salva niente.
   POST /accendi-ia            {"modello": "facoltativo"} accende LM Studio (server e modello) e il ponte dell'IA sul PC
                               (ponte-lmstudio.py, porta 1235), senza finestre; GET /ia dice a che punto è
+  GET  /smista                file arrivati con cartella e nome proposti, cartelle dell'archivio, spostamenti fatti
+  POST /smista/cerca          fa partire adesso la ricerca dei file nuovi (archivio.py aggiorna --senza-llm)
+  POST /smista/sposta         {"impronta", "cartella", "nome"} sposta UN file proposto nell'archivio (solo al clic di Marco)
+  POST /smista/annulla        {"id"} rimette il file dov'era
+  POST /smista/salta          {"impronta", "si": true} non proporlo più; il file resta dov'è
 
 Avvio: doppio clic su "Archivio - ponte.bat" (oppure: python ponte-archivio.py).
 """
@@ -37,8 +42,10 @@ import urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import archivio as A  # noqa: E402
 import copie as CS  # noqa: E402  copie di sicurezza dell'app (1.80.0)
+import smista as SM  # noqa: E402  proposte di cartella e nome per i file arrivati (1.109.0)
 
-VERSIONE = 7          # 7 (1.86.0): ammesso il programma per il PC (campoestalla://app)
+VERSIONE = 8          # 8 (1.109.0): file nuovi, /smista
+# 7 (1.86.0): ammesso il programma per il PC (campoestalla://app)
 # 6 (1.84.0): copie vuote o molto più piccole rifiutate, originali dei Conti dall'archivio
 PORTA = 1236
 ORIGINI = {
@@ -616,13 +623,49 @@ def accendi_ia(corpo):
     return dict(_IA)
 
 
+# ---------------------------------------------------------------- file nuovi: proposte e spostamenti (smista.py)
+
+def _smista(fn):
+    def f(arg):
+        try:
+            return fn(arg)
+        except SM.Rifiuto as e:
+            raise Errore(409, str(e)) from None
+    return f
+
+
+_CERCA = {'p': None}
+
+
+def smista_elenco(q):
+    p = _CERCA['p']
+    return dict(SM.elenco(), cerco=bool(p and p.poll() is None))
+
+
+def smista_cerca(corpo):
+    """Giro veloce in un processo a parte: scansione, testo, lettura ottica dei nuovi, proposte."""
+    with _IA_LOCK:
+        p = _CERCA['p']
+        if p and p.poll() is None:
+            return {'cerco': True}
+        if SM.in_corso():
+            raise SM.Rifiuto("il PC sta già lavorando sull'archivio: riprova fra qualche minuto")
+        qui = os.path.dirname(os.path.abspath(__file__))
+        _CERCA['p'] = subprocess.Popen([sys.executable, os.path.join(qui, 'archivio.py'), 'aggiorna', '--senza-llm', '--log'], cwd=qui,
+                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                       creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    return {'cerco': True}
+
+
 # ---------------------------------------------------------------- server
 
 CS.DA_ARCHIVIO = lambda id_: file_doc(id_)[2]      # copie di sicurezza: originali dei Conti che il browser non ha (1.84.0)
 
 LETTURE = {'/stato': stato, '/aree': aree, '/valori': valori, '/documenti': documenti, '/registro': registro, '/ia': stato_ia,
-           '/copie': CS.elenco}
+           '/copie': CS.elenco, '/smista': _smista(smista_elenco)}
 SCRITTURE = {'/apri': apri, '/correzioni': correzioni, '/ocr': ocr_file, '/accendi-ia': accendi_ia,
+             '/smista/cerca': _smista(smista_cerca), '/smista/sposta': _smista(SM.sposta),
+             '/smista/annulla': _smista(SM.annulla), '/smista/salta': _smista(SM.salta),
              '/copia': CS.salva_copia, '/copia/allegato': CS.salva_allegato, '/copia/prova': CS.prova_ripristino}
 MAX_CORPO = {'/ocr': MAX_FILE * 4 // 3 + 4096,      # il PDF arriva in base64
              '/copia': 300 * 1024 * 1024, '/copia/allegato': CS.MAX_ALLEGATO * 4 // 3 + 4096}

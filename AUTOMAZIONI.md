@@ -23,7 +23,7 @@ Dell'utente, senza privilegi. Si vedono e si fermano da "Utilità di pianificazi
 
 | Nome | Quando | Cosa fa | Note |
 |---|---|---|---|
-| Archivio documenti - file nuovi | ogni 2 ore dalle 7 alle 21 | Cerca i documenti nuovi sul PC, li legge e li classifica (`archivio.py nuovi`) | non parte a batteria; registro `ArchivioAzienda\aggiorna-log.txt` (`.claude/rules/archivio-pc.md`) |
+| Archivio documenti - file nuovi | ogni 2 ore dalle 7 alle 21 | Cerca i documenti nuovi sul PC, li legge, li classifica e propone la cartella per quelli in Download (non li sposta: lo fa solo il clic in Archivio → File nuovi) (`archivio.py nuovi`) | non parte a batteria; registro `ArchivioAzienda\aggiorna-log.txt` (`.claude/rules/archivio-pc.md`) |
 | Archivio documenti - scansioni vecchie | 10 minuti dopo l'accesso a Windows | Rilegge con la lettura ottica le scansioni vecchie, al massimo 2 ore | registro `ArchivioAzienda\ocr-avvio-log.txt` |
 | Archivio documenti - ponte | all'accesso e poi ogni 15 minuti | Tiene acceso il ponte fra l'app e l'archivio (porta 1236); ogni 10 minuti chiude i programmi rimasti accesi per sbaglio (server delle prove da più di 6 ore, processi orfani) | registro `ArchivioAzienda\ponte-log.txt`; spegnere con `Archivio - ponte spegni.bat` |
 | Campo e Stalla - sicurezza del PC | lunedì alle 7:00 | Controlla Python, pacchetti, porte aperte, Defender, firewall, aggiornamenti di Windows e dati a rischio nel repository; manda il risultato al controllo di Supabase | resoconto in app: Archivio → Sicurezza (`.claude/rules/sicurezza.md`) |
@@ -35,7 +35,7 @@ Parte con Windows, nascosto vicino all'orologio, e resta acceso anche a finestra
 | Nome | Quando | Cosa fa |
 |---|---|---|
 | Ponte dell'archivio | controllato ogni minuto | Avvia il ponte (`ponte-guardiano.py`) e lo riaccende se è caduto; "Spegni" dall'icona lo lascia spento finché non lo riaccendi |
-| File nuovi dell'archivio | ogni 2 ore dalle 7 alle 21:30 | Cerca i documenti nuovi sul PC, li legge e li classifica, come l'attività di Windows (`archivio.py nuovi --log`; registro dei giri `ArchivioAzienda\programma-pc-log.txt`) |
+| File nuovi dell'archivio | ogni 2 ore dalle 7 alle 21:30 | Cerca i documenti nuovi sul PC, li legge, li classifica e propone la cartella per quelli in Download (non li sposta: lo fa solo il clic in Archivio → File nuovi), come l'attività di Windows (`archivio.py nuovi --log`; registro dei giri `ArchivioAzienda\programma-pc-log.txt`) |
 | Scansioni vecchie | una volta al giorno, 10 minuti dopo l'avvio | Rilegge con la lettura ottica le scansioni vecchie, al massimo 2 ore (`archivio.py ocr-avvio --minuti 120`) |
 | Controllo aggiornamenti | ogni 3 ore | Cerca una versione nuova nelle Release; la mette quando la finestra è chiusa da 10 minuti, o subito con "Aggiorna ora" dall'icona |
 

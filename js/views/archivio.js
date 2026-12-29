@@ -8,8 +8,9 @@ import { toast, arm, openSheet, sheetOpen } from '../ui.js';
 import { tabella, bottoniExport } from '../conti/tabelle.js';
 import * as P from './archivio-dati.js';
 import * as L from '../archivio-link.js';
+import { pagina as nuovi, nAct, campo as nCampo } from './archivio-nuovi.js';
 
-export const SUBS = { scaffale: 'Scaffale', raccoglitore: 'Raccoglitore', cerca: 'Cerca nei documenti', rivedere: 'Da rivedere', ponte: 'Collegamento al PC' };
+export const SUBS = { scaffale: 'Scaffale', raccoglitore: 'Raccoglitore', cerca: 'Cerca nei documenti', nuovi: 'File nuovi', rivedere: 'Da rivedere', ponte: 'Collegamento al PC' };
 const STATI = { da_rivedere: ['wa', 'Da rivedere'], proposto: ['info', 'Proposta automatica'], confermato: ['ok', 'Confermato'], riservato: ['bad', 'Riservato'] };
 const DA = { cartella: 'dalla cartella', regole: 'dalle regole', claude: 'da Claude', llm: 'dal modello sul PC', utente: 'da te' };
 const f = UI.f;
@@ -28,7 +29,7 @@ const isLetto = e => !e.carico && !e.err;
 
 export function render() {
   const sub = SUBS[UI.sub.archivio] ? UI.sub.archivio : 'scaffale';
-  const V = { scaffale, raccoglitore, cerca, rivedere, ponte };
+  const V = { scaffale, raccoglitore, cerca, nuovi, rivedere, ponte };
   const st = P.leggi('/stato');
   const testa = `<header class="pagehead"><h1>${esc(sub === 'raccoglitore' && f.ar_area ? 'Raccoglitore' : sub === 'scaffale' ? 'Archivio documenti' : SUBS[sub])}</h1><div class="btns">${pillola(st)}</div></header>`;
   const titolo = sub === 'scaffale' ? 'Archivio documenti' : sub === 'raccoglitore' ? nomeRaccoglitore() : SUBS[sub];
@@ -339,6 +340,7 @@ function ridisegnaFoglio() {
 }
 
 export async function arAct(a, b, d) {
+  if (a.startsWith('ar-n')) return nAct(a, b, d);
   switch (a) {
     case 'ar-riprova': P.svuota(); toast('Riprovo il collegamento…'); return rerender();
     case 'ar-prova': P.salvaConf({ prova: d.v === '1' }); f.ar_doc = ''; toast(d.v === '1' ? 'Dati di prova: documenti inventati' : 'Torno al ponte del PC'); return rerender();
@@ -412,7 +414,8 @@ async function salva(corr, b, msg) {
 
 const cercaPresto = debounce(() => rerender(), 300);
 export function arInput(t) {
+  if (t.dataset.act === 'ar-nCampo') return nCampo(t);
   if (t.dataset.f === 'ar_cq') { f.ar_cq = t.value; const el = document.getElementById('arcl-list'); const doc = docPer(f.ar_doc); if (el && doc && L.TIPI[f.ar_coll]) el.innerHTML = listaScelte(doc, f.ar_coll, t.value); return; }
   if (t.dataset.f === 'ar_pq') { if (perScheda) { perScheda.q = t.value; cercaPerPresto(); } return; }
   if (t.dataset.f) { f[t.dataset.f] = t.value; if (t.dataset.f === 'ar_rq') f.ar_lim = ''; cercaPresto(); } }
-export function arChange(t) { if (t.dataset.act === 'ar-filtro') { f[t.dataset.f] = t.value; if (t.dataset.f === 'ar_sa') { f.ar_st = f.ar_sc = f.ar_sp = ''; } rerender(); } }
+export function arChange(t) { if (t.dataset.act === 'ar-nCampo') return nCampo(t); if (t.dataset.act === 'ar-filtro') { f[t.dataset.f] = t.value; if (t.dataset.f === 'ar_sa') { f.ar_st = f.ar_sc = f.ar_sp = ''; } rerender(); } }

@@ -237,7 +237,8 @@ def scansiona():
             registra(db, 'modificato', imp, p, prima=r['impronta'])
         else:
             n['nuovi'] += 1
-            db.execute('INSERT INTO file (percorso, sorgente, impronta, dimensione, modificato, estensione, visto) '
+            # REPLACE: il percorso può essere entrato adesso nel catalogo, da uno spostamento dell'app (smista.py)
+            db.execute('INSERT OR REPLACE INTO file (percorso, sorgente, impronta, dimensione, modificato, estensione, visto) '
                        'VALUES (?,?,?,?,?,?,?)', (p, sorgente, imp, st.st_size, st.st_mtime, est, quando))
             nuove_impronte.setdefault(imp, p)
             if noti:   # alla prima scansione non riempiamo il registro di "nuovo"
@@ -1055,6 +1056,12 @@ def aggiorna():
             leggi_scansioni(solo_nuove=True)
         except Exception as e:                 # un guasto della lettura non deve fermare il resto
             print(f'  lettura ottica interrotta: {type(e).__name__}: {str(e)[:200]}')
+        print('\n--- 3a. Proposte di cartella per i file arrivati')
+        try:                                   # prima dei passi lunghi: così nell'app si vedono subito
+            import smista
+            smista.calcola()
+        except Exception as e:
+            print(f'  proposte non calcolate: {type(e).__name__}: {str(e)[:200]}')
         ocfg = lettura_ocr.config()
         # 3b è lungo: --senza-llm (giro veloce, senza i lavori pesanti) lo salta
         if ocfg['attivo'] and ocfg['minuti_arretrati'] > 0 and '--senza-llm' not in sys.argv:
@@ -1300,6 +1307,7 @@ if __name__ == '__main__':
                'rileggi-ocr': lambda: __import__('lettura_ocr').rileggi(),
                'stato-ocr': lambda: __import__('lettura_ocr').stato(),
                'ocr-avvio': lambda: __import__('lettura_ocr').all_avvio(),
+               'smista': lambda: __import__('smista').calcola(),
                'nuovi': lambda: __import__('ia_locale').nuovi()}
     if len(sys.argv) < 2 or sys.argv[1] not in comandi:
         print(__doc__)
