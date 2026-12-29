@@ -13,7 +13,7 @@ import { aggiornaNdvi } from '../ndvimappa.js';
 import { contiVisibili } from '../conti/visibili.js';
 import { aggiornaProp } from '../proprietamappa.js';
 import { aggiornaPac } from '../pacmappa.js';
-import { MP, prefs } from './stato.js';
+import { MP, prefs, conFoto } from './stato.js';
 import { colorFor, SENZA_COLTURA, legendItems } from './colori.js';
 import { prendiPunto } from './punto.js';
 
@@ -55,7 +55,7 @@ export function restyle() {
 function aspettoMappa() {
   const el = $('#map'); if (!el || !MP.map) return;
   const i = Math.max(.1, Math.min(.9, (prefs.intensita || 30) / 100));
-  const foto = prefs.base === 'fvg';
+  const foto = conFoto();
   el.classList.toggle('campi-lontani', lontano());
   el.classList.toggle('tinta-foto', foto && !lontano());
   el.classList.toggle('senza-tinta', prefs.colorBy === 'nessuno');

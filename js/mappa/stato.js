@@ -12,7 +12,7 @@ export const MP = {
   riservaCat: false,   // catasto lento: si mostrano le immagini
   catLayer: null, catPart: null,   // particella evidenziata
 };
-export const prefs = Object.assign({ base: 'fvg', particelle: false, fogli: false, nomi: true, etichette: false, note: true, colorBy: 'coltura', intensita: 30 }, lsGet('ces.map', {}));
+export const prefs = Object.assign({ base: 'agea', particelle: false, fogli: false, nomi: true, etichette: false, note: true, colorBy: 'coltura', intensita: 30 }, lsGet('ces.map', {}));
 if (!prefs.v2) { prefs.v2 = 1; prefs.base = 'sat2'; prefs.lum = 100; prefs.con = 100; prefs.sat = 100; prefs.cal = 0; delete prefs.satFx; try { localStorage.setItem('ces.map', JSON.stringify(prefs)); } catch (e) { } }
 // campi meno coprenti (si vede la foto sotto): il vecchio valore predefinito 70 passa a 40
 if (!prefs.v3) { prefs.v3 = 1; if (!prefs.intensita || prefs.intensita === 70) prefs.intensita = 40; try { localStorage.setItem('ces.map', JSON.stringify(prefs)); } catch (e) { } }
@@ -25,4 +25,9 @@ if (!prefs.v6) { prefs.v6 = 1; prefs.etichette = false; try { localStorage.setIt
 // 1.23.2: riempimento 0,30 come il valore vero di xFarm; chi aveva 15 o il vecchio 40 passa a 30, una scelta diversa resta
 if (!prefs.v7) { prefs.v7 = 1; if (!prefs.intensita || prefs.intensita === 15 || prefs.intensita === 40) prefs.intensita = 30; try { localStorage.setItem('ces.map', JSON.stringify(prefs)); } catch (e) { } }
 
+// 1.109: sfondo di partenza le foto AGEA 2023; l'ortofoto della Regione (2017-2020, server spesso fermo) resta da scegliere nei livelli
+if (!prefs.v8) { prefs.v8 = 1; if (prefs.base === 'fvg') prefs.base = 'agea'; try { localStorage.setItem('ces.map', JSON.stringify(prefs)); } catch (e) { } }
+
+/** Lo sfondo scelto è una foto dall'alto (AGEA o Regione) e non una carta. */
+export const conFoto = () => prefs.base === 'agea' || prefs.base === 'fvg';
 export const savePrefs = () => lsSet('ces.map', prefs);
