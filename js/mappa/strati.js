@@ -4,7 +4,7 @@ import { toast } from '../ui.js';
 import { collegamento } from '../catasto.js';
 import { ZOOM_PARTICELLE } from '../catastomappa.js';
 import { CONFINE_FVG } from '../confine-fvg.js';
-import { MP, prefs } from './stato.js';
+import { MP, prefs, conFoto } from './stato.js';
 
 const CAT_URL = 'https://wms.cartografia.agenziaentrate.gov.it/inspire/wms/ows01.php';
 
@@ -23,7 +23,7 @@ const dentroAnello = (lon, lat, r) => { let d = false; for (let i = 0, j = r.len
 const dentroFVG = (lat, lon) => inFVG(lat, lon) && CONFINE_FVG.some(p => dentroAnello(lon, lat, p[0]) && !p.slice(1).some(b => dentroAnello(lon, lat, b)));
 // vista tutta dentro il confine: controllo su una griglia 5×5 di punti (il confine è irregolare, gli angoli soli non bastano)
 const vistaDentroFVG = b => { for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (!dentroFVG(b.getSouth() + (b.getNorth() - b.getSouth()) * i / 4, b.getWest() + (b.getEast() - b.getWest()) * j / 4)) return false; return true; };
-export const esriSeServe = () => { if (MP.map && MP.esriFuori) { if (vistaDentroFVG(MP.map.getBounds())) MP.base.fvg.removeLayer(MP.esriFuori); else MP.base.fvg.addLayer(MP.esriFuori); } };
+export const esriSeServe = () => { if (MP.map && MP.map._loaded && MP.esriFuori) { const b = conFoto() ? prefs.base : 'agea'; if (vistaDentroFVG(MP.map.getBounds())) MP.base[b].removeLayer(MP.esriFuori); else MP.base[b].addLayer(MP.esriFuori); } };
 
 // Il WMS catastale accetta solo coordinate geografiche (EPSG:6706, WMS 1.1.1, ordine lon,lat)
 // Strato satellitare che non lascia mai buchi: se a quello zoom la foto manca (errore o riquadro grigio
@@ -63,6 +63,44 @@ export const SatLayer = window.L ? L.TileLayer.extend({
 // Ortofoto FVG disegnata su canvas con FILTRO_FVG: un costo per tessera invece di un filtro dal vivo su tutto lo strato,
 // che rallentava zoom e spostamenti. Il server non ha CORS: l'immagine si può disegnare (canvas "sporcato") ma non leggere, e non serve.
 export const filtroCanvas = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
+
+// Colori di AGEA 2023 verso gli stessi valori (Povoletto, 29/12/2026): luminosità 0,577 → 0,464, saturazione 0,193 → 0,253
+const FILTRO_AGEA = 'brightness(0.82) contrast(1.1) saturate(1.2)';
+
+// Riserva delle foto (1.109.0): il 29/12/2026 il server della Regione non rispondeva e restava solo la copia sfocata (MP.sotto).
+// Una foto che non arriva (errore, o 8 s in cui non ne è arrivata nessuna) si prende dal satellite Esri. Dopo due mancate di fila il
+// servizio si considera fermo per 3 minuti e si va subito a Esri; poi si riprova da solo.
+const FOTO_LENTA_MS = 8000, FOTO_FERMA_MS = 180000;
+const servizi = { agea: { nome: 'Le foto AGEA non rispondono' }, fvg: { nome: 'L\'ortofoto della Regione non risponde' } };
+let ultimoAvvisoFoto = 0;
+function mancata(s) {
+  s.mancate = (s.mancate || 0) + 1;
+  if (s.mancate < 2 || navigator.onLine === false) return;
+  s.fermoFino = Date.now() + FOTO_FERMA_MS;
+  if (Date.now() - ultimoAvvisoFoto > 1800000) { ultimoAvvisoFoto = Date.now(); toast(s.nome + ': intanto mostro il satellite Esri.'); }
+}
+/** Scarica una foto e la passa a `disegna`; se non arriva riempie la tessera con Esri. */
+function fotoORiserva(s, url, c, coords, disegna, done) {
+  const riserva = () => MP.esriFuori._try(c, coords, 0, true, done);
+  if (Date.now() < (s.fermoFino || 0)) { riserva(); return; }
+  const img = new Image(); let da = Date.now(), t;
+  const rinuncia = () => { clearTimeout(t); img.onload = img.onerror = null; img.src = ''; mancata(s); riserva(); };
+  // con tante foto in coda l'attesa è normale: si rinuncia solo se nel frattempo non ne è arrivata nessuna
+  const controlla = () => { if ((s.buona || 0) >= da) { da = Date.now(); t = setTimeout(controlla, FOTO_LENTA_MS); } else rinuncia(); };
+  t = setTimeout(controlla, FOTO_LENTA_MS);
+  img.onload = () => { clearTimeout(t); s.buona = Date.now(); s.mancate = 0; disegna(img); c.complete = true; done(null, c); };
+  img.onerror = rinuncia;
+  img.src = url;
+}
+// Ortofoto AGEA (volo 2023 per il Friuli, 20 cm, CC BY 4.0): tessere già pronte fino allo zoom 18, trasparenti fuori dalle regioni del volo.
+// Fuori dal Friuli il server risponde con tessere trasparenti (misurato su Slovenia, Austria, mare e Veneto): lì si vede il satellite Esri.
+export const AgeaLayer = window.L ? L.TileLayer.extend({
+  createTile(coords, done) {
+    const c = document.createElement('canvas'), sz = this.getTileSize(); c.width = sz.x; c.height = sz.y;
+    fotoORiserva(servizi.agea, this.getTileUrl(coords), c, coords, img => { const ctx = c.getContext('2d'); if (filtroCanvas) ctx.filter = FILTRO_AGEA; ctx.drawImage(img, 0, 0, c.width, c.height); }, done);
+    return c;
+  },
+}) : null;
 export const FvgLayer = window.L ? L.TileLayer.WMS.extend({
   createTile(coords, done) {
     const c = document.createElement('canvas'), sz = this.getTileSize(); c.width = sz.x; c.height = sz.y;
@@ -77,15 +115,12 @@ export const FvgLayer = window.L ? L.TileLayer.WMS.extend({
     const centro = this._map.unproject(o.add(sz.divideBy(2)), coords.z);
     const tutta = [[0, 0], [sz.x, 0], [0, sz.y], [sz.x, sz.y]].every(([x, y]) => { const ll = this._map.unproject(o.add([x, y]), coords.z); return dentroFVG(ll.lat, ll.lng); }) && dentroFVG(centro.lat, centro.lng);
     if (!dentro) { c.complete = true; setTimeout(() => done(null, c)); return c; }
-    const img = new Image();
-    img.onload = () => {
+    fotoORiserva(servizi.fvg, this.getTileUrl(coords), c, coords, img => {
       const ctx = c.getContext('2d');
       // tessera tutta dentro (quasi sempre da vicino): niente ritaglio; sul bordo si disegna solo dentro il confine
       if (!tutta) { ctx.beginPath(); for (const pts of anelli) { pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); } ctx.clip('evenodd'); }
-      if (filtroCanvas) ctx.filter = FILTRO_FVG; ctx.drawImage(img, 0, 0, c.width, c.height); c.complete = true; done(null, c);
-    };
-    img.onerror = e => { c.complete = true; done(e, c); };
-    img.src = this.getTileUrl(coords);
+      if (filtroCanvas) ctx.filter = FILTRO_FVG; ctx.drawImage(img, 0, 0, c.width, c.height);
+    }, done);
     return c;
   },
 }) : null;
@@ -101,10 +136,10 @@ export const CatastoLayer = window.L ? L.TileLayer.extend({
 
 export function applyLayers() {
   Object.values(MP.base).forEach(l => MP.map.removeLayer(l));
-  if (prefs.base === 'fvg') { if (!MP.map.hasLayer(MP.sotto)) MP.sotto.addTo(MP.map); } else MP.map.removeLayer(MP.sotto);
-  (MP.base[prefs.base] || MP.base.fvg).addTo(MP.map);
+  if (conFoto()) { if (!MP.map.hasLayer(MP.sotto)) MP.sotto.addTo(MP.map); } else MP.map.removeLayer(MP.sotto);
+  (MP.base[prefs.base] || MP.base.agea).addTo(MP.map); esriSeServe();
   const vett = !!collegamento();
-  ['nomi', 'particelle', 'fogli'].forEach(k => { const on = prefs[k] && (k !== 'nomi' || prefs.base === 'fvg') && (k === 'nomi' || !vett || MP.riservaCat); if (on) MP.overlays[k].addTo(MP.map); else MP.map.removeLayer(MP.overlays[k]); });
+  ['nomi', 'particelle', 'fogli'].forEach(k => { const on = prefs[k] && (k !== 'nomi' || conFoto()) && (k === 'nomi' || !vett || MP.riservaCat); if (on) MP.overlays[k].addTo(MP.map); else MP.map.removeLayer(MP.overlays[k]); });
   const cv = MP.overlays.catasto;
   if (vett && (prefs.particelle || prefs.fogli)) {
     const cambia = cv.options.particelle !== !!prefs.particelle || cv.options.fogli !== !!prefs.fogli;
