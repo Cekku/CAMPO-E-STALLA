@@ -69,11 +69,12 @@ function leggiMovimento(righe) {
   const t = righe.join('\n'); const uno = re => ((re.exec(t) || [])[1] || '').trim();
   // la descrizione è spezzata su più righe, con la sua etichetta in mezzo
   const desc = righe.slice(righe.findIndex(r => /DISPOSIZIONI DI BONIFICO/i.test(r))).filter(r => !/^Descrizione operazione$/i.test(r)).join(' ').replace(/\s*\d{2}\/\d{2}\/\d{4} - \d{2}:\d{2}:\d{2}.*$/, '');
+  if ((t.match(/^DATI MOVIMENTO\b/gim) || []).length > 1) throw new Error('Nel file ci sono più movimenti: carica una contabile per volta.');
   const pezzo = re => ((re.exec(desc) || [])[1] || '').trim();
   const importo = leggiNumero(uno(/^Importo\s*-\s*([\d.]+,\d{2})/im)); const data = dataIt(uno(/^Data esecuzione\s+(\S+)/im));
   const beneficiario = pezzo(/\bA fav\s*:\s*(.*?)\s*(?:ID\.\s?MSG|ID\.\s?END|RICON\.|$)/i); const causale = pezzo(/\bRICON\.(?:\s*\d+\.)?\s*:?\s*(.*)$/i);
   if (!importo || !data || !beneficiario) throw new Error('Nella contabile non ho trovato beneficiario e importo del bonifico.');
-  return [{ beneficiario, iban: pezzo(/\bbenef\w*\s*:\s*([A-Z]{2}\d{2}[A-Z0-9]{10,30})/i), importo, data, causale, causaleBancaria: '', id: pezzo(/END TO END\s*:\s*(\S+)/i), stato: '', ordinante: uno(/^Denominazione conto\s+(.+)$/im), comp: competenzaDaCausale(causale, data), stipendio: /stipend|salari|retribu|busta paga|mensilit|tredicesima|quattordicesima/i.test(causale) }];
+  return [{ beneficiario, iban: pezzo(/\bbenef\w*\s*:\s*([A-Z]{2}\d{2}[A-Z0-9]{10,30})/i), importo, data, causale, causaleBancaria: '', id: pezzo(/END TO END\s*:\s*(\S*\d{6}\S*)/i), stato: '', ordinante: uno(/^Denominazione conto\s+(.+)$/im), comp: competenzaDaCausale(causale, data), stipendio: /stipend|salari|retribu|busta paga|mensilit|tredicesima|quattordicesima/i.test(causale) }];
 }
 
 /** Legge una contabile o una distinta di bonifici: ritorna l'elenco dei bonifici. */

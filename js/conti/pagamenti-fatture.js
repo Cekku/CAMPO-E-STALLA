@@ -23,7 +23,7 @@ function stessoNumero(a, b) {
 export const nomeInComune = (a, b) => { const y = new Set(parole(b)); return parole(a).some(w => y.has(w)); };
 /** Il numero scritto nella causale dopo "fattura" è quello della fattura? true, false, o null se la causale non ha un numero. */
 export function numeroTorna(causale, numero) {
-  const x = /(?:\bFATT\w*|\bFT\b|\bDOCUMENT\w*\s+N)(.*)$/i.exec(String(causale || '')); if (!x) return null;
+  const x = /(?:\bFATT(?!OR)\w*|\bFT\b|\bDOCUMENT\w*\s+N)(.*)$/i.exec(String(causale || '')); if (!x) return null;
   // le date e i codici lunghi della banca non sono numeri di fattura; un anno da solo ("saldo ft mese di maggio 2025") non dice che è un'altra
   const scritti = x[1].replace(/\b\d{1,2}[/.-]\d{1,2}[/.-](?:20)?\d{2}\b/g, ' ').split(/[\s,;]+/).filter(w => /[1-9]/.test(w)); const suoi = gruppi(numero);
   const numeri = scritti.filter(w => !/^20\d\d$/.test(w)); if (!suoi.length || !scritti.length) return null;
@@ -32,7 +32,7 @@ export function numeroTorna(causale, numero) {
 
 /** Data della fattura scritta nella causale ("Saldo fattura n. 2 del 31/12/2025"), o ''. */
 export function dataInCausale(causale) {
-  const x = /(?:\bFATT\w*|\bFT\b).*?\bDEL\s*(\d{1,2})[/.-](\d{1,2})[/.-]((?:20)?\d{2})(?!\d)/i.exec(String(causale || '')); if (!x) return '';
+  const x = /(?:\bFATT(?!OR)\w*|\bFT\b).*?\bDEL\s*(\d{1,2})[/.-](\d{1,2})[/.-]((?:20)?\d{2})(?!\d)/i.exec(String(causale || '')); if (!x) return '';
   const d = `${x[3].length === 2 ? '20' + x[3] : x[3]}-${x[2].padStart(2, '0')}-${x[1].padStart(2, '0')}`; return okD(d) ? d : '';
 }
 
@@ -112,10 +112,14 @@ function tempoGiusto(dallaPiuNuova, data) {
   const vecchia = dallaPiuNuova[dallaPiuNuova.length - 1]; if (distanza(vecchia.f.data, data) <= 183) return vecchia;
   const quando = x => distanza(x.f.scadenza || x.f.data, data); return [...dallaPiuNuova].sort((a, b) => quando(a) - quando(b))[0];
 }
-/** Ritenuta d'acconto (20% del compenso, senza la cassa del 2, 4 o 5%) se spiega giusto la differenza fra fattura e bonifico; se no 0. */
+/** Ritenuta d'acconto (20% del compenso, senza la cassa del 2, 4 o 5% e senza il bollo da 2 €) se spiega giusto la differenza fra fattura e bonifico; se no 0. */
 export function ritenutaTrattenuta(f, pagato) {
-  if (f.tipo !== 'Acquisto' || (f.pagamentiBanca || []).length || N(f.totale) <= 0 || f.ritenuta) return 0;
-  const manca = r2(N(f.totale) - pagato); return [1, 1.02, 1.04, 1.05].some(c => Math.abs(N(f.imponibile) / c * 0.2 - manca) <= 0.02) ? manca : 0;
+  const tot = N(f.totale), imp = N(f.imponibile), manca = r2(tot - pagato);
+  if (f.tipo !== 'Acquisto' || (f.pagamentiBanca || []).length || tot <= 0 || manca <= 0) return 0;
+  if (N(f.ritenuta)) return Math.abs(tot - imp - N(f.iva)) <= 2.01 && Math.abs(N(f.ritenuta) - manca) <= 0.02 ? manca : 0; // totale al netto: non manca niente
+  // ritenuta non letta: senza cassa un acconto dell'80% sarebbe uguale, quindi vale solo per una parcella
+  const casse = /^TD0[36]/.test(f.tipoDoc || '') ? [1, 1.02, 1.04, 1.05] : [1.02, 1.04, 1.05];
+  return [0, 2].some(bollo => casse.some(c => Math.abs((imp - bollo) / c * 0.2 - manca) <= 0.02)) ? manca : 0;
 }
 /** Fatture candidate per un movimento: stessa controparte, importo uguale al totale (o alla somma di più fatture), numero nella causale. */
 export function candidateFatture(m, gia = new Map()) {
@@ -160,7 +164,7 @@ export async function registraSuFatture(m, ids, fonte, imp) {
   const fs = ids.map(id => S.fatture.find(f => f.id === id)).filter(Boolean).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
   fs.forEach((f, i) => {
     const st = statoPagamento(f); const v = i === fs.length - 1 ? resto : Math.min(resto, Math.max(0, st.residuo)); resto = r2(resto - v);
-    const { id, ...data } = f; const pb = (data.pagamentiBanca || []).filter(p => p.mov !== m.id); const rit = fs.length === 1 && m.importo < 0 ? ritenutaTrattenuta(f, v) : 0;
+    const { id, ...data } = f; const pb = (data.pagamentiBanca || []).filter(p => p.mov !== m.id); const rit = fs.length === 1 && m.importo < 0 ? ritenutaTrattenuta(Object.assign({}, f, { pagamentiBanca: pb }), v) : 0;
     pb.push({ mov: m.id, data: m.data, importo: r2(v), descrizione: String(m.descrizione || '').slice(0, 160), fonte, ...(rit ? { ritenuta: rit } : {}), ...(imp ? { imp } : {}) });
     rows.push({ col: 'fatture', id, data: Object.assign(data, { pagamentiBanca: pb }) });
   });
@@ -172,10 +176,11 @@ export async function spostaPagamenti() {
   let n = 0;
   for (const f of [...S.fatture]) for (const p of f.pagamentiBanca || []) {
     if (numeroTorna(p.descrizione, f.numero) !== false) continue;
-    const altre = S.fatture.filter(x => x.id !== f.id && x.tipo === f.tipo && x.piva && x.piva === f.piva && !(x.pagamentiBanca || []).length && Math.abs(Math.abs(N(x.totale)) - N(p.importo)) < 0.01 && (x.data || '') <= p.data && distanza(x.data, p.data) <= 366 && numeroTorna(p.descrizione, x.numero) === true);
+    const dc = dataInCausale(p.descrizione);
+    const altre = S.fatture.filter(x => x.id !== f.id && x.tipo === f.tipo && x.piva && x.piva === f.piva && !(x.pagamentiBanca || []).length && Math.abs(Math.abs(N(x.totale)) - N(p.importo)) < 0.01 && (x.data || '') <= p.data && distanza(x.data, p.data) <= 366 && (!dc || distanza(x.data, dc) <= 5) && numeroTorna(p.descrizione, x.numero) === true);
     if (altre.length !== 1) continue;
     const via = S.fatture.find(x => x.id === f.id); const { id, ...da } = via; const { id: id2, ...a } = altre[0];
-    await store.bulkPut([{ col: 'fatture', id, data: Object.assign(da, { pagamentiBanca: da.pagamentiBanca.filter(x => x.mov !== p.mov) }) }, { col: 'fatture', id: id2, data: Object.assign(a, { pagamentiBanca: [p] }) }]); n++;
+    await store.bulkPut([{ col: 'fatture', id, data: Object.assign(da, { pagamentiBanca: da.pagamentiBanca.filter(x => x.mov !== p.mov) }) }, { col: 'fatture', id: id2, data: Object.assign(a, { pagamentiBanca: [Object.assign({}, p, { spostato: f.numero })] }) }]); n++;
   }
   return n;
 }
