@@ -172,13 +172,15 @@ export function qta(r, p) {
 }
 
 /* ---------------- importi e prezzi ---------------- */
-/** Sconto di riga "-10%", "10%", "10+5%" (a cascata), "+5%" (maggiorazione) → frazione; senza % non si usa. */
+/** Sconto di riga "-10%", "10%", "10+5%" o "-2% -100%" (a cascata), "+5%" (maggiorazione) → frazione; senza % non si usa. */
 export function scontoPerc(s) {
   const t = String(s || '').replace(/\s/g, ''); if (!t.includes('%')) return 0;
   const neg = /^\+/.test(t); let resta = 1;
-  for (const x of t.replace(/^[+-]/, '').replace(/%/g, '').split('+')) { const v = parseFloat(x.replace(',', '.')); if (v > 0 && v < 100) resta *= 1 - v / 100; }
+  for (const x of t.replace(/^[+-]/, '').split(/[%+-]+/)) { const v = parseFloat(x.replace(',', '.')); if (v > 0 && v <= 100) resta *= 1 - v / 100; }
   return neg ? -(1 - resta) : 1 - resta;
 }
+/** Merce in omaggio (sconto merce): importo zero con lo sconto del 100%. Entra in magazzino a quantità piena e senza prezzo (1.106.3). */
+export const omaggio = r => !importoNetto(r) && Math.abs(N(r.quantita)) > 0 && scontoPerc(r.sconto) === 1;
 /** Importo della riga senza IVA al netto dello sconto di riga (se l'importo letto è ancora prezzo × quantità). */
 export function importoNetto(r) {
   const imp = N(r.importo), q = Math.abs(N(r.quantita)), pr = Math.abs(N(r.prezzo)), sc = scontoPerc(r.sconto);
@@ -330,7 +332,7 @@ export function classifica({ righe, fatture, prodotti, movimenti = [], fatti = {
       if (!(Math.abs(imp) > 0)) continue;
       tipo = q0 > 0 && !SCONTO.test(d) ? 'reso' : 'prezzo';
       if (!nota && tipo === 'prezzo') continue;   // sconto scritto nella fattura: entra nel prezzo da solo (quotaSconti)
-    } else { if (!(q0 > 0) || !(imp > 0)) continue; tipo = 'carico'; }
+    } else { if (!(q0 > 0) || !(imp > 0 || omaggio(r))) continue; tipo = 'carico'; }
     const fam = famDi(r);
     const ric = riconosci(r, ps, fam, fito);
     const forte = ric.come === 'descrizione' || (ric.come === 'codice' && (!ric.altraCosa || nota || imp < 0));   // note di credito col codice: fra i dubbi, non fuori
@@ -363,7 +365,7 @@ export function classifica({ righe, fatture, prodotti, movimenti = [], fatti = {
       if (p && qq.q > 0) {
         const pu = imp * (1 + quotaSconti(f)) / qq.q; const u = PZ.ultimo.get(p.id); const rif = puGiro.has(p.id) ? puGiro.get(p.id) : u ? u.pu : N(p.prezzo);   // anche i carichi pronti di questo giro
         if (!(rif > 0) && qq.come === 'confezione') perche.push('prima volta con questa confezione: controlla la quantità');
-        if (rif > 0 && (pu / rif > 2.5 || pu / rif < 0.4)) perche.push(`prezzo molto diverso dall'ultima volta (${FMT(pu)} € contro ${FMT(rif)} € per ${p.unita || 'unità'}): controlla la quantità`);
+        if (rif > 0 && !omaggio(r) && (pu / rif > 2.5 || pu / rif < 0.4)) perche.push(`prezzo molto diverso dall'ultima volta (${FMT(pu)} € contro ${FMT(rif)} € per ${p.unita || 'unità'}): controlla la quantità`);
         // carico uguale lo stesso giorno: scritto a mano, o da un'altra fattura dello stesso fornitore (o senza P.IVA: forse una copia)
         const altroForn = m => { const g = fat.get(fidDi(m.fattRiga)); return g && pivaN(g.piva) && pivaN(r.piva) && pivaN(g.piva) !== pivaN(r.piva); };
         const ug = m => m.tipo === 'Carico' && m.prodottoId === p.id && (m.data === x.data || m.data === r.data) && Math.abs(N(m.quantita) - qq.q) < 0.001 && (!m.fattRiga || (fidDi(m.fattRiga) !== r.fid && !altroForn(m)));
@@ -374,7 +376,10 @@ export function classifica({ righe, fatture, prodotti, movimenti = [], fatti = {
       const fr = fornDi(r); const lim = addD(x.data, tipo === 'reso' ? -365 : -180);
       const carichi = [...daFattura, ...giaPrese.values()].filter(m => m.tipo === 'Carico' && (!p || m.prodottoId === p.id) && fidDi(m.fattRiga) !== r.fid
         && fornDi(fat.get(fidDi(m.fattRiga))) === fr && m.data <= x.data && m.data >= lim).sort((y, z) => z.data.localeCompare(y.data));
-      x.origini = carichi.map(m => String(m.fattRiga)).slice(0, 4); x.origine = x.origini[0] || '';
+      // una correzione di prezzo va su merce pagata: su un omaggio si perderebbe (vale anche per "è solo una correzione del prezzo" di un reso)
+      const pagati = carichi.filter(m => { const g = fat.get(fidDi(m.fattRiga)); const o = g && (g.righe || [])[+String(m.fattRiga).slice(String(m.fattRiga).lastIndexOf(':') + 1)]; return !(o && omaggio(o)); });
+      if (tipo === 'prezzo') carichi.splice(0, carichi.length, ...pagati);
+      x.origini = pagati.map(m => String(m.fattRiga)).slice(0, 4); x.origine = x.origini[0] || '';
       x.qOrig = carichi.length ? N(carichi[0].quantita) : 0; x.pOrig = carichi.length ? pid.get(carichi[0].prodottoId) || null : null;
       if (!carichi.length) perche.push(p ? `non trovo il carico di «${p.nome}» dallo stesso fornitore prima della nota` : 'non trovo il carico d\'origine');
       if (tipo === 'reso' && p && carichi.length && qq.q > 0) {
@@ -385,7 +390,7 @@ export function classifica({ righe, fatture, prodotti, movimenti = [], fatti = {
     }
     if (!perche.length && p) {
       x.prodotto = p; x.q = qq.q; out.pronte.push(x);
-      if (tipo === 'carico') puGiro.set(p.id, imp * (1 + quotaSconti(f)) / qq.q);
+      if (tipo === 'carico' && !omaggio(r)) puGiro.set(p.id, imp * (1 + quotaSconti(f)) / qq.q);
       if (tipo !== 'prezzo') giaPrese.set(k, { tipo: tipo === 'reso' ? 'Scarico' : 'Carico', reso: tipo === 'reso', prodottoId: p.id, quantita: qq.q, data: x.data, fattRiga: k });
       continue;
     }

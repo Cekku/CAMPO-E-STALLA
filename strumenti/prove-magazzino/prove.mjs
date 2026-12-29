@@ -28,6 +28,8 @@ t('parole: codici con cifre restano, pesi no', R.paroleDa('MAIS P1234 SACCO 5000
 t('sconto -10%', uguale(R.scontoPerc('-10%'), 0.1));
 t('sconto a cascata 10+5%', uguale(R.scontoPerc('10+5%'), 1 - 0.9 * 0.95));
 t('maggiorazione +5%', uguale(R.scontoPerc('+5%'), -0.05));
+t('sconto a cascata col meno: -2% -100% = tutto', R.scontoPerc('-2.00% -100.00%') === 1 && R.scontoPerc('-100.00%') === 1);
+t('due percentuali senza segno non si attaccano', uguale(R.scontoPerc('10% 0%'), 0.1));
 t('sconto senza % ignorato', R.scontoPerc('-2,00') === 0);
 t('importo non ancora scontato → scontato', R.importoNetto({ prezzo: 20, quantita: 40, sconto: '-10%', importo: 800 }) === 720);
 t('importo già netto (XML) resta', R.importoNetto({ prezzo: 20, quantita: 40, sconto: '-10%', importo: 720 }) === 720);
@@ -41,6 +43,7 @@ t('senza unità: non sicura', q({ quantita: 40, um: '', descrizione: 'UREA SACCO
 t('pezzi in kg senza confezione: non si sa', q({ quantita: 40, um: 'NR', descrizione: 'UREA' }, P()).q === null);
 t('confezione in pezzi: proposta non sicura', q({ quantita: 3, um: 'CF', descrizione: 'SYNULOX' }, P({ unita: 'pz' })).certa === false);
 t('litri in litri', q({ quantita: 500, um: 'LT' }, P({ unita: 'l' })).certa);
+t('sementi: DS = dosi, sicura', q({ quantita: 22, um: 'DS', descrizione: 'SEME MAIS X 50MS' }, P({ categoria: 'Seme', unita: 'dosi' })).q === 22 && q({ quantita: 22, um: 'DS' }, P({ unita: 'dosi' })).certa);
 t('fattore imparato', q({ quantita: 3, um: 'CF' }, P({ unita: 'pz', convFatt: { 'conf>pz': 24 } })).q === 72);
 t('fattore imparato ma altra confezione: non sicura', q({ quantita: 10, um: 'SC', descrizione: 'UREA SACCO 50 KG' }, P({ convFatt: { 'sacco>kg': 25 } })).certa === false);
 t('kg in pezzi: non si sa', q({ quantita: 10, um: 'KG' }, P({ unita: 'pz' })).q === null);
@@ -67,6 +70,21 @@ const rUrea = (o = {}) => Object.assign({ descrizione: 'UREA 46% SACCO 25 KG', c
   const f3 = fatt(FA, '2026-03-01', [rUrea({ categoria: 'Da classificare' })]);
   const E3 = cl([f3], [urea]);
   t('riga da classificare con parole: dubbio, non da sola', E3.pronte.length === 0 && E3.daFare.length === 1 && E3.daFare[0].proposto === urea);
+  // omaggi (sconto 100%): entrano a quantità piena, senza prezzo, e non spostano il prezzo di riferimento
+  const fgr = fatt(FA, '2026-03-02', [rUrea({ importo: 0, prezzo: null, sconto: '-100.00%' }), rUrea({ importo: 0, sconto: '-2.00% -100.00%', quantita: 20 }), rUrea({ importo: 0, prezzo: null, sconto: '' })]);
+  const Eo = cl([fgr], [urea]);
+  t('omaggio senza prezzo: pronto a quantità piena, riga a zero senza sconto fuori', Eo.pronte.length === 2 && Eo.pronte[0].q === 1000 && Eo.pronte[1].q === 500 && Eo.daFare.length === 0, Eo.daFare.map(x => x.motivo));
+  const fom = fatt(FA, '2026-03-03', [rUrea({ importo: 0, sconto: '-100%' })]);
+  const Pom = R.prezzi({ fatture: [fom], movimenti: [...STORIA, { id: 'mo', tipo: 'Carico', prodottoId: 'urea', data: '2026-03-03', quantita: 1000, fattRiga: fom.id + ':0' }] });
+  t('omaggio: niente prezzo, resta quello di prima', !Pom.carico.has('mo') && Pom.ultimo.get('urea').pu === 0.8);
+  t('omaggio con importo ancora lordo: entra come omaggio', R.omaggio(rUrea({ sconto: '-100%' })) && cl([fatt(FA, '2026-03-04', [rUrea({ sconto: '-100%' })])], [urea]).pronte.length === 1);
+  {   // la correzione di prezzo va sul carico pagato, mai sull'omaggio
+    const fp1 = fatt(FA, '2026-03-05', [rUrea({ importo: 0, sconto: '-100%', quantita: 10 }), rUrea()]);
+    const ncS = fatt(FA, '2026-03-20', [{ descrizione: 'ABBUONO SU PREZZO UREA 46%', categoria: 'Concimi', quantita: null, importo: -20 }], { tipoDoc: 'TD04' });
+    const Ec = cl([fp1, ncS], [urea], [0, 1].map(i => ({ id: 'mf-c' + i, tipo: 'Carico', prodottoId: 'urea', data: '2026-03-05', quantita: i ? 1000 : 250, fattRiga: fp1.id + ':' + i })));
+    const xc = [...Ec.pronte, ...Ec.daFare].find(x => x.tipo === 'prezzo');
+    t('correzione di prezzo: solo il carico pagato, non l\'omaggio', xc && xc.origini.length === 1 && xc.origine === fp1.id + ':1' && !/più carichi/.test(xc.motivo), xc);
+  }
   const f4 = fatt(FA, '2026-03-01', [rUrea({ um: 'KG', quantita: 40, importo: 800 })]);
   const E4 = cl([f4], [urea], [{ id: 'm0', tipo: 'Carico', prodottoId: 'urea', data: '2026-01-10', quantita: 1000, prezzo: 0.8 }]);
   t('unità sbagliata in fattura (sacchi scritti kg): il prezzo lo scopre', E4.pronte.length === 0 && /prezzo molto diverso/.test(E4.daFare[0].motivo), E4.daFare.map(x => x.motivo));
