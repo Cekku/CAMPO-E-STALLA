@@ -29,7 +29,7 @@ Con il cloud la riservatezza è garantita dalle regole RLS in `supabase/schema.s
 
 - Acquisti divisi in **spese correnti** e **investimenti** (`eInvestimento`: categorie "Investimenti…"; il bestiame resta fra le spese). Torta e fornitori sono senza investimenti. Confronto con l'anno prima sui soli mesi chiusi (`mesiChiusi`).
 - Bilancino di metà anno: `ceAl(y)` legge "AL 30.09" dal nome del file; `parametri(y)` divide i costi del conto economico per litri e giorni dello stesso periodo (`datiFino`), il resto è dell'anno intero.
-- **Da incassare / da pagare** (`daSaldare`, solo anno in corso): fatture aperte che scadono dopo l'ultimo estratto conto (`estrattiFino`: il conto in uso più indietro; fermo da più di 120 giorni non conta). Le più vecchie senza pagamento si contano a parte: di solito sono solo da abbinare. Gli effetti (RiBa) non sono letti, quindi il numero è indicativo.
+- **Da incassare / da pagare** (`daSaldare`, solo anno in corso): fatture aperte che scadono dopo l'ultimo estratto conto (`estrattiFino`: il conto in uso più indietro; fermo da più di 120 giorni non conta; il conto si riconosce dal numero nel nome del file, perché l'IBAN può cambiare). Le più vecchie senza pagamento si contano a parte: di solito sono solo da abbinare. Gli effetti (RiBa) non sono letti, quindi il numero è indicativo.
 - Valori della stalla impossibili (`stallaDaMostrare`): trattino con il motivo sotto.
 - Prove: `prove/panoramica.test.mjs`.
 

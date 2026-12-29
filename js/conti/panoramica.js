@@ -17,10 +17,11 @@ export const somma = (v, n = 12) => r2(v.slice(0, n).reduce((t, x) => t + x, 0))
 /** Mesi da confrontare con l'anno prima: tutti per un anno finito, per l'anno in corso solo quelli già chiusi. */
 export const mesiChiusi = y => { const [a, m] = today().split('-').map(Number); return y < a ? 12 : y > a ? 0 : m - 1; };
 
-/** Fino a che giorno arrivano gli estratti conto completi, per ogni conto ancora in uso; '' se non ce ne sono. */
+/** Fino a che giorno arrivano gli estratti conto completi, per ogni conto ancora in uso; '' se non ce ne sono. Il conto si riconosce dal
+ *  numero nel nome del file, poi dall'IBAN: la banca può cambiare IBAN allo stesso conto, che sembrerebbe un altro fermo a metà anno. */
 export function estrattiFino() {
   const per = new Map();
-  for (const r of S.econfig) if (r.tipo === 'automatico' && r.tipoDoc === 'Estratto-conto' && okD(r.a)) { const k = String(r.conto || '').slice(-6); if (!per.has(k) || per.get(k) < r.a) per.set(k, r.a); }
+  for (const r of S.econfig) if (r.tipo === 'automatico' && r.tipoDoc === 'Estratto-conto' && okD(r.a)) { const k = ((/\bconto\D{0,3}(\d{5,})/i.exec(r.nome || '') || [])[1] || String(r.conto || '')).slice(-6); if (!per.has(k) || per.get(k) < r.a) per.set(k, r.a); }
   const date = [...per.values()].sort(); const ultima = date[date.length - 1]; if (!ultima) return '';
   return date.find(d => diff(d, ultima) <= 120); // un conto fermo da mesi è chiuso o non si carica più
 }
