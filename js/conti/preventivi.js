@@ -38,7 +38,7 @@ const UM = { g: ['peso', 0.001], kg: ['peso', 1], q: ['peso', 100], t: ['peso', 
 export const UM_NOMI = { kg: 'kg', q: 'quintale (q)', t: 'tonnellata (t)', g: 'grammo', l: 'litro', hl: 'ettolitro', m3: 'metro cubo', pz: 'pezzo', dose: 'dose', sacco: 'sacco', conf: 'confezione', balla: 'balla', rotolo: 'rotolo', bancale: 'bancale', m: 'metro', m2: 'metro quadro', ha: 'ettaro' };
 export const UM_ELENCO = Object.keys(UM_NOMI);
 const SIN = [[/^(kg|kgs|chil\w*|kilo\w*)$/, 'kg'], [/^(q|ql|qli|qle|qt|quint\w*)$/, 'q'], [/^(t|tn|ton|tonn\w*)$/, 't'], [/^(g|gr|gramm\w*)$/, 'g'], [/^(l|lt|lit\w*)$/, 'l'], [/^(hl|ettolit\w*)$/, 'hl'], [/^(m3|mc|metri ?cubi|metro ?cubo)$/, 'm3'],
-  [/^(pz|pezz\w*|n|nr|num\w*|cad\w*|un|unit\w*)$/, 'pz'], [/^(dos[ei]|unita seme)$/, 'dose'], [/^(sac\w*|sc)$/, 'sacco'], [/^(conf\w*|cf|cnf)$/, 'conf'], [/^(ball[ae]|rotoball[ae])$/, 'balla'], [/^(rot|rotol\w*)$/, 'rotolo'], [/^(banc\w*|pallet)$/, 'bancale'],
+  [/^(pz|pezz\w*|n|nr|num\w*|cad\w*|un|unit\w*)$/, 'pz'], [/^(ds|dos[ei]|unita seme)$/, 'dose'], [/^(sac\w*|sc)$/, 'sacco'], [/^(conf\w*|cf|cnf)$/, 'conf'], [/^(ball[ae]|rotoball[ae])$/, 'balla'], [/^(rot|rotol\w*)$/, 'rotolo'], [/^(banc\w*|pallet)$/, 'bancale'],
   [/^(m|mt|metr[oi]|ml|metri lineari)$/, 'm'], [/^(m2|mq|metri ?quadr\w*)$/, 'm2'], [/^(ha|ettar\w*)$/, 'ha']];
 /** Unità scritta in un qualsiasi modo ("Q.LI", "Kg", "tonn.") → chiave di UM, oppure il testo pulito se non si riconosce. */
 export function umNorm(s) {
