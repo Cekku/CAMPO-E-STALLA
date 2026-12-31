@@ -103,7 +103,7 @@ sezione('2. Dal telefono all\'archivio');
   nuova = { cartella: '01 SOCIETA', altre: [], nome: '2021-02-02 - Ditta Finta - n 9.pdf', sicuro: true, motivo: '' };
   const h = await nuovaScansione(); await inviata(h); await SC.giro();
   t('fattura già nei Conti: data e numero giusti, da confermare', una(h).stato === 'proposta' && una(h).proposta.nome === '2026-03-05 - Ditta Finta - n 45-A.pdf' && !una(h).proposta.sicuro && /già nei Conti/.test(una(h).proposta.motivo), una(h));
-  t('nel record solo i campi della proposta', Object.keys(una(h).proposta).sort().join() === 'altre,cartella,motivo,nome,sicuro,simile,tipo', una(h).proposta);
+  t('nel record solo i campi della proposta', Object.keys(una(h).proposta).sort().join() === 'altre,annoLetto,cartella,motivo,nome,sicuro,simile,tipo', una(h).proposta);
   await SC.togli(h); D.proposte = []; testoFinto = '';
   const P0 = { cartella: 'x', altre: [], nome: 'Prova.pdf', sicuro: false, motivo: 'm' };
   t('nessuna fattura uguale: resta com\'era', await CF.confronta('i', P0) === P0);
@@ -122,6 +122,7 @@ sezione('2. Dal telefono all\'archivio');
     let da = chiamate.length; const a1 = await nuovaScansione(); await inviata(a1); await SC.giro();
     t('senza tipo: come prima', una(a1).stato === 'proposta' && !('tipo' in rotte('/scansione', da)[0]) && !rotte('/scansione/tipo', da).length && !SC.attendeTipo(una(a1)), una(a1));
     t('al massimo quattro cartelle', una(a1).proposta.altre.length === 3);
+    t('anno: si cambia solo il pezzo della cartella', SC.conAnno('03 FATTURE/2026/RICEVUTE', 2024) === '03 FATTURE/2024/RICEVUTE' && SC.conAnno('07/2026', 2025) === '07/2025' && SC.conAnno('12/AVVISO 2026', 2025) === '12/AVVISO 2026' && SC.conAnno('a/2026', 0) === 'a/2026' && una(a1).proposta.annoLetto);
     // tipo scelto dopo che il PC l'ha già letta: glielo dice e la proposta si rifà
     D.proposte = D.proposte.filter(x => x.impronta !== una(a1).impronta); D.proposte.push({ impronta: una(a1).impronta, ...nuova }); D.ora = 'altro-file';
     const cercaPrima = nuova; nuova = null; da = chiamate.length;

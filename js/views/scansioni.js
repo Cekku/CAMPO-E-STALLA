@@ -37,14 +37,18 @@ const vedi = r => r.senzaCopia ? '' : `<button class="btn sm" data-act="sn-vedi"
 const tipo = r => `<button type="button" class="btn sm" data-act="sn-chiedi" data-id="${esc(r.id)}">${r.genere ? 'Tipo: ' + esc(S.nomeTipo(r.genere)) : 'Che documento è?'}</button>`;
 const via = r => `<button class="iconbtn sm" data-act="sn-togli" data-id="${esc(r.id)}" aria-label="Togli la scansione">${ic('x')}</button>`;
 
+const leQuattro = (p, b) => [p.cartella, ...(p.altre || [])].map(c => S.conAnno(c, b.anno)).filter((c, i, a) => c && a.indexOf(c) === i).slice(0, 4);
+// l'anno del documento non si legge: la cartella proposta ha quello di arrivo, quindi l'anno lo tocca Marco
+const chiedeAnno = p => p.annoLetto === false && [p.cartella, ...(p.altre || [])].some(S.haAnno);
+const anni = () => { const a = new Date().getFullYear(); return [a, a - 1, a - 2, a - 3]; };
 function scheda(r) {
-  const p = r.proposta || {}, b = bozze.get(r.id) || {}, cart = b.cartella ?? p.cartella ?? '', nome = b.nome ?? p.nome ?? '';
-  const quattro = [p.cartella, ...(p.altre || [])].filter((c, i, a) => c && a.indexOf(c) === i).slice(0, 4), k = esc(r.id), s = p.simile;
+  const p = r.proposta || {}, b = bozze.get(r.id) || {}, cart = b.cartella ?? S.conAnno(p.cartella, b.anno), nome = b.nome ?? p.nome ?? '';
+  const quattro = leQuattro(p, b), k = esc(r.id), s = p.simile;
   return `<div class="card ar-rv ar-nuovo"><div class="ar-prop"><div class="ar-ntesta"><span class="eyebrow">${esc(quando(r))}</span><span class="chip warn">Da confermare</span></div>
   ${p.motivo ? `<span class="muted small">${esc(p.motivo[0].toUpperCase() + p.motivo.slice(1))}</span>` : ''}${sbaglio(r)}
-  ${s ? `<div class="note-box">${ic('file-text')}<span><b>${s.archivio ? 'C\'è già l\'originale in archivio' : 'L\'originale è già sul PC'}</b><br>«${esc(s.nome)}»${s.archivio ? ' in ' + esc(s.dove) : ', fra i file arrivati'}. Si legge meglio della scansione: ti conviene tenere quello.</span></div>` : ''}
+  ${s ? `<div class="note-box">${ic('file-text')}<span><b>${s.archivio ? 'C\'è già l\'originale in archivio' : 'L\'originale è già sul PC'}</b><br>«${esc(s.nome)}»${s.archivio ? ' in ' + esc(s.dove) : ', fra i file arrivati'}. Si legge meglio della scansione. Se però sul foglio ci sono timbri, firme o appunti, stanno solo sulla scansione: in quel caso archivia quella.</span></div>` : ''}
   <div class="sn-riga">${tipo(r)}${S.attendeTipo(r) ? '<span class="muted small">Il PC sta cercando le cartelle giuste…</span>' : ''}</div>
-  <div class="ar-form">${quattro.length ? `<div class="ar-f2 sn-cartelle" role="group" aria-label="Cartelle più probabili"><span class="muted small">Tocca la cartella giusta</span>${quattro.map(c => `<button type="button" class="btn sm" data-act="sn-cart" data-id="${k}" data-v="${esc(c)}" aria-pressed="${c === cart}">${ic(c === cart ? 'check' : 'folder-open')}<span>${esc(c)}</span></button>`).join('')}</div>` : ''}
+  <div class="ar-form">${chiedeAnno(p) ? `<div class="ar-f2 sn-riga" role="group" aria-label="Anno del documento"><span class="muted small">L'anno non si legge: tocca quello giusto</span>${anni().map(a => `<button type="button" class="btn sm" data-act="sn-anno" data-id="${k}" data-v="${a}" aria-pressed="${b.anno === a}">${a}</button>`).join('')}</div>` : ''}${quattro.length ? `<div class="ar-f2 sn-cartelle" role="group" aria-label="Cartelle più probabili"><span class="muted small">Tocca la cartella giusta</span>${quattro.map(c => `<button type="button" class="btn sm" data-act="sn-cart" data-id="${k}" data-v="${esc(c)}" aria-pressed="${c === cart}">${ic(c === cart ? 'check' : 'folder-open')}<span>${esc(c)}</span></button>`).join('')}</div>` : ''}
   <label class="ar-f2"><span>${quattro.length ? 'Oppure un\'altra cartella' : 'Cartella dell\'archivio'}</span><input id="snc-${k}" list="sn-cart" data-act="sn-campo" data-id="${k}" data-k="cartella" value="${esc(cart)}" placeholder="Scrivi una parola e scegli la cartella" autocomplete="off"></label>
   <label class="ar-f2"><span>Nome del file</span><input id="snn-${k}" data-act="sn-campo" data-id="${k}" data-k="nome" value="${esc(nome)}" autocomplete="off"></label></div>
   <div class="btns">${s ? `<button class="btn sm primary" data-act="sn-orig" data-id="${k}">${ic('check')}${s.archivio ? 'Tieni l\'originale' : 'Archivia l\'originale'}</button>` : ''}<button class="btn sm${s ? '' : ' primary'}" data-act="sn-ok" data-id="${k}">${s ? 'Archivia la scansione' : ic('check') + 'Metti in archivio'}</button>${vedi(r)}<span class="sp"></span>${via(r)}</div></div></div>`;
@@ -142,14 +146,16 @@ export async function snAct(a, b, d) {
     case 'sn-tipo': { closeSheet(); if (!r) return; await S.scegliTipo(r.id, d.v); if (d.v) toast('Tipo: ' + S.nomeTipo(d.v)); return ridisegna(); }
     case 'sn-altre': quante += PER_VOLTA; return ridisegna();
     case 'sn-cart': { const x = bozze.get(d.id) || {}; x.cartella = d.v; bozze.set(d.id, x); return ridisegna(); }
+    case 'sn-anno': { const x = bozze.get(d.id) || {}; x.anno = +d.v; if (x.cartella) x.cartella = S.conAnno(x.cartella, x.anno); bozze.set(d.id, x); return ridisegna(); }
     case 'sn-orig':
     case 'sn-ok': {
       if (!r) return;
       const orig = a === 'sn-orig' && (r.proposta || {}).simile; if (a === 'sn-orig' && !orig) return ridisegna();
       if (orig && orig.archivio) { await S.tieniOriginale(r.id, orig.impronta, '', ''); bozze.delete(r.id); toast('Tengo l\'originale: la scansione non va in archivio'); return ridisegna(); }
-      const x = bozze.get(d.id) || {}, p = r.proposta || {}, cartella = (x.cartella ?? p.cartella ?? '').trim(), nome = (x.nome ?? p.nome ?? '').trim();
+      const x = bozze.get(d.id) || {}, p = r.proposta || {}, cartella = (x.cartella ?? S.conAnno(p.cartella, x.anno)).trim(), quattro = leQuattro(p, x), nome = (x.nome ?? p.nome ?? '').trim();
       if (!cartella) return toast('Scegli prima la cartella', 'err');
-      if (S.cartelle().length && !S.cartelle().includes(cartella) && cartella !== p.cartella && !(p.altre || []).includes(cartella)) return toast('Questa cartella non c\'è: scegline una dall\'elenco', 'err');
+      if (S.cartelle().length && !S.cartelle().includes(cartella) && !quattro.includes(cartella)) return toast('Questa cartella non c\'è: scegline una dall\'elenco', 'err');
+      if (chiedeAnno(p) && !x.anno && quattro.includes(cartella) && S.haAnno(cartella)) return toast('Tocca prima l\'anno del documento', 'err');
       if (!nome) return toast('Scrivi il nome del file', 'err');
       await (orig ? S.tieniOriginale(r.id, orig.impronta, cartella, nome) : S.conferma(r.id, cartella, p.simile ? nome.replace(/\.(jpe?g|png|tiff?|docx?|xlsx?)$/i, '.pdf') : nome)); bozze.delete(r.id); toast(orig ? 'Il PC mette in archivio l\'originale' : 'Confermata: la mette in archivio il PC'); return ridisegna();
     }

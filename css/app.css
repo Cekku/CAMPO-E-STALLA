@@ -1451,7 +1451,7 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border-ra
 .iconbtn.sm .ic { width: 14px; height: 14px; }
 .sn-tipi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
 .sn-tipi .btn { min-height: 56px; justify-content: flex-start; }
-.sn-tipi .btn[aria-pressed="true"], .sn-cartelle .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.sn-tipi .btn[aria-pressed="true"], .sn-riga .btn[aria-pressed="true"], .sn-cartelle .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .sn-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sn-cartelle { display: flex; flex-direction: column; gap: 6px; }
 .sn-cartelle .btn { height: auto; min-height: 44px; justify-content: flex-start; text-align: left; white-space: normal; }

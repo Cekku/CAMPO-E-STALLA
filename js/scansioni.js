@@ -22,6 +22,9 @@ const PONTE_MIN = 9, PONTE_TIPO = 10;      // dalla 10 il PC usa il tipo scelto 
 export const TIPI = [['fattura', 'Fattura', 'file-text'], ['ddt', 'DDT', 'truck'], ['bonifico', 'Bonifico', 'wallet'], ['stalla', 'Stalla', 'cow'], ['personale', 'Personale', 'users'], ['altro', 'Altro', 'folder-open']];
 export const nomeTipo = k => (TIPI.find(t => t[0] === k) || [])[1] || '';
 const PROVE_TIPO = 3;
+/** La stessa cartella nell'anno scelto: "03 FATTURE/2026/RICEVUTE", 2025 → "03 FATTURE/2025/RICEVUTE" */
+export const conAnno = (c, anno) => (anno ? String(c || '').replace(/(^|\/)20\d\d(?=\/|$)/, '$1' + anno) : c || '');
+export const haAnno = c => /(^|\/)20\d\d(\/|$)/.test(c || '');
 /** Il PC sta ancora rifacendo la proposta con il tipo scelto? */
 export const attendeTipo = r => inCorso(r) && !r.scelta && r.generePC !== undefined && (r.genere || '') !== ((r.proposta || {}).tipo || '') && (r.ricercheTipo || 0) < PROVE_TIPO;
 export const fileDi = r => 'conti/scan-' + r.id.slice(PRE.length);      // la cartella "conti" la vede solo il titolare
@@ -165,11 +168,11 @@ async function lavoraSulPC() {
         // l'originale è fra i file arrivati: cartella e nome vengono da lui, che si legge meglio
         const s = p.simile && p.simile.originale && p.simile.impronta ? p.simile : null, o = s && !s.archivio ? d.proposte.find(x => x.impronta === s.impronta) : null, q = o || p;
         let prop = { cartella: q.cartella || '', altre: (q.altre || []).slice(0, 3), nome: q.nome, sicuro: !s && !!p.sicuro, motivo: p.motivo || '' };
-        const base = JSON.stringify([prop, p.tipo || '', s && s.impronta]);
+        const annoLetto = q.anno_letto !== false, base = JSON.stringify([prop, p.tipo || '', s && s.impronta, annoLetto]);
         if (r.stato === 'sulpc' || (!r.scelta && r.base !== base)) {      // proposta nuova, o rifatta con il tipo scelto
           prop = await confronta(r.impronta, prop);       // la stessa fattura è già nei Conti? data e numero giusti
           const simile = s && (s.archivio || o) ? { nome: s.nome, dove: s.dove, archivio: !!s.archivio, impronta: s.impronta } : null;
-          await segna(r.id, { stato: 'proposta', base, rifai: null, proposta: Object.assign({}, prop, { tipo: p.tipo || '', simile }), errore: r.stato === 'sulpc' ? '' : r.errore || '' });
+          await segna(r.id, { stato: 'proposta', base, rifai: null, proposta: Object.assign({}, prop, { tipo: p.tipo || '', simile, annoLetto }), errore: r.stato === 'sulpc' ? '' : r.errore || '' });
         }
         const x = r.scelta || (r.stato === 'sulpc' && !r.mano && prop.sicuro && prop.cartella ? prop : null);   // sicura: va da sola, si può annullare
         if (x) await archiviata(r, (await chiama('/smista/sposta', { impronta: r.impronta, cartella: x.cartella, nome: x.nome, proposta: { nome: (una(r.id).proposta || prop).nome } })).fatto);
