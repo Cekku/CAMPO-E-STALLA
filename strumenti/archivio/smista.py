@@ -23,9 +23,11 @@ import zlib
 
 import archivio as A
 import classifica as C
+import impara as I
+import moduli as D
 import nomi as N
 
-DIM = 8192
+DIM = 65536
 VICINI = 10
 ACCORDO, SOMIGLIANZA = .99, .4            # soglie tarate sul 2025 e provate sul 2026 (29/12/2026)
 ANNO = '<ANNO>'
@@ -36,7 +38,11 @@ PARMALAT = '03 FATTURE/<ANNO>/EMESSE/PARMALAT'
 BONIFICI = '04 BANCHE E PAGAMENTI/BONIFICI FORNITORI/<ANNO>'
 STIPENDI = '04 BANCHE E PAGAMENTI/STIPENDI/<ANNO>'
 RIBA = '04 BANCHE E PAGAMENTI/RIBA/<ANNO>'
-SERIE = {RICEVUTE, PARMALAT, BONIFICI, STIPENDI, RIBA, *EMESSE}
+VISURE = '10 TERRENI E FABBRICATI/VISURE E MAPPE'
+PAGHE = '05 PERSONALE/BUSTE PAGA/<ANNO>/'
+CEDOLINI, BILANCINI, ADDEBITI = PAGHE + 'CEDOLINI', PAGHE + 'BILANCINI', PAGHE + 'AVVISI DI ADDEBITO'
+DIGITALI = {VISURE, CEDOLINI, BILANCINI, ADDEBITI}        # sicuri solo se il PDF è quello originale, non una scansione
+SERIE = {RICEVUTE, PARMALAT, BONIFICI, STIPENDI, RIBA, VISURE, CEDOLINI, BILANCINI, ADDEBITI, *EMESSE}
 TIPI_TD = {'02': 'Fattura di acconto', '04': 'Nota di credito', '05': 'Nota di addebito', '06': 'Parcella'}
 FORMA = re.compile(r"[\s,]+(?:s\.?\s?r\.?\s?l\.?\s?s?|s\.?\s?p\.?\s?a|s\.?\s?n\.?\s?c|s\.?\s?a\.?\s?s|s\.\s?s|soc\.?\s?coop"
                    r"|societa.*|unipersonale)\.?(?=[\s,]|$).*", re.I)
@@ -82,7 +88,7 @@ def _norm(t):
     return re.sub(r'\s+', ' ', (t or '').lower())
 
 
-def pezzi(testo, nome=''):
+def pezzi(testo, nome='', rel=''):
     t = _norm(testo)[:6000]
     w = re.findall(r'[a-zà-ÿ]{3,}|\d{11}|it\d{2}[a-z0-9]{23}', t)
     f = collections.Counter(w)
@@ -90,6 +96,8 @@ def pezzi(testo, nome=''):
     f.update('T:' + x for x in re.findall(r'[a-zà-ÿ]{3,}', t[:500]))
     if nome:
         f.update({'N:' + x: 3 for x in re.findall(r'[a-zà-ÿ]{3,}', _norm(os.path.splitext(nome)[0]))})
+    if rel:                                      # un documento dell'archivio: le parole di cartella e nome scelti da Marco
+        f.update({x: 3 for x in re.findall(r'[a-zà-ÿ]{3,}', _norm(os.path.splitext(rel)[0]))})
     v = collections.defaultdict(float)
     for k, n in f.items():
         v[zlib.crc32(k.encode()) % DIM] += 1 + math.log(n)
@@ -166,7 +174,7 @@ def dettaglio_causale(caus):
     x = [x[0], re.sub(r'(?i)^note ', 'nota ', re.sub(r'(?i)^fatture', 'fattura', x[1])), x[2]]
     tipo = 'DDT' if x[1].upper() == 'DDT' else 'Proforma' if 'proforma' in x[1].lower() else x[1].capitalize()
     pezzi_ = re.split(r', ?| e ', x[2].strip(' ,.'))
-    num = [re.fullmatch(UNO, p.strip()) for p in pezzi_]
+    num = [re.fullmatch(UNO, re.sub(r'(?<=\b\d)\.(?=\d{3}/[A-Z])', '', p.strip())) for p in pezzi_]       # 1.019/G -> 1019/G
     if not all(num):
         return None
     return (PIU.get(tipo, tipo) if len(num) > 1 else tipo) + ' ' + ', '.join(re.sub(r'[ /]', '-', n[1]) for n in num)
@@ -185,15 +193,15 @@ def leggi_effetti(t):
 # ---------------------------------------------------------------- quello che si impara dall'archivio
 
 class Modello:
-    def __init__(self, righe):
-        """righe: [(percorso relativo all'archivio, testo)]"""
+    def __init__(self, righe, nostri=()):
+        """righe: [(percorso relativo all'archivio, testo)]; nostri: i nomi dell'azienda, che non sono mai l'altra parte"""
         np = self.np = _np()
         self.rel = [r for r, _ in righe]
         cl = [classe(r) for r in self.rel]
         self.classi = sorted(set(cl))
         ix = {c: i for i, c in enumerate(self.classi)}
         self.y = np.array([ix[c] for c in cl], np.int32)
-        vet = [pezzi(t) for _, t in righe]
+        vet = [pezzi(t, rel=r) for r, t in righe]
         self.riga = np.repeat(np.arange(len(vet)), [len(v) for v in vet])
         self.col = np.fromiter((k for v in vet for k in v), np.int32, len(self.riga))
         val = np.fromiter((x for v in vet for x in v.values()), np.float32, len(self.riga))
@@ -201,7 +209,9 @@ class Modello:
         val = val * self.idf[self.col]
         norma = np.sqrt(np.bincount(self.riga, val * val, len(vet))) + 1e-9
         self.val = val / norma[self.riga]
-        self._nomi(zip(self.rel, cl, (t or '' for _, t in righe)))
+        testi = [t or '' for _, t in righe]
+        self._nomi(zip(self.rel, cl, testi))
+        self.impara = I.Impara(self.rel, testi, nostri)
 
     def _nomi(self, righe):
         cont = collections.defaultdict(collections.Counter)
@@ -240,7 +250,7 @@ class Modello:
         return self.nomi.get(che, {}).get(k)
 
     def vota(self, testo, nome=''):
-        """-> (classe, accordo, somiglianza, altre classi)"""
+        """-> (classe, accordo, somiglianza, altre classi, documenti più simili [(indice, somiglianza)])"""
         np = self.np
         q = np.zeros(DIM, np.float32)
         for k, v in pezzi(testo, nome).items():
@@ -248,18 +258,27 @@ class Modello:
         q *= self.idf
         n = float(np.sqrt((q * q).sum()))
         if not n or not len(self.y):
-            return None, 0.0, 0.0, []
+            return None, 0.0, 0.0, [], []
         s = np.bincount(self.riga, self.val * (q / n)[self.col], len(self.y))
-        t = np.argsort(-s)[:25]
+        t = np.argsort(-s)[:200]
         forza = np.maximum(s[t], 0) ** 4
         voti = np.bincount(self.y[t[:VICINI]], forza[:VICINI], len(self.classi))
         if voti.sum() <= 0:
-            return None, 0.0, 0.0, []
+            return None, 0.0, 0.0, [], []
         p = int(voti.argmax())
-        larghi = np.bincount(self.y[t], forza, len(self.classi))
-        altre = [int(i) for i in np.argsort(-larghi)[:4] if larghi[i] > 0 and i != p][:3]
+        larghi = np.bincount(self.y[t[:25]], forza[:25], len(self.classi))
+        altre = [self.classi[int(i)] for i in np.argsort(-larghi)[:4] if larghi[i] > 0 and i != p][:3]
         vicino = float(max(s[j] for j in t[:VICINI] if self.y[j] == p))
-        return self.classi[p], float(voti[p] / voti.sum()), vicino, [self.classi[i] for i in altre]
+        cl = self.classi[p]
+        if cl not in SERIE:                      # cartella di un'altra persona: si passa a quella di chi è scritto nel documento
+            tutti = np.bincount(self.y[t], forza, len(self.classi))
+            giusta = self.impara.cartella(cl, testo, self.classi, {self.classi[i]: float(tutti[i]) for i in np.nonzero(tutti)[0]})
+            if giusta != cl:
+                altre = [cl] + [x for x in altre if x != giusta][:2]
+                cl = giusta
+        stessi = [int(j) for j in t if self.classi[self.y[j]] == cl][:12]
+        vicini = sorted({*stessi, *map(int, t[:12])}, key=lambda j: -s[j])
+        return cl, float(voti[p] / voti.sum()), vicino, altre, [(j, float(s[j]) * (1 if self.classi[self.y[j]] == cl else .7)) for j in vicini]
 
 
 # ---------------------------------------------------------------- nomi
@@ -303,6 +322,19 @@ def nome_serie(m, cl, t):
         anno = int(f['data'][:4]) - (f['mese'] > int(f['data'][5:7]))
         return (f"{_davanti(f['data'], f['numero'])} - Parmalat - latte {C.MESI_NOME[f['mese'] - 1].lower()} {anno}",
                 f['data'], True, '')
+    if cl == VISURE:
+        f = D.leggi_visura(t)
+        return f and (' - '.join(x for x in ('Visura catastale', f['chi'], f['cosa'], 'n ' + f['numero'], f['data']) if x), f['data'], not f['piu'],
+                      'nella visura ci sono più particelle: il nome ne dice una sola' if f['piu'] else '')
+    if cl == BILANCINI:
+        f = D.leggi_bilancino(t)
+        return f and (' - '.join(x for x in ('Bilancino paghe', f['piu'], f['mese']) if x), f['mese'], True, '')
+    if cl == CEDOLINI:
+        f = D.leggi_cedolini(t)                  # di una persona sola: il nome lo si impara dall'archivio, e lo guarda Marco
+        return ('Cedolini - ' + f['mese'], f['mese'], True, '') if f and f['persone'] > 1 else None
+    if cl == ADDEBITI:
+        f = D.leggi_addebito(t)
+        return f and (f"Avviso di addebito - {f['giorno']} - {f['mese']}", f['mese'], True, '')
     if cl == RIBA:
         f = leggi_effetti(t)
         if not f:
@@ -340,18 +372,34 @@ def nome_serie(m, cl, t):
     return None
 
 
+def imparato(x, tipo):
+    """Nome composto come quelli dell'archivio con quello che si è imparato. Se i documenti simili non bastano per il tipo vale
+    quello delle regole ("tipo"); '' se non c'è nemmeno quello."""
+    if x and x['forza'] >= .3:
+        tipo = x['tipo']
+    if not x or not tipo:
+        return ''
+    chi = x['chi'] if x['chi'] != tipo else None
+    d = x['descr'] if x['descr'] not in (chi, tipo) else None
+    return ' - '.join(p for p in (tipo.replace('-', ' '), chi, d, x['num'] and 'n ' + x['num'], x['data']) if p)
+
+
 def proposta(m, r, persone=(), az=()):
     """r: dict con testo, nome_file, genere, metodo, pagine, modificato. Non legge e non tocca nessun file."""
     t, nome = r['testo'] or '', r['nome_file']
     est = os.path.splitext(nome)[1].lower()
-    cl, acc, som, altre = m.vota(t, nome)
+    cl, acc, som, altre, vicini = m.vota(t, nome)
     certa = bool(cl) and cl in SERIE and acc >= ACCORDO and som >= SOMIGLIANZA
     letto = nome_serie(m, cl, t) if cl in SERIE else None
     if letto:
         base, data, sicuro, motivo = letto
         anno = int(data[:4])
+        if len(base) > LUNGO:
+            sicuro, motivo = False, 'il nome è troppo lungo ed è stato accorciato'
         if not certa:
             sicuro, motivo = False, 'non sono sicuro della cartella'
+        elif cl in DIGITALI and (r.get('metodo') or '').startswith('ocr'):
+            sicuro, motivo = False, 'è una scansione: controlla che nome e date siano letti giusti'
     else:
         c = C.classifica({'testo': t, 'esito': 'ok', 'genere': r['genere'], 'percorsi': [nome],
                           'modificato': r['modificato']}, lambda p: None, persone, list(az))
@@ -361,8 +409,13 @@ def proposta(m, r, persone=(), az=()):
                             {w for n in az for w in re.split(r'\W+', n) if len(w) >= 4}))
         chi = c['persona'] if (c['area'] or '').startswith('05') and c['persona'] else c['controparte']
         base = N.componi(c['data_doc'], c['anno'], c['tipo'], chi, c['descrizione'], est) or os.path.splitext(nome)[0]
-        anno = int(c['data_doc'][:4]) if c['data_doc'] else c['anno']
-        data, sicuro = c['data_doc'], False
+        x = m.impara.nome(t, vicini, cl, c['data_doc']) if len(t) >= 50 else {}
+        base = imparato(x, c['tipo']) or base
+        data, sicuro = x.get('data') or c['data_doc'], False
+        v = nome_serie(m, VISURE, t)             # una visura si legge bene anche quando va in un'altra cartella (una pratica)
+        if v:
+            base, data = v[:2]
+        anno = int(data[:4]) if data else c['anno']
         motivo = 'non è fra i documenti che riconosco con certezza' if cl else 'non riesco a leggerne il contenuto'
         if certa:
             motivo = 'la cartella è chiara, ma il nome va controllato'
@@ -371,8 +424,11 @@ def proposta(m, r, persone=(), az=()):
             'data': data, 'sicuro': bool(sicuro and certa and anno), 'motivo': motivo, 'accordo': round(acc, 3)}
 
 
+LUNGO = 120
+
+
 def pulisci(base):
-    return re.sub(r'\s+', ' ', VIETATI.sub('-', base)).strip(' .')[:120].strip(' .')
+    return re.sub(r'\s+', ' ', VIETATI.sub('-', base)).strip(' .')[:LUNGO].strip(' .')
 
 
 # ---------------------------------------------------------------- proposte per i file arrivati
@@ -421,7 +477,7 @@ def calcola():
     out = []
     if nuovi and arch:
         testi = {r['impronta']: r for r in db.execute('SELECT impronta, testo, metodo, pagine FROM testi')}
-        m = Modello([(rel, (testi[i]['testo'] if i in testi else '') or '') for i, rel in arch.items()])
+        m = Modello([(rel, (testi[i]['testo'] if i in testi else '') or '') for i, rel in arch.items()], cfg.get('nomi_azienda', []))
         _, persone = A.carica_mappa(cfg)
         az = [n.upper() for n in cfg.get('nomi_azienda', [])]
         occupati = collections.defaultdict(set)

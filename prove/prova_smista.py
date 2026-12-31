@@ -95,6 +95,69 @@ t('serie di un\'altra cartella: non sicura', not M.nome_serie(m, EM, v('5/03'))[
 n = M.nome_serie(m, M.BONIFICI, bonifico('MANGIMI ESEMPIO SRL', 'IT00X', 'acconto lavori 1.500,00 euro', '05/02/2026'))
 t('mai l\'importo nel nome', n[0] == 'Mangimi Esempio - Acconto lavori - 2026-02-05' and not n[2], n)
 
+# ---------------------------------------------------------------- moduli fissi e quello che si impara dall'archivio (1.114.0)
+import impara as I  # noqa: E402
+import moduli as D  # noqa: E402
+vis = lambda corpo, data='05/03/2026': f"Data: {data}\n\nNumero Pratica: T10001/2026\n\nServizi Catastali\n\n{corpo}"
+f = D.leggi_visura(vis("Catasto terreni\nVisura attuale per immobile\nDati identificativi: Comune di PAESE DI SOPRA (A001A) (UD) Sezione SEZIONE A\n\n"
+                       "Foglio 7 Particella 12\n\nIntestazione attuale dell'immobile - totale intestati: 2\n\n1. BIANCHI Maria\n\n(CF BNCMRA50A41L483X)\n\n2. VERDI Ugo"))
+t('visura per immobile', f == {'chi': 'Bianchi Maria', 'cosa': 'Paese di Sopra fg 7 part 12 sez A', 'numero': 'T10001-2026', 'data': '2026-03-05', 'piu': False}, f)
+f = D.leggi_visura(vis("Visura attuale per soggetto\nTerreni siti in tutta la provincia di UDINE\nSoggetto richiesto:\n\nSOCIETA' AGRICOLA ESEMPIO S.S. sede PAESE (UD)\n"
+                       "(CF: 00000000001)\n\nTotali immobili: di catasto terreni 45\n"))
+t('visura per soggetto', f and (f['chi'], f['cosa']) == ('Esempio', 'Per soggetto, 45 immobili'), f)
+t('visura senza intestato: non si inventa', D.leggi_visura(vis('Catasto terreni\nVisura attuale per immobile\nComune di PAESE (A1) (UD)\nFoglio 7 Particella 12\n')) is None)
+for a, b in [("AZIENDA AGRICOLA PROVA SOCIETA' SEMPLICE AGRICOLA IN FORMA ABBREVIATA PROVA sede X", 'Prova'), ("ROSSI UGO E PIO - SOCIETA'SEMPLICE sede X", 'Rossi Ugo e Pio'),
+             ('E.S. IMMOBILIARE DI DEL BIANCO UGO & C. S.A.S. sede X', 'E.S. Immobiliare di Del Bianco Ugo'), ('testo qualunque senza fine', None)]:
+    t('intestato: ' + a[:30], D.intestato(a) == b, D.intestato(a))
+b = lambda titolo, data: f'BILANCINO CONTABILE MESE DI {titolo}\nD i t t a : PROVA Data : {data}\n'
+for x, atteso in [(b('Febbraio 2026', '09/03/26'), {'mese': '2026-02', 'piu': ''}), (b('\nDescrizione Oneri\n Marzo - 14^ Mens.op.fissi', '13/04/26'), {'mese': '2026-03', 'piu': 'con quattordicesima'}),
+                  (b('Dicembre - 13-esima', '10/01/26'), {'mese': '2025-12', 'piu': 'con tredicesima'}), ('BILANCINO CONTABILE', None)]:
+    t('bilancino ' + str(atteso), D.leggi_bilancino(x) == atteso, D.leggi_bilancino(x))
+ced = ' 1.0001 Retribuzione ordinaria\n BNCMRA50A41L483X\n 143,00 792 142 {} 9.845,00\n'
+t('cedolini di più persone', D.leggi_cedolini(ced.format('Gennaio 2026') + ced.format('Gennaio 2026').replace('BNCMRA', 'VRDUGO')) == {'mese': '2026-01', 'persone': 2})
+t('cedolini di due mesi: non si sceglie', D.leggi_cedolini(ced.format('Gennaio 2026') + ced.format('Febbraio 2026')) is None)
+av = 'Con la presente si segnala che in data\n{}\neffettueremo come d\'uso l\'addebito telematico'
+t('avviso di addebito', D.leggi_addebito(av.format('16 aprile 2026')) == {'giorno': '16 aprile 2026', 'mese': '2026-03'} and D.leggi_addebito(av.format('18 gennaio 2026'))['mese'] == '2025-12')
+
+t('parti del nome', I.parti('Contratto - Rossi Ugo - Affitto - n 12-A - 2026-03-01') == {'tipo': 'Contratto', 'chi': 'Rossi Ugo', 'descr': ['Affitto'], 'num': '12-A', 'data': '2026-03-01'})
+t('date nel testo', [d for d, _ in I.date_nel_testo('Udine, 3 marzo 2026; 01/02/26 e 2026-05-06, tel 0432/12/99')] == ['2026-03-03', '2026-02-01', '2026-05-06'])
+DIP = '05 PERSONALE/DIPENDENTI/'
+perm = lambda chi, cf, nato, n, d: f'Questura permesso di soggiorno\nCognome e nome {chi}\ncodice fiscale {cf} nato il {nato}\nPermesso numero {n} stampato il 01/01/2020\nvalido dal {d}\n'
+es = []
+for chi, cf, nato in [('Bianchi Ugo', 'BNCGUO80A01L483X', '01/01/1980'), ('Verdi Pio', 'VRDPIO90B02L483X', '02/02/1990'), ('Verdi Pio Giovane', 'VRDPIO99C03L483X', '03/03/1999')]:
+    for k in (1, 2, 3):
+        es.append((f'{DIP}{chi.upper()}/PERMESSO/Permesso di soggiorno - {chi} - n A{k}{nato[-2:]} - 202{k}-05-04.pdf', perm(chi.replace(' Giovane', ''), cf, nato, f'A{k}{nato[-2:]}', f'04/05/202{k}')))
+im = I.Impara([r for r, _ in es], [x for _, x in es], ['Azienda Finta'])
+classi = sorted({r.rpartition('/')[0] for r, _ in es})
+nuovo = perm('VERDI PIO', 'VRDPIO99C03L483X', '03/03/1999', 'B77', '06/07/2026')
+t('cartelle con il nome di una persona', set(im.dedicate) == {DIP + x for x in ('BIANCHI UGO', 'VERDI PIO', 'VERDI PIO GIOVANE')}, im.dedicate)
+t('omonimi: decide il codice fiscale', im.cartella(DIP + 'VERDI PIO/PERMESSO', nuovo, classi, {}) == DIP + 'VERDI PIO GIOVANE/PERMESSO')
+t('la cartella di un altro si corregge', im.cartella(DIP + 'BIANCHI UGO/PERMESSO', nuovo, classi, {}) == DIP + 'VERDI PIO GIOVANE/PERMESSO')
+t('chi è scritto nel documento non si tocca', im.cartella(DIP + 'BIANCHI UGO/PERMESSO', perm('Bianchi Ugo', '', '', 'x1', '01/01/2026'), classi, {}) == DIP + 'BIANCHI UGO/PERMESSO')
+t('nessun nome: resta com\'era', im.cartella(DIP + 'BIANCHI UGO/PERMESSO', 'permesso di soggiorno', classi, {}) == DIP + 'BIANCHI UGO/PERMESSO')
+n = im.nome(nuovo, [(i, .8) for i in range(9)], DIP + 'VERDI PIO GIOVANE/PERMESSO', '2020-01-01')
+t('nome imparato: numero e data accanto alle parole giuste', (n['tipo'], n['chi'], n['num'], n['data']) == ('Permesso di soggiorno', 'Verdi Pio Giovane', 'B77', '2026-07-06'), n)
+t('nome composto', M.imparato(n, 'Altro') == 'Permesso di soggiorno - Verdi Pio Giovane - n B77 - 2026-07-06', M.imparato(n, 'Altro'))
+t('documenti simili troppo diversi: vale il tipo delle regole', M.imparato({**n, 'forza': .1}, 'Documento-identita').startswith('Documento identita - Verdi') and M.imparato({**n, 'forza': .1}, None) == '')
+
+class Finto:                                    # un modello che vota sempre le visure
+    impara = I.Impara([], [])
+    def vota(self, testo, nome=''): return M.VISURE, 1.0, .9, [], []
+
+
+v1 = vis("Catasto terreni\nVisura attuale per immobile\nComune di PAESE (A1) (UD)\nFoglio 7 Particella 12\nIntestati catastali\n1. BIANCHI Maria (CF X)")
+pv = lambda metodo: M.proposta(Finto(), {'testo': v1, 'nome_file': 'x.pdf', 'metodo': metodo, 'pagine': 1, 'genere': 'documento', 'modificato': 0})
+t('visura digitale: sicura', pv('pdf')['sicuro'] and pv('pdf')['nome'] == 'Visura catastale - Bianchi Maria - Paese fg 7 part 12 - n T10001-2026 - 2026-03-05.pdf', pv('pdf'))
+t('primo intestato senza codice fiscale', M.D.leggi_visura(v1.replace('Maria (CF X)', 'Maria\n2. VERDI Ugo (CF X)'))['chi'] == 'Bianchi Maria')
+t('particella con la barra', 'part 12-3' in M.D.leggi_visura(v1.replace('Particella 12', 'Particella 12/3'))['cosa'])
+v2 = dict(testo=v1 + '\nFoglio 7 Particella 13', nome_file='x.pdf', metodo='pdf', pagine=1, genere='documento', modificato=0)
+t('più particelle: da controllare', not M.proposta(Finto(), v2)['sicuro'])
+v2['testo'] = v1.replace('PAESE', 'PAESE MOLTO LUNGO DI SOPRA E DI SOTTO SUL FIUME').replace('BIANCHI Maria', 'IMMOBILIARE BIANCHI VERDI NERI E GIALLI')
+t('nome accorciato: da controllare', not M.proposta(Finto(), v2)['sicuro'], M.proposta(Finto(), v2))
+t('bilancino di dicembre 2013: non è la tredicesima', M.D.leggi_bilancino('BILANCINO CONTABILE MESE DI\nDicembre 2013\nData : 13/01/14')['piu'] == '')
+t('numero col punto: si toglie solo con la serie dopo', M.dettaglio_causale('Saldo fattura n. 1.019/G') == 'Fattura 1019-G' and '3120' not in (M.dettaglio_causale('Saldo fattura n. 3.120') or ''))
+t('la stessa visura scansionata: da controllare', not pv('ocr-pdf')['sicuro'] and 'scansione' in pv('ocr-pdf')['motivo'], pv('ocr-pdf'))
+
 # ---------------------------------------------------------------- spostare e annullare
 for a in ('2025', '2026'):
     os.makedirs(J(PRINC, '03 FATTURE', a, 'RICEVUTE'))
@@ -192,8 +255,10 @@ else:
     for i in range(12):
         scrivi(J(PRINC, '03 FATTURE', '2026', 'RICEVUTE', f'2026-01-{i + 10} - Mangimi Esempio - n {i}.txt'),
                acquisto('11111111111', '11111111111', 'MANGIMI ESEMPIO S.R.L.', str(i), f'{i + 10}-01-2026'))
-        scrivi(J(PRINC, '01 SOCIETA', f'verbale {i}.txt'), f'verbale assemblea dei soci numero {i} ordine del giorno approvazione rendiconto')
+        scrivi(J(PRINC, '01 SOCIETA', f'Verbale - Studio Esempio - Assemblea - 2026-02-{i + 10}.txt'),
+               f'verbale assemblea dei soci numero {i} ordine del giorno approvazione rendiconto\nStudio Esempio\nPovoletto, lì {i + 10}/02/2026')
     nuovo = scrivi(J(GIU, 'documento.txt'), acquisto('11111111111', '11111111111', 'MANGIMI ESEMPIO S.R.L.', '77', '15-02-2026'))
+    scrivi(J(GIU, 'verb.txt'), 'verbale assemblea dei soci ordine del giorno approvazione rendiconto e delega\nStudio Esempio\nPovoletto, lì 05/03/2026')
     boh = scrivi(J(GIU, 'ricetta.txt'), 'torta di mele con farina zucchero uova burro cannella forno')
     A.scansiona()
     db = A.apri_db()                       # il testo si mette a mano: A.leggi apre altri processi
@@ -205,6 +270,8 @@ else:
     d = {x['nome_file']: x for x in M.elenco()['proposte']}
     p = d['documento.txt']
     t('fattura nuova riconosciuta', p['cartella'] == '03 FATTURE/2026/RICEVUTE' and p['nome'] == '2026-02-15 - Mangimi Esempio - n 77.txt' and p['sicuro'], p)
+    p = d['verb.txt']
+    t('verbale: nome imparato dagli altri, mai sicuro', p['nome'] == 'Verbale - Studio Esempio - Assemblea - 2026-03-05.txt' and p['cartella'] == '01 SOCIETA' and not p['sicuro'], p)
     t('file estraneo non è sicuro', not d['ricetta.txt']['sicuro'], d['ricetta.txt'])
     t('la copia è segnata come già in archivio', 'copia.txt' not in d and any(g['nome_file'] == 'copia.txt' for g in M.elenco()['gia']))
     t('calcolare non sposta niente', os.path.isfile(nuovo) and os.path.isfile(boh) and os.path.isfile(copia))

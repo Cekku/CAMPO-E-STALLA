@@ -369,13 +369,18 @@ function cedolini() {
   return [rossi, verdi, totali];
 }
 // Tredicesima 2025 di ROSSI MARIO: rateo 1.650,00; contributi 146,00 + IRPEF 300,00 = 446,00; netto 1.204,00
-function cedolinoTredicesima() {
+function cedolinoTredicesima(mese = 'Tredicesima', anno = '2025') {
   return [cedolino({
     livello: '3', matricola: '000012', cf: 'RSSMRA80A01H501U', nome: 'ROSSI MARIO', contratto: 'OTI', qualifica: 'OPERAIO AGRICOLO', mansione: 'MUNGITORE', nascita: '01/01/1980',
     voci: [['1.0300', 'RATEO TREDICESIMA', '', '', '', '1.650,00'], ['1.0301', 'MESI DI MATURAZIONE', '12,00']],
     enti: [['INPS', '136,00'], ['CIMACLA', '10,00']], impPrev: '1.650,00', ritPrev: '146,00', impFisc: '1.504,00', irpefLorda: '300,00', detrazioni: '0,00', irpef: '300,00',
-    lordo: '1.650,00', totComp: '1.650,00', totTratt: '446,00', mese: 'Tredicesima', anno: '2025', netto: '1.204,00', ferie: ['40,00', '0,00', '0,00', '40,00', '16,00'],
+    lordo: '1.650,00', totComp: '1.650,00', totTratt: '446,00', mese, anno, netto: '1.204,00', ferie: ['40,00', '0,00', '0,00', '40,00', '16,00'],
   })];
+}
+
+// Quattordicesima degli operai: in fondo "14^ Mens.op.fissi" senza l'anno; in alto la data dell'autorizzazione e quella di stampa
+export function cedolinoQuattordicesima() {
+  const [p] = cedolinoTredicesima('14^', 'Mens.op.fissi'); p.t(400, 60, '29/01/09'); p.t(480, 60, '27/03/26'); return [p];
 }
 
 // Cedolino di novembre 2025 senza la riga delle ferie e dei permessi in fondo (non stampate): BIANCHI LUCA, 80 h × 9,50

@@ -85,4 +85,13 @@ t('controlli del bilancino: netto e costo tornano', b.controlli.length === 2 && 
 e = await errore(() => PP.leggiBilancinoPaghe(creaPdf([new Pagina().t(40, 40, 'BILANCINO CONTABILE').t(40, 60, 'RETRIBUZIONE LORDA').d(280, 60, '1.000,00')])));
 t('bilancino senza mese: errore', e === 'Nel bilancino delle paghe non ho trovato il mese.', e);
 
+// 1.114.0: mese con la quattordicesima ("Marzo - 14^"), senza anno: vale quello della data di stampa
+const marzo = (stampa, coda = '14^ Mens.op.fissi') => creaPdf([new Pagina().t(40, 40, 'BILANCINO CONTABILE MESE DI').t(300, 40, 'Marzo - ' + coda).t(40, 55, 'Ditta : PROVA').t(400, 55, 'Data : ' + stampa).t(40, 80, 'RETRIBUZIONE LORDA').d(280, 80, '1.000,00').t(40, 90, 'NETTO PAGATO').d(386, 90, '800,00')]);
+let q = await PP.leggiBilancinoPaghe(marzo('13/04/26')); t('bilancino con la quattordicesima: marzo 2026', q.mese === 3 && q.anno === 2026, [q.mese, q.anno]);
+q = await PP.leggiBilancinoPaghe(marzo('10/01/26')); t('stampato prima di quel mese: anno prima', q.anno === 2025, q.anno);
+e = await errore(() => PP.leggiBilancinoPaghe(marzo('13/04/26', 'conguaglio'))); t('mese senza anno e senza quattordicesima: non si indovina', /non ho trovato il mese/.test(e), e);
+const { cedolinoQuattordicesima } = await import('./documenti/genera.mjs');
+const qt = await PP.leggiCedolini(creaPdf(cedolinoQuattordicesima()));
+t("cedolino della quattordicesima: anno dalla data di stampa, non da quella dell'autorizzazione", qt.mese === 14 && qt.anno === 2026 && qt.cedolini[0].netto === 1204, [qt.mese, qt.anno, qt.cedolini[0].netto]);
+
 fine('lettori-paghe');

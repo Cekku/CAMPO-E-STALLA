@@ -104,6 +104,17 @@ t("il nome dell'azienda c'è: resta fra i non letti", r.stato === 'nonletto', r)
 r = await prova('Fattura per ROSSI MARIO RSSMRA50A01H501U del 14/11/2024 totale 80,00', []);
 t("intestata a una persona, senza la nostra P.IVA: lasciata fuori", r.stato === 'ignorato' && !S.fatture.length, r);
 
+sezione("3b. Buste paga non dell'azienda ed elenchi senza numeri (1.114.0)");
+const paga = async testo => { file.c = muto; testi.c = testo + riempi; docs = [doc('c', { tipo: 'Busta-paga', nome_file: 'cedolino.pdf' })]; reset([], [nonletto('c', { tipoDoc: 'Busta-paga' })]); await giro(); return AU.record('c'); };
+r = await paga('BUSTA PAGA datore di lavoro ROSSI UGO, LAVORO DOMESTICO A TEMPO INDETERMINATO'); t('colf o badante: lasciata fuori', r.stato === 'ignorato' && /privato/.test(r.msg), r);
+r = await paga("Cedolino AZIENDA DI UN ALTRO P.IVA 03333333333"); t('altro datore di lavoro: lasciata fuori', r.stato === 'ignorato' && /altro datore/.test(r.msg), r);
+r = await paga(`Cedolino ${NOSTRA} illeggibile`); t('nostra ma illeggibile: resta fra i non letti e non si riprova', r.stato === 'nonletto' && r.lettore === 2 && !AU.daRileggere(r), r);
+t('un elenco non letto prima della 1.114.0 si riprova', AU.daRileggere(nonletto('e', { tipoDoc: 'Elenco-fatture-passive' })) && !AU.daRileggere(nonletto('e', { tipoDoc: 'Bilancio' })));
+const foglio = (...righe) => ({ Foglio: Object.fromEntries(righe.flatMap((x, i) => x.map((v, j) => ['ABCDE'[j] + (i + 1), v]))) });
+t('riepilogo senza numeri', EL.elencoBreve(foglio(['Tipologia', 'Data fattura', 'Denominazione fornitore', 'Totale'], ['fattura', '01/01/2024', 'DITTA', 10])));
+t('elenco completo: non è un riepilogo', !EL.elencoBreve(foglio(['Tipologia', 'Numero', 'Data fattura', 'Denominazione fornitore', 'Totale'], ['fattura', '1', '01/01/2024', 'DITTA', 10])));
+t('altro Excel: non è un riepilogo', !EL.elencoBreve(foglio(['Campo', 'Data semina', 'Totale'])));
+
 sezione('4. RiBa rimasta senza fattura: si riprova quando la fattura arriva');
 const dist = altro => Object.assign({ id: 'au-d', tipo: 'automatico', impronta: 'd', nome: 'd.pdf', tipoDoc: 'Distinta-bonifici', data: '2026-09-10', stato: 'fatto', quando: '2026-11-20', lettore: 9, msg: '1 RiBa senza fattura: MANGIMI FINTI 1250,00 €' }, altro);
 const nuova = altro => fatt('z', '9', '2026-08-01', 1250, Object.assign({ caricata: '2026-11-21' }, altro));
