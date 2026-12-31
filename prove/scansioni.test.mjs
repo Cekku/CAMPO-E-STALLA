@@ -98,6 +98,29 @@ sezione('2. Dal telefono all\'archivio');
   for (let i = 0; i < 6; i++) { avanti += 4 * 60e3; await accendi(true); await SC.giro(); }
   Date.now = ora;
   t('mai proposta: dopo tre ricerche si ferma', una(c).stato === 'aparte' && chiamate.slice(prima).filter(x => x[0] === '/smista/cerca').length === 3, una(c));
+  // invio non riuscito (1.115.0): si dice il motivo, un file rifiutato non ferma gli altri, poi si riprova
+  const ALL = await import(ROOT + '/allegati.js');
+  t('motivi in parole semplici', /interrotto/.test(SC.perche('Failed to fetch')) && /Manca lo spazio/.test(SC.perche('Bucket not found')) && /rifiutato/.test(SC.perche('new row violates row-level security policy')) && /strano/.test(SC.perche('strano')));
+  {
+    const { finto } = await import(ROOT + '/store.js'), su = [];
+    let esito = { data: null, error: { message: 'TypeError: Failed to fetch' } }, blocca = '';
+    finto.cloud = { storage: { from: () => ({ upload: async p => { su.push(p); return blocca && p.includes(blocca) ? { error: { message: 'mime type not supported' } } : esito; }, remove: async () => ({ error: null }) }) } };
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });      // Node non ce l'ha
+    finto.schema = null;
+    sync.user = { id: 'u' }; sync.members = [{ user_id: 'u', role: 'titolare' }]; ALL.stato.riservati = null; sync.mode = 'cloud';
+    await accendi(false); lsSet('ces.allegatiDaInviare', []);
+    const e = await nuovaScansione();
+    t('il servizio non risponde: lo dice', una(e).stato === 'telefono' && /non risponde/.test(una(e).errore) && !su.length, una(e));
+    sync.user = null; await SC.riprova();
+    t('senza accesso: dice di entrare', /Non hai fatto l'accesso/.test(una(e).errore), una(e));
+    sync.user = { id: 'u' }; finto.schema = 7; await SC.riprova();
+    t('invio interrotto: lo dice', una(e).stato === 'telefono' && /interrotto/.test(una(e).errore), una(e));
+    lsSet('ces.allegatiDaInviare', ['conti/altro', SC.fileDi({ id: e })]); file.set(new URL('./allegati/conti/altro', location.href).href, new Uint8Array([1]).buffer);
+    blocca = 'altro'; esito = { data: {}, error: null };
+    t('un altro file rifiutato non la ferma', (await SC.riprova()) === true && una(e).stato === 'online' && !una(e).errore && ALL.inFila('conti/altro') && ALL.motivo('conti/altro') === 'mime type not supported', una(e));
+    await SC.togli(e); file.clear(); lsSet('ces.allegatiDaInviare', []);
+    finto.cloud = null; finto.schema = 0; sync.user = null; await accendi(true);
+  }
   versione = 8; nuova = {}; const d = await nuovaScansione(); lsSet('ces.allegatiDaInviare', []);
   let err = ''; try { await SC.giro(); } catch (e) { err = e.message; }
   t('ponte vecchio: lo dice e la scansione resta', /versione vecchia/.test(err) && una(d).stato === 'online' && file.size === 1, err);

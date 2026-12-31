@@ -14,7 +14,7 @@ let quante = PER_VOLTA, foto = [];
 const ridisegna = () => { if (bus.render) bus.render(); };
 
 const PASSO = {
-  telefono: ['smartphone', 'Sul telefono: parte appena c\'è rete'],
+  telefono: ['smartphone', 'Ancora sul telefono: la sto mandando'],
   online: ['refresh-cw', 'Inviata: la prende il PC appena è acceso con Cecutti Hub aperto'],
   sulpc: ['refresh-cw', 'Il PC la sta leggendo'],
 };
@@ -47,8 +47,9 @@ function scheda(r) {
   <div class="btns"><button class="btn sm primary" data-act="sn-ok" data-id="${k}">${ic('check')}Metti in archivio</button>${vedi(r)}<span class="sp"></span>${via(r)}</div></div></div>`;
 }
 function riga(r) {
-  const [i, t] = r.scelta ? ['refresh-cw', 'Confermata: il PC la mette in archivio come «' + r.scelta.nome + '»'] : PASSO[r.stato] || ['refresh-cw', ''];
-  return `<div class="ar-nriga"><div><b>${esc(quando(r))}</b><span class="muted small">${ic(i)} ${esc(t)}</span>${sbaglio(r)}</div><span class="btns">${vedi(r)}${r.scelta ? '' : via(r)}</span></div>`;
+  const qui = S.daMandare(r);
+  const [i, t] = r.scelta ? ['refresh-cw', 'Confermata: il PC la mette in archivio come «' + r.scelta.nome + '»'] : r.stato === 'telefono' && (r.errore || !qui) ? ['smartphone', qui ? 'Ancora su questo telefono' : 'Ancora sul telefono che l\'ha fatta. Se è questo, il file non c\'è più: rifai la scansione'] : PASSO[r.stato] || ['refresh-cw', ''];
+  return `<div class="ar-nriga"><div><b>${esc(quando(r))}</b><span class="muted small">${ic(i)} ${esc(t)}</span>${sbaglio(r)}</div><span class="btns">${qui ? `<button class="btn sm primary" data-act="sn-riprova">${ic('refresh-cw')}Riprova ora</button>` : ''}${vedi(r)}${r.scelta ? '' : via(r)}</span></div>`;
 }
 function fatta(r) {
   const t = r.stato === 'gia' ? ['C\'era già in archivio', r.dove] : r.stato === 'aparte' ? ['Rimasta in Download sul PC', 'Il PC non riesce a proporla: il file è «' + (r.nomeFile || '') + '»'] : [r.nome, r.dove];
@@ -119,6 +120,10 @@ export async function snAct(a, b, d) {
       if (!foto.length) return; b.disabled = true;
       try { const x = { bytes: pdfDaFoto(foto), pagine: foto.length }; await salva(x); closeSheet(); } catch (e) { toast(e.message, 'err'); if (b.isConnected) b.disabled = false; }
       return;
+    }
+    case 'sn-riprova': {
+      b.disabled = true; let ok = false; try { ok = await S.riprova(); } catch (e) { console.warn('scansioni', e); }
+      toast(ok ? 'Inviata' : 'Non è ancora partita: il motivo è scritto sotto la scansione', ok ? undefined : 'err'); return ridisegna();
     }
     case 'sn-altre': quante += PER_VOLTA; return ridisegna();
     case 'sn-cart': { const x = bozze.get(d.id) || {}; x.cartella = d.v; bozze.set(d.id, x); return ridisegna(); }
