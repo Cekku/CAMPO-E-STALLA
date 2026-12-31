@@ -117,21 +117,26 @@ def classe(rel):
 TIPI = ('fattura', 'ddt', 'bonifico', 'stalla', 'personale', 'altro')      # i pulsanti dopo lo scatto
 
 
-def tipo_di(cl, tipo):
-    """A quale pulsante della scansione appartiene un documento già in archivio: lo dicono la cartella e il tipo scritto nel nome.
-    '' per tutti gli altri."""
+def tipi_di(cl, tipo):
+    """A quali pulsanti della scansione appartiene un documento già in archivio: lo dicono la cartella e il tipo scritto nel nome.
+    Può stare in due (un bonifico di stipendio); vuoto per tutti gli altri e per le carte private dei soci."""
     cl, tipo = cl.upper(), (tipo or '').lower()
+    if re.match(r'\d\d [^/]*PRIVAT', cl):
+        return set()
     if re.search(r'\bDDT\b|TRASPORTO', cl) or re.match(r'ddt\b|documento di trasporto|bolla\b', tipo):
-        return 'ddt'
-    if cl.startswith('05 '):
-        return 'personale'
+        return {'ddt'}
+    out = set()
+    if cl.startswith('05 ') or 'STIPENDI' in cl:
+        out.add('personale')
     if re.search(r'BONIFIC|STIPENDI|\bRIBA\b', cl) or re.match(r'bonific|contabil|quietanza|ricevuta di (?:pagamento|bonifico)', tipo):
-        return 'bonifico'
+        out.add('bonifico')
+    if out:
+        return out
     if re.match(r'\d\d [^/]*(?:STALLA|ANIMALI|ALLEVAMENTO|BESTIAME)', cl):
-        return 'stalla'
-    if cl.startswith('03 FATTURE') or re.match(r'fattur|nota di (?:credito|addebito)|parcella|proforma', tipo):
-        return 'fattura'
-    return ''
+        return {'stalla'}
+    if cl.startswith('03 FATTURE') or re.search(r'FATTUR|PARCELL|BOLLETT', cl) or re.match(r'fattur|nota di (?:credito|addebito)|parcella|proforma|bolletta', tipo):
+        return {'fattura'}
+    return set()
 
 
 def _sq(s):
@@ -238,7 +243,8 @@ class Modello:
         self._nomi(zip(self.rel, cl, testi))
         self.impara = I.Impara(self.rel, testi, nostri)
         self.tipi = [p['tipo'] for p in self.impara.p]
-        self.pulsante = np.array([tipo_di(c, x) for c, x in zip(cl, self.tipi)], dtype=object)
+        tt = [tipi_di(c, x) for c, x in zip(cl, self.tipi)]
+        self.pulsante = {k: np.array([k in x for x in tt], bool) for k in set().union(*tt)}      # {pulsante: quali documenti}
         n = collections.Counter(x for x in self.tipi if x)
         self.titoli = sorted((x for x, k in n.items() if k >= 3 and len(x) >= 3 and x not in self.impara.chi and not re.match('Bonific|Contabil', x)), key=len, reverse=True)
         # cartelle con l'anno: o l'anno è quello del documento (fatture), o è quello della pratica e dentro ci stanno date diverse
@@ -319,7 +325,7 @@ class Modello:
         s = np.bincount(self.riga, self.val * (q / n)[self.col], len(self.y))
         classi = self.classi
         if scelto:
-            mie = self.pulsante == scelto
+            mie = self.pulsante[scelto]
             s = np.where(mie, s, 0)
             classi = [self.classi[i] for i in sorted(set(self.y[mie].tolist()))]
         t = np.argsort(-s)[:200]
@@ -462,7 +468,7 @@ def proposta(m, r, persone=(), az=()):
     cl, acc, som, altre, vicini = m.vota(t, nome)
     certa = bool(cl) and cl in SERIE and acc >= ACCORDO and som >= SOMIGLIANZA
     scelto = r.get('tipo_scelto') or ''
-    ristretto = scelto not in ('', 'altro') and scelto in m.pulsante
+    ristretto = scelto in m.pulsante
     if ristretto:                                 # il tipo scelto restringe le cartelle, ma da solo non rende mai sicura una proposta
         prima = cl
         cl, acc, som, altre, vicini = m.vota(t, nome, scelto)
@@ -502,11 +508,14 @@ def proposta(m, r, persone=(), az=()):
             motivo = 'la cartella è chiara, ma il nome va controllato'
         if vuota:
             motivo += '; la data non si legge: scrivila tu'
-    # anno non letto: con il tipo scelto la cartella si mostra lo stesso, con l'anno di arrivo (non va mai da sola)
-    ac = anno or (dt.datetime.fromtimestamp(r['modificato']).year if ristretto and r['modificato'] else None)
+    # anno non letto: la cartella si mostra lo stesso con l'anno di arrivo, e anno_letto dice all'app di farlo scegliere (non va mai da sola)
+    ac = anno or (dt.datetime.fromtimestamp(r['modificato']).year if r['modificato'] else None)
     cart = m.con_anno(cl, ac, vicini) if cl else None
+    anno_letto = bool(anno) or not cart or m.con_anno(cl, None, vicini) == cart
+    if not anno_letto:
+        motivo += '; l\'anno non si legge: controlla quello della cartella'
     altre = [x for x in dict.fromkeys(m.con_anno(k, ac, vicini) for k in altre) if x and x != cart]
-    return {'cartella': cart, 'altre': altre, 'tipo': scelto, 'nome': pulisci(base) + est,
+    return {'cartella': cart, 'altre': altre, 'tipo': scelto, 'anno_letto': anno_letto, 'nome': pulisci(base) + est,
             'data': data, 'sicuro': bool(sicuro and certa and anno), 'motivo': motivo, 'accordo': round(acc, 3)}
 
 
@@ -611,7 +620,8 @@ def calcola():
                 dove = arch[s].replace('\\', '/') if s in arch else nuovi[s]['percorso']
                 p['simile'] = {'nome': re.split(r'[\\/]', dove)[-1], 'dove': re.sub(r'[\\/][^\\/]*$', '', dove), 'archivio': s in arch, 'impronta': s,
                                'originale': scansito(testi.get(i)) and not scansito(testi.get(s))}      # l'altro è il file vero, questo la sua scansione
-                p.update(sicuro=False, motivo=f"potrebbe essere lo stesso documento di «{p['simile']['nome']}», " + ('già in archivio' if s in arch else 'fra i file arrivati'))
+                p.update(sicuro=False, motivo=f"potrebbe essere lo stesso documento di «{p['simile']['nome']}», " + ('già in archivio' if s in arch else 'fra i file arrivati')
+                         + ('; timbri, firme e appunti a penna sono solo sulla scansione' if p['simile']['originale'] else ''))
             out.append({'impronta': i, 'percorso': r['percorso'], 'arrivato': r['modificato'], **p})
     db.close()
     out.sort(key=lambda p: (not p['sicuro'], -p['arrivato']))
