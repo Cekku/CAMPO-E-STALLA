@@ -19,7 +19,9 @@ export async function bulkPut(rows) { for (const r of rows) { scritti.push(['put
 export async function scriviInsieme(righe) { for (const r of righe) { scritti.push([r.via ? 'remove' : 'put', r.col, r.id]); metti(r.col, r.id, r.via ? null : JSON.parse(JSON.stringify(r.data))); } }
 export const sync = { mode: 'local', farm: null, user: null, members: [] };
 export const soloLettura = () => !!(sync.farm && sync.perm && sync.perm.role === 'lettore');
-export const onSync = () => { };
+const ascolta = [];
+export const onSync = f => { ascolta.push(f); };
+export const avvisaSync = () => ascolta.forEach(f => f());      // le prove cambiano `sync` e poi avvisano
 export const cloudConfig = () => null;
 export const puoAllegati = () => !sync.farm || !sync.perm || sync.perm.role === 'titolare' || (sync.perm.role === 'membro' && sync.perm.allegati !== false);   // come quello vero
 export const finto = { cloud: null, schema: 0 };      // le prove dell'invio online mettono qui il loro servizio finto
