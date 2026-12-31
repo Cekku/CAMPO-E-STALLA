@@ -148,8 +148,8 @@ t('nome composto', M.imparato(n, 'Altro') == 'Permesso di soggiorno - Verdi Pio 
 t('documenti simili troppo diversi: vale il tipo delle regole', M.imparato({**n, 'forza': .1}, 'Documento-identita').startswith('Documento identita - Verdi') and M.imparato({**n, 'forza': .1}, None) == '')
 
 class Finto:                                    # un modello che vota sempre le visure
-    impara = I.Impara([], [])
-    def vota(self, testo, nome=''): return M.VISURE, 1.0, .9, [], []
+    impara, pulsante = I.Impara([], []), {}
+    def vota(self, testo, nome='', scelto=''): return M.VISURE, 1.0, .9, [], []
     con_anno = lambda self, c, anno, vicini: c
 
 
@@ -186,6 +186,44 @@ t('timbri: mese abbreviato', all(dt(x) == ['2019-06-05'] for x in ('0 5 GIU. 201
 t('timbri: cifre staccate o lette come lettere', dt('200 00\n0 5 0 6 2 0 1 9\n') == ['2019-06-05'] and dt('PAESE-0S.06.2019 firma') == ['2019-06-05'] and dt('\n 05 06 2019 ROSSI') == ['2019-06-05'])
 t('timbri: niente date inventate', dt('5 marzo 2019') == ['2019-03-05'] and dt('decreto legislativo 5 giu 2019') == [] and dt('conto 1 2 3 4 5 6 7 8 9 0') == [] and dt('45 GIU 2019') == [])
 t('un altro avviso dello stesso ente no', S_.di('altro') is None and S_.di('vuoto') is None)
+
+# ---------------------------------------------------------------- tipo scelto da Marco alla scansione (1.117.0)
+for c, x, atteso in [('03 FATTURE/<ANNO>/RICEVUTE', 'Mangimi Esempio', 'fattura'), ('03 FATTURE/DDT', 'Mangimi Esempio', 'ddt'), ('01 SOCIETA', 'DDT', 'ddt'),
+                     (M.BONIFICI, 'Mangimi Esempio', 'bonifico'), ('10 TERRENI E FABBRICATI/DEMANIO', 'Bonifico', 'bonifico'), (M.CEDOLINI, 'Cedolini', 'personale'), (M.STIPENDI, 'Rossi Ugo', 'bonifico personale'),
+                     ('16 PRIVATO SOCI/ESEMPIO', 'Bonifico', ''), ('08 FISCO/PARCELLE', 'Studio Esempio', 'fattura'),
+                     ('11 STALLA E ANIMALI/ANALISI', 'Rapporto di prova', 'stalla'), ('10 TERRENI E FABBRICATI', 'Contratto', ''), ('01 SOCIETA', None, '')]:
+    t(f'pulsante di {c} {x}', M.tipi_di(c, x) == set(atteso.split()), M.tipi_di(c, x))
+try:
+    M._np()
+    con_numpy = True
+except ImportError:
+    con_numpy = False                           # i conti veri si provano solo dove c'è numpy
+if con_numpy:
+    parole = 'mangime vacche crusca mais soia trasporto consegna quintali'
+    L = [(f'03 FATTURE/2026/RICEVUTE/2026-01-1{i} - Mangimi Esempio - n {i}.pdf', f'fattura {parole} imponibile totale rata {i}') for i in range(6)]
+    L += [(f'03 FATTURE/DDT/DDT - Mangimi Esempio - n {i}.pdf', f'documento {parole} vettore colli firma {i}') for i in range(3)]
+    L += [(f'11 STALLA E ANIMALI/{s}/Analisi - Laboratorio - 2026-02-0{i + 1}.pdf', f'analisi latte campione {s} {i}') for s in ('LATTE', 'SANGUE', 'ACQUA', 'FORAGGI', 'FECI') for i in range(3)]
+    mo = M.Modello(L)
+    pr = lambda testo, scelto=None: M.proposta(mo, {'testo': testo, 'nome_file': 'Scansione x.pdf', 'metodo': 'ocr-pdf', 'pagine': 1, 'genere': 'documento',
+                                                   'modificato': 1780000000, 'tipo_scelto': scelto})
+    T_ = f'fattura {parole} imponibile totale'
+    a, b, c, d = pr(T_), pr(T_, 'ddt'), pr(T_, 'altro'), pr(T_, 'personale')
+    t('senza tipo: come prima', a['tipo'] == '' and a['cartella'] == '03 FATTURE/2026/RICEVUTE', a)
+    t('tipo scelto: solo le cartelle adatte', b['cartella'] == '03 FATTURE/DDT' and b['altre'] == [] and b['tipo'] == 'ddt' and not b['sicuro'], b)
+    t('"altro" non restringe, ma torna indietro', {**c, 'tipo': ''} == a and c['tipo'] == 'altro', c)
+    t('nessun documento di quel tipo in archivio: non restringe', {**d, 'tipo': ''} == a and d['tipo'] == 'personale', d)
+    e = pr(T_, 'fattura')
+    t('anno non letto: quello di arrivo, e lo si dice', e['cartella'] == '03 FATTURE/2026/RICEVUTE' and not e['anno_letto'] and not e['sicuro'] and 'anno' in e['motivo'], e)
+    t('cartella senza anno: niente da chiedere', b['anno_letto'] and "l'anno" not in b['motivo'], b)
+    mz = M.Modello(L[6:9] + L[:6])
+    z = M.proposta(mz, {'testo': f'documento {parole} vettore colli firma', 'nome_file': 'x.pdf', 'metodo': 'ocr-pdf', 'pagine': 1, 'genere': 'documento', 'modificato': 1780000000})
+    t('anno messo solo in un\'altra cartella: si chiede lo stesso', z['cartella'] == '03 FATTURE/DDT' and z['altre'] == ['03 FATTURE/2026/RICEVUTE'] and not z['anno_letto'] and "l'anno" not in z['motivo'], z)
+    e = pr(T_ + ' Udine, 05/03/2025', 'fattura')
+    t('anno letto', e['anno_letto'] and e['cartella'] == '03 FATTURE/2025/RICEVUTE', e)
+    s4 = pr('analisi latte campione', 'stalla')
+    t('quattro cartelle, senza doppioni', len({s4['cartella'], *s4['altre']}) == 4 and all(x.startswith('11 ') for x in [s4['cartella'], *s4['altre']]), s4)
+R_ = lambda testo, metodo: {'testo': testo, 'metodo': metodo}
+t('originale o scansione', M.scansito(R_('x', 'ocr-pdf')) and M.scansito(None) and M.scansito(R_('', 'pdf')) and not M.scansito(R_('x', 'pdf')))
 
 # ---------------------------------------------------------------- spostare e annullare
 for a in ('2025', '2026'):
