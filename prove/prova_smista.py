@@ -150,6 +150,7 @@ t('documenti simili troppo diversi: vale il tipo delle regole', M.imparato({**n,
 class Finto:                                    # un modello che vota sempre le visure
     impara = I.Impara([], [])
     def vota(self, testo, nome=''): return M.VISURE, 1.0, .9, [], []
+    con_anno = lambda self, c, anno, vicini: c
 
 
 v1 = vis("Catasto terreni\nVisura attuale per immobile\nComune di PAESE (A1) (UD)\nFoglio 7 Particella 12\nIntestati catastali\n1. BIANCHI Maria (CF X)")
@@ -166,8 +167,18 @@ t('numero col punto: si toglie solo con la serie dopo', M.dettaglio_causale('Sal
 t('la stessa visura scansionata: da controllare', not pv('ocr-pdf')['sicuro'] and 'scansione' in pv('ocr-pdf')['motivo'], pv('ocr-pdf'))
 
 foglio = 'Avviso n. 171717 protocollo 0304050/2026 del 14/12/2026 importo 1.234,56 scadenza 13/01/2027 conto 99887766'
-S_ = M.Simili({'orig': foglio, 'scan': foglio.replace('171717', '17I717') + ' timbro', 'altro': 'Avviso n. 171999 del 02/02/2026 importo 55,10 conto 99887766 rif 123456 789012 345678', 'vuoto': ''})
+S_ = M.Simili({'orig': foglio, 'scan': foglio.replace('171717', '17I717') + ' timbro', 'altro': 'Avviso n. 171999 del 02/02/2026 importo 55,10 conto 99887766 rif 123456 789012 345678', 'vuoto': '',
+                'altri': foglio}, {'orig': 'Avviso - Ente Finto.pdf', 'scan': 'Avviso - Ente Finto - n 0304050 - 2026-12-14.pdf',
+                'altro': 'Avviso - Ente Finto - 2026-02-02.pdf', 'vuoto': 'Avviso - Ente Finto.pdf', 'altri': 'Avviso - Altro Ente.pdf'})
 t('scansione e originale: lo stesso foglio', S_.di('scan') == 'orig' and S_.di('orig') == 'scan')
+t('stessi numeri ma altra ditta (comproprietari): no', S_.di('altri') is None)
+nom = lambda a, b: M.Simili({'a': foglio, 'b': foglio}, {'a': a, 'b': b}).di('a')
+t('stesso foglio ma numeri o date in contrasto: no', nom('Visura - Rossi - n 11.pdf', 'Visura - Rossi - n 22.pdf') is None and nom('Avviso - Ente - 2026-01-02.pdf', 'Avviso - Ente - 2026-02-02.pdf') is None and nom('Avviso - Ente.pdf', 'Avviso - Ente - n 22.pdf') == 'b')
+n_ = I.numero_con_etichetta
+t('numero dopo la parola', n_('Offerta n. 123/A del 3/5/2026') == '123-A' and n_('Prot. n. 0304050') == '0304050')
+t('numero: non una legge, un civico, una partita IVA', n_('ai sensi del decreto n. 445 del 28/12/2000') != '445' and n_('Via Roma n. 125') is None and n_('documento n. 01234567890') is None)
+t('data senza conferma', M.data_debole('Rif. offerta del 03/05/2026', '2026-05-03', 'pdf') and not M.data_debole('Paese 03/05/2026', '2026-05-03', 'ocr-pdf'))
+t('intestatario dalla riga a lettori ottici', {'ROSSI', 'MARIO'} in [{x.upper() for x in s} for s in I.intestatari('XY123<<<<\nROSSI<<MARIO<<<<<')])
 t('un altro avviso dello stesso ente no', S_.di('altro') is None and S_.di('vuoto') is None)
 
 # ---------------------------------------------------------------- spostare e annullare

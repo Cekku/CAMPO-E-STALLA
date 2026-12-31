@@ -17,6 +17,9 @@ MESI = {m: i for i, m in enumerate('gennaio febbraio marzo aprile maggio giugno 
 DATA_NOME = re.compile(r'\d{4}(?:-\d\d){0,2}')
 DATA = re.compile(r'(?<![\d/.-])(?:(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d\d)|(\d{4})-(\d\d)-(\d\d)'
                   r'|(\d{1,2})[°º]? (' + '|'.join(MESI) + r') (\d{4}))(?![\d/])', re.I)
+DATA_SPAZI = re.compile(r'(?m)(?:(?<=\n)|^)(\d\d) (\d\d) ((?:19|20)\d\d)(?!\d)')       # sui permessi di soggiorno: "05 06 2019"
+EMISSIONE = re.compile(r'EMISSIONE\W{0,3}[A-Z]{0,8}[^\d]{0,40}(\d\d)[./ ](\d\d)[./ ](20\d\d)')              # carta d'identità
+SOTTOSCRITTO = re.compile(r'(?i)sottoscritt[oa/]{1,3}([^\d]{4,70})')
 NUMERO = re.compile(r'(?<![\w/.,-])(?=[\w/.-]*\d)[A-Za-z0-9][\w/.-]{0,28}\w|(?<![\w/.,-])\d(?![\w/.,-])')
 PAROLA = re.compile(r'[^\W\d_]{2,}')
 # "Avviso di pagamento - Nota di addebito - ...": il secondo pezzo è un documento, non l'altra parte
@@ -39,6 +42,7 @@ def parti(base):
 
 def date_nel_testo(t):
     """[(AAAA-MM-GG, inizio)] nell'ordine del testo"""
+    t = DATA_SPAZI.sub(r'\1.\2.\3', t)          # stessa lunghezza: i posti nel testo non cambiano
     out = []
     for m in DATA.finditer(t):
         if m[1]:
@@ -60,6 +64,16 @@ def _attorno(t, i):
     return ' '.join(w[-2:]), (w[-1] if w else '')
 
 
+def intestatari(t):
+    """Le persone a cui è intestato un documento d'identità o un modulo: righe COGNOME e NOME, codice a lettori ottici"""
+    out = [m[1] + ' ' + m[2] for m in re.finditer(r'\n([A-Z<]{3,})<<([A-Z<]{3,})', '\n' + t[:4000])]
+    c = re.search(r'(?i)\bcogno[mv]e\b[^\n]{0,14}\s+([A-Z]{3,}(?: [A-Z]{3,})?)', t[:4000])
+    n = c and re.search(r'(?i)\bnome\b[^\n]{0,10}\s+([A-Z]{3,}(?: [A-Z]{3,})?)', t[c.end():c.end() + 200])
+    if n:
+        out.append(c[1] + ' ' + n[1])
+    return [{_sq(x) for x in PAROLA.findall(s.replace('<', ' ')) if len(x) >= 3} for s in out]
+
+
 def _num(s):
     return re.sub(r'^0+(?=\d)', '', re.sub(r'[\W_]+', '-', s).strip('-').lower())
 
@@ -78,6 +92,25 @@ def _esempio(t, data, num):
         if any(x == vero for x, _ in c):
             nn = [(a, x == vero) for x, a in c]
     return dd, nn
+
+
+ETICHETTA_NUM = re.compile(r'(?:\b(?:fattura|preventivo|offerta|ordine|verbale|ordinanza|decreto|polizza|mutuo|sinistro|documento|protocollo|prot|ddt|d\. ?d\. ?t\.?)\b'
+                           r'(?: di (?:trasporto|prelievo|vendita|spesa))?[ .:]{0,3}(?:n(?:r|um|umero)?\b[ .°º:]*)?|(\b(?:n[°º]|nr\b|n\.|numero\b)))[ .°º:]*'
+                           r'((?=[\w/.-]*\d)[A-Za-z0-9][\w/.-]*\w)(?![\w/])', re.I)
+
+
+def numero_con_etichetta(t):
+    """Il primo numero scritto dopo "Offerta n." o "Prot.", quando gli esempi non bastano a riconoscerlo. Dopo un semplice "n."
+    vale solo se segue la data ("n. 12/A del 3/5/2024"): da solo può essere una legge, un civico o una pagina."""
+    for m in ETICHETTA_NUM.finditer(t[:2500]):
+        x = m[2]
+        if m[1] and not re.match(r'\s*(?:del|dd|in data)\.? \d', t[m.end():], re.I):
+            continue
+        if len(_sq(x)) < 3 or len(_sq(x)) > 24 or DATA.fullmatch(x) or re.fullmatch(r'\d{11}|(?:19|20)\d\d', x) or C.di_legge(t, m.end(2)) \
+                or C.di_legge(t, m.start(2)) or re.search(r'(?i)\b(?:ai sensi|articolo|art|legge|regolamento|direttiva|d\. ?lgs|d\. ?p\. ?r|via|albo|rea)\b[^\n]{0,30}$', t[max(0, m.start() - 34):m.start()]):
+            continue
+        return re.sub(r'[\W_]+', '-', x).strip('-')
+    return None
 
 
 def _punti(esempi, attorno):
@@ -174,8 +207,12 @@ class Impara:
                 out[self.codice[x]] += 3
         w = [_sq(x) for x in PAROLA.findall(testo[:8000])]
         coppie = collections.Counter(zip(w, w[1:]))
+        intest = intestatari(testo)
         for nome in set(self.dedicate.values()):
             p = [_sq(x) for x in PAROLA.findall(nome)]
+            if len(p) >= 2 and any(set(p) <= s for s in intest):
+                out[_sq(nome)] += 2
+                continue
             if len(p) >= 2:
                 n = coppie[p[0], p[1]] + coppie[p[1], p[0]]
                 if n and all(x in w for x in p):
@@ -187,8 +224,22 @@ class Impara:
         d = self.dedicata(classe)
         if not d:
             return classe
+        mio, cima, coda, su = _sq(self.dedicate[d]), classe.split('/')[0], classe[len(d):], d.rpartition('/')[0]
         chi = self.di_chi(testo)
-        mio = _sq(self.dedicate[d])
+        # per ogni nome letto la sua cartella uguale a quella votata: chi non ne ha una (i soci, scritti ovunque) non conta
+        dove = {}
+        for c in classi:
+            e = self.dedicata(c)
+            k = _sq(self.dedicate[e]) if e else None
+            if k in chi and k != mio and c.startswith(cima + '/') and c[len(e):] == coda:
+                dove[k] = max(dove.get(k, ((),)), ((e.startswith(su + '/'), punti.get(c, 0)), c))
+        if not dove and not chi[mio] and re.search(r'(?i)carta d\W*identit|identity card|passaport', testo[:1500]):
+            for c in classi:                     # documento d'identità di una persona che ha la sua cartella in un'altra area
+                e = self.dedicata(c)
+                k = _sq(self.dedicate[e]) if e else None
+                if chi.get(k, 0) >= 2 and c.endswith('/DOCUMENTI PERSONALI'):
+                    dove[k] = ((), c)
+        chi = collections.Counter({k: n for k, n in chi.items() if k == mio or k in dove})
         if not chi:
             return classe
         (k, n), *resto = chi.most_common(2)
@@ -198,15 +249,7 @@ class Impara:
         w = {_sq(x) for x in PAROLA.findall(testo[:20000])}
         if n < 3 and all(_sq(x) in w for x in PAROLA.findall(self.dedicate[d])):
             return classe
-        coda = classe[len(d):]
-        su = d.rpartition('/')[0]
-        cima = classe.split('/')[0]
-        def adatta(c):
-            e = self.dedicata(c)
-            return e and _sq(self.dedicate[e]) == k and c.startswith(cima + '/') and (c[len(e):] == coda, e.startswith(su + '/'), punti.get(c, 0))
-        voti = [(adatta(c), c) for c in classi]
-        voti = [v for v in voti if v[0]]
-        return max(voti)[1] if voti else classe
+        return dove[k][1]
 
     def _trova_chi(self, testo, vicini, cart):
         d = self.dedicata(cart or '')
@@ -225,6 +268,12 @@ class Impara:
                 continue
             lungo = sum(map(len, p))
             out[nome] = 2 * voti[nome] + 2.5 * self._fiducia(nome) + min(lungo, 16) / 40 + .3 / (1 + min(w[x] for x in p) / 40)
+        if not (cart or '').startswith('05'):    # chi firma una dichiarazione o una delega (nei fascicoli del personale è il datore di lavoro)
+            s = SOTTOSCRITTO.search(testo[:3000])
+            firma = {_sq(x) for x in PAROLA.findall(s[1])} if s else set()
+            for nome in out:
+                p = {_sq(x) for x in PAROLA.findall(nome) if len(x) >= 3}
+                out[nome] += 1.5 * (len(p) >= 2 and p <= firma)
         if d and _sq(self.dedicate[d]) in {_sq(x) for x in self.chi}:
             q = next(x for x in self.chi if _sq(x) == _sq(self.dedicate[d]))
             punti = self.di_chi(testo)
@@ -266,8 +315,12 @@ class Impara:
         voti = collections.Counter()
         for n, (x, i) in enumerate(date_nel_testo(t)):
             voti[x] = max(voti[x], _punti(es_d, _attorno(t, i)) + (.05 if x == data else 0) - n * 1e-4)
-        if voti and voti.most_common(1)[0][1] > .3:
+        certa = bool(voti) and voti.most_common(1)[0][1] > .3
+        if certa:
             data = voti.most_common(1)[0][0]
+        e = EMISSIONE.search(t[:3000])
+        if e and tipo and 'identit' in tipo:
+            data, certa = f'{e[3]}-{e[2]}-{e[1]}', True
         num = None
         if con_num > .4 * sum(s for _, s in v2):
             c = collections.Counter()
@@ -276,6 +329,7 @@ class Impara:
                     c[m[0]] = max(c[m[0]], _punti(es_n, _attorno(t, m.start())) - n * 1e-4)
             if c and c.most_common(1)[0][1] > .4:
                 num = re.sub(r'[\W_]+', '-', c.most_common(1)[0][0]).strip('-')
+            num = num or numero_con_etichetta(t)
         lun = lung.most_common(1)[0][0]
         if data and lun in (4, 7):
             data = data[:lun]
@@ -287,7 +341,7 @@ class Impara:
                 if p and all(y in w for y in p if len(y) > 2 or y.isdigit()):
                     descr[x] += s
         d = descr.most_common(1)[0] if descr else (None, 0)
-        return {'tipo': tipo, 'forza': forza, 'chi': chi, 'descr': d[0] if d[1] > .15 else None, 'num': num, 'data': data}
+        return {'tipo': tipo, 'forza': forza, 'chi': chi, 'descr': d[0] if d[1] > .15 else None, 'num': num, 'data': data, 'data_certa': certa}
 
 
 def codici(t):
