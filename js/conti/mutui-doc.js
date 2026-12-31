@@ -29,17 +29,18 @@ function calendario(scadenza, n, mesi) {
 }
 
 /* ---------------- piano CrediFriuli ---------------- */
-function righePiano(testo) {
+const coppia = (am, importo) => { for (let a = am.length - 2; a >= (am.length > 3 ? 1 : 0); a--) if (vicino(am[a] + am[a + 1], importo)) return [am[a]]; return null; };
+function righePiano(testo, importo) {
   const out = []; let cur = null;
   for (const l of String(testo).split(/\r?\n/)) {
     const am = [...l.matchAll(/(?<![\d.,])\d{1,3}(?:\.\d{3})*,\d{2}(?!\d)|(?<![\d.,])\d+,\d{2}(?!\d)/g)].map(m => euro(m[0]));
     const d = dataIt((l.match(new RegExp(DATA)) || [])[1]);
     if (!am.length && !d) continue;
     // la fine della riga può essere andata a capo (importi o sola data)
-    if (cur && !cur.data && am.length < 4 && d) { cur.am.push(...am); cur.data = d; continue; }
+    if (cur && !cur.data && ((am.length < 4 && d) || (cur.am.length + am.length <= 6 && !coppia(cur.am, importo)))) { cur.am.push(...am); cur.data = d; continue; }
     cur = { am, data: d }; out.push(cur);
   }
-  return out.filter(r => r.am.length >= 3);
+  return out.filter(r => r.am.length >= 3 || coppia(r.am, importo));
 }
 function pianoCrediFriuli(testo) {
   const da = testo.search(/MUTUO\s+N\.?\s*:/i); if (da < 0) return null;
@@ -52,11 +53,12 @@ function pianoCrediFriuli(testo) {
   if (!importo || !mesi || !scadenza || n < 1 || n > 600) return null;
   const ts = P.match(/tasso\s+attuale\s+del\s+([\d.,]+)\s*%/i), tasso = ts ? euro(ts[1]) : null;
   const date = calendario(scadenza, n, mesi), posto = new Map(date.map((d, i) => [d, i]));
-  const righe = righePiano(T);
+  /** @type {any[]} */
+  const righe = righePiano(T, importo);
   // 1. righe sicure: residuo + estinto = importo del mutuo
   for (const r of righe) {
     r.i = r.data && posto.has(r.data) ? posto.get(r.data) : null;
-    for (let a = r.am.length - 2; a >= 1 && r.res == null; a--) if (vicino(r.am[a] + r.am[a + 1], importo)) r.res = r.am[a];
+    const c = coppia(r.am, importo); if (c) r.res = c[0];
   }
   // 2. righe con la data illeggibile: il posto lo dicono quelle prima e dopo
   let p = -1;
@@ -77,9 +79,9 @@ function pianoCrediFriuli(testo) {
   for (let i = 0; i < n; i++) {
     if (R[i] != null || !per[i]) continue;
     const prima = i ? R[i - 1] : importo; if (prima == null) continue;
-    const c = per[i].am.flatMap(a => [a, r2(importo - a)]).find(x => x >= 0 && x < prima && per[i].am.some(q => q > 0 && vicino(r2(prima - x), q)));
     const dopo = R.slice(i + 1).find(x => x != null);
-    if (c != null && c >= dopo) R[i] = c;
+    const c = per[i].am.flatMap(a => [a, r2(importo - a)]).find(x => x >= dopo && x < prima && per[i].am.some(q => q > 0 && vicino(r2(prima - x), q)));
+    if (c != null) R[i] = c;
   }
   // 4. quello che resta si divide in parti uguali fra le rate vicine
   const stimate = new Set();
@@ -90,19 +92,23 @@ function pianoCrediFriuli(testo) {
     for (let k = i; k < j; k++) { R[k] = r2(a - passo * (k - i + 1)); stimate.add(k); }
     if (R[j] != null) stimate.add(j);   // anche la sua quota capitale dipende dalla stima
   }
+  /** @type {any[]} */
   const rate = date.map((data, i) => {
     const prima = i ? R[i - 1] : importo, capitale = r2(prima - R[i]), am = per[i] ? per[i].am : [];
     const mx = prima * 0.15 * giorni(i ? date[i - 1] : piuMesi(data, -mesi), data) / 365 + 1;   // interessi oltre il 15% l'anno: numero letto male
     let interessi = null, spese = null;
-    for (const t of am) for (const q of am) { const s = r2(t - q - capitale); if (interessi == null && s >= 0 && s <= 15 && q <= mx && am.some(x => vicino(x, s))) { interessi = q; spese = s; } }
+    const doppia = am.filter(x => vicino(x, capitale)).length > 1;   // rata uguale alla quota capitale solo se è scritta due volte
+    for (const t of am) if (doppia || !vicino(t, capitale)) for (const q of am) { const s = r2(t - q - capitale); if (interessi == null && s >= 0 && s <= 15 && q <= mx && am.some(x => vicino(x, s))) { interessi = q; spese = s; } }
     return { n: i + 1, data, capitale, interessi, spese, residuo: R[i], ...(stimate.has(i) ? { stimata: true } : {}) };
   });
   const sp = rate.filter(x => x.spese != null).map(x => x.spese).sort((a, b) => a - b), solite = sp.length ? sp[Math.floor(sp.length / 2)] : 0;
   rate.forEach((x, i) => {
     if (x.interessi == null) {
       const am = per[i] ? per[i].am : [], prima = i ? R[i - 1] : importo;
-      const vic = rate.slice(Math.max(0, i - 3), i + 4).find(y => y.interessi != null && y !== x);
-      const atteso = vic ? vic.interessi : prima * (tasso || 0) / 100 * mesi / 12;
+      // interessi attesi: stesso tasso delle rate lette subito prima e subito dopo
+      const quota = y => (y ? y.interessi / ((y.n > 1 ? R[y.n - 2] : importo) || 1) : null), lette = rate.filter(y => y.interessi && y !== x);
+      const qs = [quota(lette.filter(y => y.n < x.n).pop()), quota(lette.find(y => y.n > x.n))].filter(q => q != null);
+      const atteso = qs.length ? prima * qs.reduce((t, q) => t + q, 0) / qs.length : prima * (tasso || 0) / 100 * mesi / 12;
       // basta una delle due cifre (rata o interessi), se è vicina a quella delle rate accanto
       const cand = [...am.map(t => r2(t - x.capitale - solite)), ...am].filter(q => q >= 0 && Math.abs(q - atteso) <= Math.max(5, atteso * 0.35)).sort((a, b) => Math.abs(a - atteso) - Math.abs(b - atteso));
       if (x.capitale === 0 && !am.some(a => a > 0 && a < importo * 0.5 && a > 15)) x.interessi = 0;

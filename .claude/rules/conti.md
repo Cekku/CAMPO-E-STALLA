@@ -35,7 +35,7 @@ Con il cloud la riservatezza è garantita dalle regole RLS in `supabase/schema.s
 
 ## Gruppi del Bilancio e filtri sul telefono (1.99.3, fase 6 del piano, 22/12/2026)
 
-- Approvati da Marco sulle immagini. `BILANCIO` in `views/conti.js` = Risultati, Patrimonio, IVA, Controlli: le 14 pagine di prima, nessuna tolta. `GRUPPI[1]` si ricava da lì (lo usano il menu in alto e la barra in basso). **Una pagina nuova del Bilancio va in uno dei quattro gruppi**, oltre che in `SUBS` e `MENU`.
+- Approvati da Marco sulle immagini. `BILANCIO` in `views/conti.js` = Risultati, Patrimonio, IVA, Controlli: le 14 pagine di prima, nessuna tolta (15 con `mutui`, 1.110.0). `GRUPPI[1]` si ricava da lì (lo usano il menu in alto e la barra in basso). **Una pagina nuova del Bilancio va in uno dei quattro gruppi**, oltre che in `SUBS` e `MENU`.
 - `schedeBilancio(sub)`: riga dei gruppi (`.gruppi`) e sotto le schede del gruppo; il gruppo riapre la sua ultima pagina vista (`ultimaBil`).
 - Filtri di Fatture e Prodotti: `.toolbar.filtri` con `.fi-piu` (tendine e chip). Fino a 640 px stanno dietro `bottoneFiltri` (aperto = `UI.f.cf_aperti` / `cp_aperti`, con il numero dei filtri accesi); sopra, `display: contents` e si vedono tutti. Ricerca e Acquisti/Vendite restano sempre in vista.
 - Prove: `prove/conti-schede.test.mjs`.

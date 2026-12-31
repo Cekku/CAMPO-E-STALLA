@@ -34,6 +34,9 @@ p = X.leggiPiano(piano({
   33: riga(V[33]).replace(' ' + it(V[33].data), '\n\n' + it(V[33].data)),               // data a capo
   40: riga(V[40]).replace(`${e(V[40].tot)} ${e(V[40].int)} `, `${e(V[40].tot)} `),      // interessi mancanti
   50: riga(V[50]).replace(`040 `, '|__ 0 ').replace(`${e(V[50].tot)} ${e(V[50].int)}`, e(V[50].int)),   // totale mancante
+  52: riga(V[52]).replace(e(IMP - V[52].res), '7' + String(Math.round(IMP - V[52].res))),       // estinto senza punti
+  55: riga(V[55]).replace(`${e(V[55].int)} `, `${e(V[55].int)} È\n\n`).replace(it(V[55].data), ''),   // riga spezzata senza data
+  120: riga(V[120]).replace(e(V[120].int), '1177'),                                      // ultima rata
   60: '|| i ' + riga(V[60]) + ' TT] SIA]', 61: 'ia Et I mann] sa\n' + riga(V[61]),      // sporco intorno
 }));
 t('cifre sbagliate, date perse e righe sporche: numeri giusti', p && uguali(p) && p.stimate === 0, p && p.rate.filter((r, i) => Math.abs(r.totale - V[i].tot) > 0.011 || Math.abs(r.residuo - V[i].res) > 0.011));
@@ -59,4 +62,53 @@ c = X.leggiMutuo(conto);
 t('rate addebitate nel prospetto', c.genere === 'rate' && c.doc.rate.length === 2 && c.doc.rate[0].n === 61 && c.doc.rate[0].totale === 973.3 && c.doc.rate[1].chiave === '99902' && c.doc.rate[1].data === '2026-06-30', c);
 t('un contratto o un testo qualunque non è un mutuo letto', X.leggiMutuo('Contratto di mutuo. Il piano di ammortamento si allega.') === null && X.leggiMutuo('') === null);
 t('stesso numero scritto in tre modi', ['026/099901', '0009/026/099901', '00000099901', '026/099901/53'].every(x => X.chiaveMutuo(x) === '99901'));
+
+sezione('4. Mutui: residuo, prossima rata, prove dei pagamenti');
+const { S } = await da('state.js'), M = await da('conti/mutui.js'), PA = await da('conti/personale-auto.js');
+const doc = (id, genere, doc, dataDoc = '', x = {}) => ({ id: 'mt-' + id, tipo: 'mutuoDoc', impronta: id, nomeFile: id + '.pdf', esito: 'ok', letto: '2026-11-01', lettore: 1, genere, doc, dataDoc, ...x });
+const PIANO = X.leggiPiano(piano()), SEM = X.leggiPiano(sem), B3 = X.leggiPiano(b360);
+S.econfig = [doc('a', 'piano', PIANO, '2026-01-10'), doc('b', 'piano', SEM), doc('c', 'piano', B3)];
+// orologio delle prove: 25/11/2026
+const k = V.findIndex(r => r.data === '2026-10-31');
+let m = M.mutuo('99901');
+t('debito residuo dopo l\'ultima rata passata', m.residuo === V[k].res && m.prossima.data === '2026-11-30' && m.mancano === N - k - 1, [m.residuo, V[k].res]);
+t('senza addebiti letti lo dice', m.senzaProva === k && m.provataFino === null, m.senzaProva);
+t('Banca 360: residuo da quanto erogato, resto da ricevere', M.mutuo('99903').residuo === 7500 && M.mutuo('99903').daErogare === 2000 && M.mutuo('99903').senzaProva === 0, M.mutuo('99903'));
+t('mutui aperti in ordine di debito', M.mutui().map(x => x.chiave).join() === '99901,99903,99902');
+t('rate da pagare fra due date', M.rateFra('2026-11-25', '2026-12-31').map(x => x.m.chiave + x.r.data.slice(5)).join() === '9990111-30,9990112-31,9990312-31,9990212-31', M.rateFra('2026-11-25', '2026-12-31').map(x => x.m.chiave + x.r.data));
+const Y = M.perAnno();
+t('anno per anno: il capitale dell\'anno è quanto scende il debito', Y[0].anno === 2026 && Y.length === 6 && Y.slice(1).every((y, i) => Math.abs(Y[i].residuo - y.residuo - y.capitale) < 0.02) && Math.abs(Y[5].residuo) < 0.01, Y);
+const banca = (id, descrizione, data, importo) => ({ id: 'bk-' + id, tipo: 'banca', voce: 'rata', descrizione, data, importo });
+S.econfig = [...S.econfig, banca(1, 'ADDEBITO RATA MUTUO *026/099901/065 SCAD.:30/11/2026 CAP.: 850,10 INT.: 120,20 SPESE: 3,00', '2026-11-25', 973.3), banca(2, 'PAGAMENTO RATA MUTUO Mutuo n. 00000077777 EUR Rata n.002/Scadenza 30.06.2026 E 100,00 Quota capitale E 50,00', '2026-06-30', 56)];
+m = M.mutuo('99901');
+t('addebito in banca: rata pagata con l\'importo vero', m.rate[k + 1].prova === 'banca' && m.rate[k + 1].totale === 973.3 && m.prossima.data === '2026-12-31' && m.residuo === V[k + 1].res && m.provataFino === '2026-11-30' && m.senzaProva === 0, m.rate[k + 1]);
+t('rate in banca di un mutuo senza piano', M.senzaPiano().join() === '77777');
+S.econfig = [...S.econfig, doc('d', 'certificazione', X.leggiCertificazione(cert))];
+t('certificazione: torna con il piano e dà la data di firma', M.mutuo('99901').certificati[0].torna === (V.find(r => r.data === '2024-12-31').res === V[41].res) && M.mutuo('99901').stipula === '2021-07-08', M.mutuo('99901').certificati);
+S.econfig = [...S.econfig, doc('e', 'piano', { ...PIANO, tasso: 4 }, '2026-10-01')];
+t('due piani dello stesso mutuo: vale il più recente', M.mutuo('99901').tasso === 4 && M.mutui().length === 3);
+await M.salvaNote('99901', { nome: 'Terreni', estinto: '2026-11-01' });
+m = M.mutuo('99901');
+t('nome scelto ed estinzione anticipata', m.nome === 'Terreni' && !m.aperto && m.residuo === 0 && !M.rateFra('2026-01-01', '2099-01-01').some(x => x.m.chiave === '99901'), m.nome);
+await M.salvaNote('99901', { estinto: '' });
+t('tolta la data torna aperto', M.mutuo('99901').aperto && M.mutuo('99901').nome === 'Terreni');
+
+sezione('5. Scadenziario e movimenti');
+let r = PD.rataMutuo('ADDEBITO RATA MUTUO *026/099901/061 SCAD.:31/07/2026 CAP.: 850,10 INT.: 120,20 SPESE: 3,00');
+t('descrizione CrediFriuli', r.numero === '099901' && r.rata === 61 && r.scadenza === '2026-07-31' && r.capitale === 850.1 && r.interessi === 120.2, r);
+const sc = PA.scadenze({ da: '2026-11-25', a: '2026-12-31' }).filter(x => x.genere === 'mutuo');
+t('scadenze dal piano, una sola volta per rata', sc.length === 3 && sc.every(x => x.go.sub === 'mutui'), sc);
+S.econfig = [...S.econfig, ...[[8, '08-31'], [9, '09-30'], [10, '10-31']].map(([i, d]) => banca('x' + i, `ADDEBITO RATA MUTUO *026/099901/0${i + 54} SCAD.:${d.split('-').reverse().join('/')}/2026 CAP.: 850,10 INT.: 120,20 SPESE: 3,00`, '2026-' + d, 973.3))];
+t('un mutuo con il piano non chiede più conferma delle rate', PA.pianiRate().some(p => p.numero === '099901') && !PA.dubbiRate().some(d => d.testo.includes('099901')), PA.dubbiRate());
+
+sezione('6. Pagina');
+const { UI } = await da('state.js'), VC = await da('views/conti.js');
+UI.sub.conti = 'mutui'; UI.f.mt_id = '';
+let h = VC.render().html;
+t('elenco con totali ed esportazione', h.includes('Debito residuo') && h.includes('data-ids="mtlista,mtanni"') && h.includes('Terreni') && h.includes('77777'));
+UI.f.mt_id = '99901'; h = VC.render().html;
+t('scheda con tutte le rate', h.includes('data-ids="mtrate"') && h.includes('Vista in banca') && h.includes('La banca certifica'));
+UI.f.mt_id = ''; S.econfig = []; h = VC.render().html;
+t('senza documenti niente tabelle', !h.includes('mtlista') && h.includes('class="card"'));
+t('testo vuoto = non letto, contratto = altro', M.classificaMutuo('').esito === 'nonletto' && M.classificaMutuo('Contratto di mutuo').esito === 'altro' && M.classificaMutuo(sem).esito === 'ok');
 fine('Mutui');
