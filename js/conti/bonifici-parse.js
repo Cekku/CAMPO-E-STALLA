@@ -16,7 +16,7 @@ export const pareMovimento = t => /^\s*DATI MOVIMENTO\b/im.test(t) && /Tipo movi
 const pareContabile = t => /bonific/i.test(t) && /beneficiario/i.test(t) && /\bIBAN\b/i.test(t) && /importo/i.test(t) && !/cedente\s*\/\s*prestatore/i.test(t)
   && (!/fattura/i.test(t) || (strutturaContabile(t) && !/\bimponibile\b|\baliquota\b|totale\s+documento/i.test(t)));
 /** Versione del lettore delle contabili: aumentarla fa rileggere una volta sola le contabili lasciate fuori (automatico.js). */
-export const LETTORE_BONIFICI = 3; // 3 = dettaglio di un movimento (1.106.4)
+export const LETTORE_BONIFICI = 4; // 3 = dettaglio di un movimento (1.106.4), 4 = distinte di RiBa (1.111)
 
 /**
  * Mese di competenza dalla causale ("stipendio mese Dicembre 2025", "stip. 12/2025", "tredicesima", "stipendio febbraio").

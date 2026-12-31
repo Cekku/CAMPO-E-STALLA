@@ -37,7 +37,7 @@ export function dataInCausale(causale) {
 }
 
 /** Pagamenti già segnati sulle fatture, uno per movimento: un movimento che paga più fatture ha la somma delle sue parti. */
-function movimentiSegnati() {
+export function movimentiSegnati() {
   const g = new Map();
   for (const f of S.fatture) for (const p of f.pagamentiBanca || []) {
     if (!p.mov || !p.data) continue;
@@ -50,7 +50,11 @@ const distanza = (a, b) => Math.abs(diff(a, b));
 export const contabile = id => /^[bp]/.test(String(id)); // id dei bonifici letti dalle contabili (paghe.js); quelli degli estratti iniziano con m
 /** Due contabili con id diversi sono due bonifici veri, anche con la stessa ditta e lo stesso importo. */
 export const dueContabili = (a, b) => a !== b && contabile(a) && contabile(b);
-const voceProposta = (f, residuo) => ({ id: f.id, testo: `${f.controparte} n. ${f.numero} del ${String(f.data || '').split('-').reverse().join('/')} · ${residuo.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €` });
+export const voceProposta = (f, residuo) => ({ id: f.id, testo: `${f.controparte} n. ${f.numero} del ${String(f.data || '').split('-').reverse().join('/')} · ${residuo.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €` });
+// una RiBa letta dalla distinta ha la data della scadenza: l'addebito vero può arrivare fino a due settimane dopo
+// (se la distinta è stata letta prima della scadenza il pagamento ha la data della distinta: si guarda anche la scadenza delle fatture)
+const deRiba = x => /\bRiBa 20\d\dA\d{7}/.test(x.descrizione);
+const quantoLontano = (x, m) => distanza(x.data, m.data) <= 5 || (deRiba(x) && !contabile(m.id) && [x.data, ...x.fatture.map(f => f.scadenza)].some(d => d && distanza(d, m.data) <= 16));
 /** Per i movimenti di un documento (ids: i loro codici): cerca se il pagamento è già sulle fatture da un altro documento
  *  (contabile prima, estratto conto dopo, o al contrario): stesso importo, data entro 5 giorni, stessa ditta. Ogni pagamento
  *  già segnato vale una volta sola. Ritorna una funzione (m, file) → { fatture, certo, altro, testo } o null.
@@ -61,7 +65,7 @@ export function cercaGiaSegnati(ids = []) {
     if (!m.data) return null;
     const tipo = m.importo < 0 ? 'Acquisto' : 'Vendita'; const imp = Math.abs(m.importo);
     const desc = ' ' + [m.beneficiario, m.descrizione].join(' ').toUpperCase().replace(/[^A-Z0-9]+/g, ' ') + ' ';
-    const trovati = tutti.filter(x => !usati.has(x) && x.tipo === tipo && x.mov !== m.id && Math.abs(x.importo - imp) < 0.01 && distanza(x.data, m.data) <= 5 && (!file || x.fonte !== file) && !dueContabili(x.mov, m.id)
+    const trovati = tutti.filter(x => !usati.has(x) && x.tipo === tipo && x.mov !== m.id && Math.abs(x.importo - imp) < 0.01 && quantoLontano(x, m) && (!file || x.fonte !== file) && !dueContabili(x.mov, m.id)
       && x.fatture.some(f => { const ws = parole(f.controparte); const hit = ws.filter(w => desc.includes(' ' + w + ' ')); return hit.length >= 2 || (hit.length && (hit.length === ws.length || hit[0].length >= 5)); }))
       .map(x => { const n = x.fatture.map(f => numeroTorna(m.descrizione, f.numero)); return { x, num: n.includes(true) ? 2 : n.includes(false) ? 0 : 1 }; })
       .sort((a, b) => b.num - a.num || distanza(a.x.data, m.data) - distanza(b.x.data, m.data));
@@ -100,8 +104,9 @@ export function aggiornaDaControllare(righe) {
 
 /** Stato del pagamento di una fattura dai movimenti abbinati. */
 export function statoPagamento(f) {
+  // `nota` = parte chiusa con una nota di credito invece che con i soldi (e, sulla nota, la parte usata)
   // la ritenuta d'acconto trattenuta al professionista chiude la fattura come il resto: il bonifico è al netto
-  const tot = Math.abs(N(f.totale)); const pag = r2((f.pagamentiBanca || []).reduce((t, p) => t + N(p.importo) + N(p.ritenuta), 0));
+  const tot = Math.abs(N(f.totale)); const pag = r2((f.pagamentiBanca || []).reduce((t, p) => t + N(p.importo) + N(p.ritenuta) + N(p.nota), 0));
   if (!tot) return { pagato: pag, residuo: 0, stato: pag ? 'pagata' : '' };
   const residuo = r2(tot - pag);
   return { pagato: pag, residuo, stato: residuo <= 0.01 ? 'pagata' : pag > 0 ? 'in parte' : f.scadenza && f.scadenza < today() ? 'scaduta' : 'da pagare' };
@@ -151,7 +156,7 @@ export function candidateFatture(m, gia = new Map()) {
   return { tipo, scelte: scelta ? scelta.map(x => x.f.id) : [], motivo, proposte: proposte.map(x => voceProposta(x.f, x.residuo)) };
 }
 // sottoinsieme di importi (in centesimi) che dà esattamente il totale: il più recente possibile, al massimo 14 elementi
-function somma(v, t) {
+export function somma(v, t) {
   const n = v.length; if (!n || t <= 0) return null;
   let best = null;
   const rec = (i, s, sel) => { if (best) return; if (s === t) { best = [...sel]; return; } if (i < 0 || s > t) return; sel.push(i); rec(i - 1, s + v[i], sel); sel.pop(); rec(i - 1, s, sel); };
@@ -160,12 +165,18 @@ function somma(v, t) {
 
 /** Registra il pagamento (o l'incasso) sulle fatture scelte, ripartendo l'importo in ordine di data. */
 export async function registraSuFatture(m, ids, fonte, imp) {
-  let resto = Math.abs(m.importo); const rows = [];
-  const fs = ids.map(id => S.fatture.find(f => f.id === id)).filter(Boolean).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+  const rows = []; const tutte = ids.map(id => S.fatture.find(f => f.id === id)).filter(Boolean).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+  // note di credito tolte dal pagamento: si chiudono qui, e il loro importo chiude la stessa parte delle fatture
+  const note = tutte.filter(f => N(f.totale) < 0), fs = note.length && note.length < tutte.length ? tutte.filter(f => !note.includes(f)) : tutte; let credito = 0;
+  if (fs !== tutte) for (const f of note) {
+    const { id, ...data } = f; const pb = (data.pagamentiBanca || []).filter(p => p.mov !== m.id); const v = statoPagamento({ ...f, pagamentiBanca: pb }).residuo; credito = r2(credito + v);
+    pb.push({ mov: m.id, data: m.data, importo: 0, nota: v, descrizione: String(m.descrizione || '').slice(0, 160), fonte, ...(imp ? { imp } : {}) }); rows.push({ col: 'fatture', id, data: Object.assign(data, { pagamentiBanca: pb }) });
+  }
+  let resto = r2(Math.abs(m.importo) + credito);
   fs.forEach((f, i) => {
     const st = statoPagamento(f); const v = i === fs.length - 1 ? resto : Math.min(resto, Math.max(0, st.residuo)); resto = r2(resto - v);
-    const { id, ...data } = f; const pb = (data.pagamentiBanca || []).filter(p => p.mov !== m.id); const rit = fs.length === 1 && m.importo < 0 ? ritenutaTrattenuta(Object.assign({}, f, { pagamentiBanca: pb }), v) : 0;
-    pb.push({ mov: m.id, data: m.data, importo: r2(v), descrizione: String(m.descrizione || '').slice(0, 160), fonte, ...(rit ? { ritenuta: rit } : {}), ...(imp ? { imp } : {}) });
+    const { id, ...data } = f; const pb = (data.pagamentiBanca || []).filter(p => p.mov !== m.id); const nota = Math.min(v, credito); credito = r2(credito - nota); const rit = fs.length === 1 && !nota && m.importo < 0 ? ritenutaTrattenuta(Object.assign({}, f, { pagamentiBanca: pb }), v) : 0;
+    pb.push({ mov: m.id, data: m.data, importo: r2(v - nota), ...(nota ? { nota: r2(nota) } : {}), descrizione: String(m.descrizione || '').slice(0, 160), fonte, ...(rit ? { ritenuta: rit } : {}), ...(imp ? { imp } : {}) });
     rows.push({ col: 'fatture', id, data: Object.assign(data, { pagamentiBanca: pb }) });
   });
   if (rows.length) await store.bulkPut(rows);
@@ -184,9 +195,11 @@ export async function spostaPagamenti() {
   }
   return n;
 }
+/** Toglie un pagamento da una fattura. Se comprende una nota di credito si toglie da tutte le fatture e note che lo condividono:
+ *  a metà il credito risulterebbe usato e insieme ancora libero. */
 export async function togliPagamentoFattura(fid, mov) {
-  const f = S.fatture.find(x => x.id === fid); if (!f) return;
-  const { id, ...data } = f; data.pagamentiBanca = (data.pagamentiBanca || []).filter(p => p.mov !== mov);
-  await store.put('fatture', id, data);
+  const con = S.fatture.filter(f => (f.pagamentiBanca || []).some(p => p.mov === mov)); const nota = con.some(f => f.pagamentiBanca.some(p => p.mov === mov && p.nota));
+  const rows = con.filter(f => nota || f.id === fid).map(f => { const { id, ...data } = f; data.pagamentiBanca = data.pagamentiBanca.filter(p => p.mov !== mov); return { col: 'fatture', id, data }; });
+  if (rows.length) await store.bulkPut(rows);
 }
 export const idMovimento = m => { const k = [m.data, r2(m.importo), String(m.descrizione || '').replace(/\s/g, '').slice(0, 60)].join('|'); let h = 0x811c9dc5; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return 'm' + h.toString(36); };

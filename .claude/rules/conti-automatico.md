@@ -51,4 +51,4 @@ paths:
 - **Ritenuta d'acconto**: `ritenutaTrattenuta` (quella della fattura, o 20% dell'imponibile tolta la cassa 2/4/5% e il bollo; senza cassa solo TD03/TD06, se no è un acconto) sta sul pagamento (`pagamentiBanca[].ritenuta`) e conta in `statoPagamento`. La fattura può avere una data fino a 15 giorni dopo il bonifico (pagato l'avviso di parcella).
 - `numeroTorna`: legge anche "document nr 42/00" e non scambia un nome di ditta che comincia per "Fattor" con la parola fattura.
 - `spostaPagamenti()`, una volta sola (`cfg.auto.spostati`, così le scelte a mano restano): un pagamento la cui causale dice il numero di un'altra fattura della stessa ditta, con lo stesso importo e tutta da pagare, passa a quella.
-- Prova a secco sui dati veri: 394 documenti riletti, 24 fatture nuove, nessun doppione, secondo giro vuoto. Prove: `prove/copie-archivio.test.mjs`. Restano fuori le distinte di effetti (RiBa), che l'app non legge.
+- Prova a secco sui dati veri: 394 documenti riletti, 24 fatture nuove, nessun doppione, secondo giro vuoto. Prove: `prove/copie-archivio.test.mjs`. Le distinte di effetti (RiBa) si leggono dalla 1.111.0: `conti-banca-paghe.md`.

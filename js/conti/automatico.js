@@ -95,7 +95,7 @@ const stessoConto = (a, b) => a === b || (!!codaConto(a) && b.endsWith(codaConto
 const coperto = (data, conto, escluso) => periodi().some(p => p.impronta !== escluso && (!conto || !p.conto || stessoConto(p.conto, conto)) && data >= p.da && data <= p.a);
 
 /* ---------------- cosa è sicuro ---------------- */
-const MOTIVI_SICURI = new Set(['numero e importo', 'nome e importo']);
+const MOTIVI_SICURI = new Set(['numero e importo', 'nome e importo', 'scadenza e importo']);
 function rigaSicura(r, CON_DIP) {
   if (r.gia || r.altro || r.stessoGiorno || r.doppio) return false;
   if (r.tipo === 'banca') return true;
@@ -236,7 +236,10 @@ async function uno(d) {
       });
       const sicure = vive.filter(r => rigaSicura(r, PG.CON_DIP));
       const dub = vive.filter(r => r.tipo !== 'ignora' && !r.altro && !r.gia && !sicure.includes(r));
-      if (!estratto && !sicure.length && !dub.length && vive.length) fatti.push(vive.some(r => r.gia) ? 'pagamento già registrato da un altro documento' : 'bonifico non riconosciuto: né un dipendente né una fattura caricata');
+      // RiBa senza fattura: la ditta è stata pagata ma la sua fattura manca (o ha un altro importo)
+      const orfani = x.righe.filter(r => r.effetto && !r.rifiutato && r.tipo === 'ignora'); if (orfani.length) fatti.push(`${orfani.length} RiBa senza fattura: ${orfani.map(r => `${r.beneficiario || 'ditta non letta'} ${r.importo.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €`).join(', ')}`);
+      if (x.righe.some(r => r.rifiutato)) fatti.push(`${x.righe.filter(r => r.rifiutato).length} RiBa rifiutate, non pagate`);
+      if (!estratto && !orfani.length && !sicure.length && !dub.length && vive.some(r => !r.rifiutato)) fatti.push(vive.some(r => r.gia) ? 'pagamento già registrato da un altro documento' : 'bonifico non riconosciuto: né un dipendente né una fattura caricata');
       if (riletto) { const n = x.righe.filter(r => r.recuperato).length; fatti.push(n ? `riletto: ${n} movimenti che prima non leggeva` : 'riletto: non mancava niente'); }
       if (sicure.length) { const o = await BK.salvaRighe(sicure, nome); salvato = true; fatti.push(`${o.nP} pagamenti del personale, ${o.nF} pagamenti di fatture, ${o.nB} movimenti di banca`); }
       if (saltate) fatti.push(`${saltate} movimenti già letti da un altro estratto`);

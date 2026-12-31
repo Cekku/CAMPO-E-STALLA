@@ -8,6 +8,7 @@ import { leggiBilancino, interpreta, calcolaCe } from './bilancino-parse.js';
 import { leggiPdf, testoPagina } from './pdftext.js';
 import { tipoPaghe, leggiCedolini, leggiBilancinoPaghe } from './paghe-parse.js';
 import { pareBonifico, leggiBonifici } from './bonifici-parse.js';
+import { pareEffetti, leggiEffetti } from './effetti-parse.js';
 import { pareEstratto, pareSportello } from './banca.js';
 import { unzip } from './zip.js';
 import { leggiXlsx, serialeAData, colLett } from './xlsx.js';
@@ -57,6 +58,8 @@ export async function leggiDocumento(nome, bytes, out = []) {
       const tp = tipoPaghe(pagine);
       if (tp === 'cedolino') { out.push(esitoCedolini(nome, await leggiCedolini(null, pagine))); return out; }
       if (tp === 'bilancino') { out.push(esitoBilPaghe(nome, await leggiBilancinoPaghe(null, pagine))); return out; }
+      // distinta di RiBa pagate: una riga per ogni effetto
+      if (pareEffetti(t)) { out.push(await esitoEffetti(nome, null, pagine)); return out; }
       // contabile di bonifico (pagamento di uno stipendio o di altro)
       if (pareBonifico(t)) { out.push(await esitoBonifici(nome, await leggiBonifici(null, pagine))); return out; }
       if ((pareEstratto(t) || pareSportello(t)) && !/Cedente\/prestatore|SITUAZIONE\s+CONTABILE|TOTALE\s+COSTI/i.test(t)) { const r = await esitoEstratto(nome, bytes); if (r.righe.length) { out.push(r); return out; } }
@@ -112,6 +115,7 @@ export async function leggiComeTipo(nome, bytes, tipo) {
 const mesePer = (m, y) => (m > 12 ? (m === 13 ? 'Tredicesima' : 'Quattordicesima') : MESI_NOMI[m - 1]) + ' ' + y;
 const esitoCedolini = (nome, r) => Object.assign({ tipo: 'cedolini', nome, mesePer: r.mese && r.anno ? mesePer(r.mese, r.anno) : 'mese non letto' }, r);
 const esitoBonifici = async (nome, bon) => { const { righeBonifici } = await import('./paghe.js'); return { tipo: 'bonifici', nome, righe: righeBonifici(bon, nome) }; };
+const esitoEffetti = async (nome, bytes, pagine) => { const { righeEffetti } = await import('./effetti.js'); return { tipo: 'bonifici', etichetta: 'Distinta RiBa', nome, righe: righeEffetti(await leggiEffetti(bytes, pagine, nome), nome) }; };
 const esitoEstratto = async (nome, bytes) => { const B = await import('./banca.js'); const { leggiPdf } = await import('./pdftext.js'); const ocr = !(await leggiPdf(bytes)).some(p => p.chars.length > 50); const movs = await B.leggiEstrattoPdf(bytes); return { tipo: 'bonifici', etichetta: 'Estratto conto', nome, ocr, righe: await B.righeEstratto(movs, nome) }; };
 const esitoBilPaghe = (nome, b) => ({ tipo: 'bilpaghe', nome, anno: b.anno, mesePer: mesePer(b.mese, b.anno), bil: b });
 const snellisci = d => ({ anno: d.anno, ditta: d.ditta, blocchi: d.blocchi.map(b => ({ numero: b.numero, attivita: b.attivita, totali: b.totali, utile: b.utile })), conti: d.conti.map(c => ({ blocco: c.blocco, sezione: c.sezione, conto: c.conto, descrizione: c.descrizione, valori: c.valori, dubbi: c.dubbi, dettagli: c.dettagli })) });
