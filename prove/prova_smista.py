@@ -148,7 +148,7 @@ t('nome composto', M.imparato(n, 'Altro') == 'Permesso di soggiorno - Verdi Pio 
 t('documenti simili troppo diversi: vale il tipo delle regole', M.imparato({**n, 'forza': .1}, 'Documento-identita').startswith('Documento identita - Verdi') and M.imparato({**n, 'forza': .1}, None) == '')
 
 class Finto:                                    # un modello che vota sempre le visure
-    impara, pulsante = I.Impara([], []), ()
+    impara, pulsante = I.Impara([], []), {}
     def vota(self, testo, nome='', scelto=''): return M.VISURE, 1.0, .9, [], []
     con_anno = lambda self, c, anno, vicini: c
 
@@ -189,9 +189,10 @@ t('un altro avviso dello stesso ente no', S_.di('altro') is None and S_.di('vuot
 
 # ---------------------------------------------------------------- tipo scelto da Marco alla scansione (1.117.0)
 for c, x, atteso in [('03 FATTURE/<ANNO>/RICEVUTE', 'Mangimi Esempio', 'fattura'), ('03 FATTURE/DDT', 'Mangimi Esempio', 'ddt'), ('01 SOCIETA', 'DDT', 'ddt'),
-                     (M.BONIFICI, 'Mangimi Esempio', 'bonifico'), ('10 TERRENI E FABBRICATI/DEMANIO', 'Bonifico', 'bonifico'), (M.CEDOLINI, 'Cedolini', 'personale'),
+                     (M.BONIFICI, 'Mangimi Esempio', 'bonifico'), ('10 TERRENI E FABBRICATI/DEMANIO', 'Bonifico', 'bonifico'), (M.CEDOLINI, 'Cedolini', 'personale'), (M.STIPENDI, 'Rossi Ugo', 'bonifico personale'),
+                     ('16 PRIVATO SOCI/ESEMPIO', 'Bonifico', ''), ('08 FISCO/PARCELLE', 'Studio Esempio', 'fattura'),
                      ('11 STALLA E ANIMALI/ANALISI', 'Rapporto di prova', 'stalla'), ('10 TERRENI E FABBRICATI', 'Contratto', ''), ('01 SOCIETA', None, '')]:
-    t(f'pulsante di {c} {x}', M.tipo_di(c, x) == atteso, M.tipo_di(c, x))
+    t(f'pulsante di {c} {x}', M.tipi_di(c, x) == set(atteso.split()), M.tipi_di(c, x))
 try:
     M._np()
     con_numpy = True
@@ -207,12 +208,15 @@ if con_numpy:
                                                    'modificato': 1780000000, 'tipo_scelto': scelto})
     T_ = f'fattura {parole} imponibile totale'
     a, b, c, d = pr(T_), pr(T_, 'ddt'), pr(T_, 'altro'), pr(T_, 'personale')
-    t('senza tipo: come prima', a['tipo'] == '' and a['cartella'] is None, a)       # l'anno non si legge
+    t('senza tipo: come prima', a['tipo'] == '' and a['cartella'] == '03 FATTURE/2026/RICEVUTE', a)
     t('tipo scelto: solo le cartelle adatte', b['cartella'] == '03 FATTURE/DDT' and b['altre'] == [] and b['tipo'] == 'ddt' and not b['sicuro'], b)
     t('"altro" non restringe, ma torna indietro', {**c, 'tipo': ''} == a and c['tipo'] == 'altro', c)
     t('nessun documento di quel tipo in archivio: non restringe', {**d, 'tipo': ''} == a and d['tipo'] == 'personale', d)
     e = pr(T_, 'fattura')
-    t('anno non letto: quello di arrivo', e['cartella'] == '03 FATTURE/2026/RICEVUTE' and not e['sicuro'], e)
+    t('anno non letto: quello di arrivo, e lo si dice', e['cartella'] == '03 FATTURE/2026/RICEVUTE' and not e['anno_letto'] and not e['sicuro'] and 'anno' in e['motivo'], e)
+    t('cartella senza anno: niente da chiedere', b['anno_letto'] and "l'anno" not in b['motivo'], b)
+    e = pr(T_ + ' Udine, 05/03/2025', 'fattura')
+    t('anno letto', e['anno_letto'] and e['cartella'] == '03 FATTURE/2025/RICEVUTE', e)
     s4 = pr('analisi latte campione', 'stalla')
     t('quattro cartelle, senza doppioni', len({s4['cartella'], *s4['altre']}) == 4 and all(x.startswith('11 ') for x in [s4['cartella'], *s4['altre']]), s4)
 R_ = lambda testo, metodo: {'testo': testo, 'metodo': metodo}
