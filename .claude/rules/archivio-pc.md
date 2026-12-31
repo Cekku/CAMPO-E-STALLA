@@ -1,6 +1,8 @@
 ---
 paths:
   - "strumenti/**"
+  - "js/lettore-confronto.js"
+  - "js/lettore-conteggio.js"
 ---
 
 # Archivio documenti sul PC (Python) e lavori fuori dall'app
@@ -59,6 +61,10 @@ Cartella `C:\Users\Marco\Desktop\PROGETTO CAMPO E STALLA`: contiene questo repos
 - **Moduli** (`moduli.py`, 1.114.0): visure del catasto, cedolini del mese, bilancini paghe, avvisi di addebito dello studio; sono in `SERIE`, sicuri solo se il PDF è l'originale (`DIGITALI`: mai da una scansione).
 - Vettori a 65.536 posti, con le parole di cartella e nome dei documenti già sistemati; il modello si costruisce in circa 10 s.
 - Misure della 1.114.0 (documenti del 2026 tolti a caso dagli esempi, un quinto alla volta; prima → dopo). Fuori dalle serie di prima: tipo 34 → 78%, controparte 3 → 59%, numero 2 → 61%, data 65 → 75%. Cartella giusta 80 → 84%, scansioni 35 → 46% (58% fra le prime quattro). Sicuri 601 → 792 prima delle due esclusioni qui sotto, nessuno con la cartella sbagliata. In attesa in Download il 31/12: sicuri da 3 a 85 su 117, quasi tutte visure. Mai sicuri: visura con più particelle (il nome ne dice una sola) e nome accorciato perché oltre i 120 caratteri (`LUNGO`).
+- **Date di leggi** (`classifica.di_legge`, 1.116.0): la data dopo "Decreto Legislativo", "legge", "D.P.R.", "Regolamento (UE)" e simili non è mai quella del documento. "Decreto n. 5 del…" da solo resta valido (concessioni della Regione).
+- **Stesso foglio due volte** (`Simili`, 1.116.0): si contano i numeri di almeno 4 cifre che stanno in non più di 3 documenti; almeno 5 in comune e il 60% di quelli del più povero. La proposta prende `simile: {nome, dove, archivio}`, non è mai sicura e il motivo lo dice.
+- **Conteggio** (`conteggio()` in `smista.py`, `js/lettore-conteggio.js`, 1.116.0): da `smistamenti.jsonl` quante proposte erano giuste, per mese, scansioni e file scaricati separati; automazione `lettore-conteggio` → `econfig` → sezione del Report. Solo numeri, nessun nome.
+- **Fattura già nei Conti** (`js/lettore-confronto.js`, 1.116.0): per le scansioni, `fatturaNelTesto` trova la fattura registrata e mette data e numero giusti nel nome. Non rende mai sicura una proposta; al massimo 6 secondi, poi vale quella di prima.
 - **Scansioni: restano da confermare.** Anche con accordo ≥ 0,99 la cartella era giusta solo 11 volte su 21: non c'è una soglia che si possa usare.
 - Prova alla cieca della 1.112.0 (esempi solo degli anni prima; script in `ArchivioAzienda\prova-archiviazione-2026-12\prova_smista.py`): 2026, 541 sicuri, 0 con cartella o nome diversi da quelli di Marco; 2025, 604 sicuri, 1 diverso (una fattura che lui tiene nel fascicolo di un bando).
 - `sposta`: solo un file proposto, ancora in una cartella di arrivo, con lo stesso SHA-256; cartella che esiste già (si crea solo quella di un anno accanto ad altri anni, con le stesse sottocartelle); nome controllato; **mai sovrascrivere, mai eliminare**; stesso contenuto già in archivio = rifiuto. Riga in `ArchivioAzienda\smistamenti.jsonl` (se non si riesce a scriverla il file torna dov'era). Data del file = data del documento. Il catalogo segue subito e il documento si riclassifica dalla cartella; se c'è `aggiorna.lock` ci pensa la scansione dopo.

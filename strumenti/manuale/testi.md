@@ -299,6 +299,8 @@ Sono numeri per gestire l'azienda. Non sostituiscono il commercialista e non ser
 
 Dai documenti simili impara anche come si chiamano: il tipo, chi è l'altra parte, e accanto a quali parole stanno il numero e la data giusti. Se una cartella porta il nome di una persona, il programma controlla con codice fiscale e nome che il documento sia proprio il suo. Visure del catasto, cedolini del mese, bilancini delle paghe e avvisi di addebito dello studio si leggono per intero e, se il PDF è l'originale, sono proposti come "Sicuro". Tutto quello che si impara resta sul PC.
 
+La data di una legge o di un decreto citati nel testo non viene presa per la data del documento. Se due documenti hanno in comune numeri, importi e date che non compaiono altrove, il programma avverte che sembrano lo stesso foglio. Per le scansioni dal telefono l'app confronta anche le fatture già nei Conti e corregge data e numero nel nome. Ogni mese il Report conta quante proposte erano giuste e quante sono state corrette: dal PC escono solo i numeri, non i nomi dei documenti.
+
 - Un file scaricato si sposta solo quando premi "Sposta in archivio" nella pagina File nuovi. Fanno eccezione le scansioni fatte con il telefono, descritte qui sotto.
 - Prima di spostarlo il programma controlla che sia ancora lo stesso file e che non ci sia già in archivio. Non sovrascrive e non cancella mai.
 - Ogni spostamento resta in un elenco con "Annulla", che rimette il file dov'era con il nome di prima.

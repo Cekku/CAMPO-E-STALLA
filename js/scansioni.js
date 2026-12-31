@@ -13,6 +13,7 @@ import { uid, base64, senzaId } from './util.js';
 import * as ALL from './allegati.js';
 import { registra, controllaPonte } from './automazioni.js';
 import { contiVisibili } from './conti/visibili.js';
+import { confronta } from './lettore-confronto.js';
 
 export const PRE = 'scn-', CARTELLE = 'scansioni-cartelle', MAX_MB = 14;
 const PONTE_MIN = 9;
@@ -135,7 +136,8 @@ async function lavoraSulPC() {
       else if (g && !p) await finita(r, { stato: 'gia', dove: g.dove });
       else if (p && p.saltato) await togli(r.id);
       else if (p) {
-        const prop = { cartella: p.cartella || '', altre: p.altre || [], nome: p.nome, sicuro: !!p.sicuro, motivo: p.motivo || '' };
+        let prop = { cartella: p.cartella || '', altre: p.altre || [], nome: p.nome, sicuro: !!p.sicuro, motivo: p.motivo || '' };
+        if (r.stato === 'sulpc') prop = await confronta(r.impronta, prop);       // la stessa fattura è già nei Conti? data e numero giusti
         if (r.stato === 'sulpc') await segna(r.id, { stato: 'proposta', proposta: prop, errore: '' });
         const x = r.scelta || (r.stato === 'sulpc' && !r.mano && prop.sicuro && prop.cartella ? prop : null);   // sicura: va da sola, si può annullare
         if (x) await archiviata(r, (await chiama('/smista/sposta', { impronta: r.impronta, cartella: x.cartella, nome: x.nome })).fatto);

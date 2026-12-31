@@ -119,8 +119,15 @@ t('cedolini di due mesi: non si sceglie', D.leggi_cedolini(ced.format('Gennaio 2
 av = 'Con la presente si segnala che in data\n{}\neffettueremo come d\'uso l\'addebito telematico'
 t('avviso di addebito', D.leggi_addebito(av.format('16 aprile 2026')) == {'giorno': '16 aprile 2026', 'mese': '2026-03'} and D.leggi_addebito(av.format('18 gennaio 2026'))['mese'] == '2025-12')
 
+im0 = I.Impara([], [])
 t('parti del nome', I.parti('Contratto - Rossi Ugo - Affitto - n 12-A - 2026-03-01') == {'tipo': 'Contratto', 'chi': 'Rossi Ugo', 'descr': ['Affitto'], 'num': '12-A', 'data': '2026-03-01'})
 t('date nel testo', [d for d, _ in I.date_nel_testo('Udine, 3 marzo 2026; 01/02/26 e 2026-05-06, tel 0432/12/99')] == ['2026-03-03', '2026-02-01', '2026-05-06'])
+for s in ('Decreto Legislativo 2 Febbraio 2021, n. 32', 'D.Lgs. n. 32 del 02/02/2021', 'L. 27/07/2000', 'D.P.R. 26 ottobre 1999', 'Regolamento (UE) n. 12/2013 del 17/12/2013'):
+    t('data di una legge: ' + s, I.date_nel_testo(s) == [] and I.C.trova_date(s) == [])
+for s in ('Decreto n. 5 del 05/03/2026', 'Rossi S. R. L. 05/03/2026', 'Rossi S.R.L. 05/03/2026', 'Legge del Friuli, avviso del 05/03/2026'):
+    t('data del documento: ' + s, [d for d, _ in I.date_nel_testo(s)] == ['2026-03-05'], I.date_nel_testo(s))
+t('la data non è quella della legge in oggetto', str(I.C.scegli_data('Oggetto: Decreto Legislativo 2 Febbraio 2021, n. 32\nUdine, 14/12/2026', 'x.pdf', 2026)[0]) == '2026-12-14')
+t('un tipo di documento non è l\'altra parte', not im0._nome_buono('Nota di addebito') and im0._nome_buono('Notari Ugo') and im0._nome_buono('Rossi Ugo'))
 DIP = '05 PERSONALE/DIPENDENTI/'
 perm = lambda chi, cf, nato, n, d: f'Questura permesso di soggiorno\nCognome e nome {chi}\ncodice fiscale {cf} nato il {nato}\nPermesso numero {n} stampato il 01/01/2020\nvalido dal {d}\n'
 es = []
@@ -158,6 +165,11 @@ t('bilancino di dicembre 2013: non è la tredicesima', M.D.leggi_bilancino('BILA
 t('numero col punto: si toglie solo con la serie dopo', M.dettaglio_causale('Saldo fattura n. 1.019/G') == 'Fattura 1019-G' and '3120' not in (M.dettaglio_causale('Saldo fattura n. 3.120') or ''))
 t('la stessa visura scansionata: da controllare', not pv('ocr-pdf')['sicuro'] and 'scansione' in pv('ocr-pdf')['motivo'], pv('ocr-pdf'))
 
+foglio = 'Avviso n. 171717 protocollo 0304050/2026 del 14/12/2026 importo 1.234,56 scadenza 13/01/2027 conto 99887766'
+S_ = M.Simili({'orig': foglio, 'scan': foglio.replace('171717', '17I717') + ' timbro', 'altro': 'Avviso n. 171999 del 02/02/2026 importo 55,10 conto 99887766 rif 123456 789012 345678', 'vuoto': ''})
+t('scansione e originale: lo stesso foglio', S_.di('scan') == 'orig' and S_.di('orig') == 'scan')
+t('un altro avviso dello stesso ente no', S_.di('altro') is None and S_.di('vuoto') is None)
+
 # ---------------------------------------------------------------- spostare e annullare
 for a in ('2025', '2026'):
     os.makedirs(J(PRINC, '03 FATTURE', a, 'RICEVUTE'))
@@ -177,7 +189,7 @@ def prop(p, cart='03 FATTURE/2026/RICEVUTE', nome='x.txt', data='2026-02-03'):
     return {'impronta': A.impronta_di(p), 'percorso': p, 'cartella': cart, 'altre': [], 'nome': nome, 'data': data, 'sicuro': True, 'motivo': '', 'accordo': 1, 'arrivato': 1}
 
 
-P1, P2, P3, P4 = prop(f1), prop(f2), prop(f3), prop(copia)
+P1, P2, P3, P4 = prop(f1, nome='Prova - n 1.txt'), prop(f2), prop(f3), prop(copia)
 M._scrivi(M._proposte_f(), {'quando': 'x', 'gia': [], 'proposte': [P1, P2, P3, P4]})
 ch = lambda p, cart='03 FATTURE/2026/RICEVUTE', nome='Prova - n 1.txt': {'impronta': p['impronta'], 'cartella': cart, 'nome': nome}
 t('arrivi: Downloads e BONIFICI', M.arrivi(A.carica_config()) == [BON, GIU], M.arrivi(A.carica_config()))
@@ -223,6 +235,8 @@ t('anno nuovo come gli altri, estensione rimessa', os.path.isfile(J(PRINC, '03 F
 e = M.elenco()
 t('elenco', len(e['fatti']) == 2 and e['fatti'][0]['id'] == r2['id'] and '03 FATTURE/2024/RICEVUTE' in e['cartelle'] and len(e['proposte']) == 2, e)
 
+c = [x for m in M.conteggio().values() for x in m.values()]
+t('conteggio: una proposta accettata, una corretta', len(c) == 1 and c[0]['n'] == 2 and c[0]['tutto'] == 1 and set(c[0]) == {'n', 'cartella', 'nome', 'tutto'}, c)
 M.annulla({'id': r2['id']})
 t('annullato: rimesso dov\'era e cartelle nuove tolte', os.path.isfile(f2) and not os.path.exists(J(PRINC, '03 FATTURE', '2024')))
 rifiuta('annullare due volte', M.annulla, {'id': r2['id']}, 'già stato annullato')

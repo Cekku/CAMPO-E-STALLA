@@ -484,6 +484,7 @@ def calcola():
         for rel in arch.values():
             c, _, n = rel.replace('\\', '/').rpartition('/')
             occupati[c.lower()].add(n.lower())
+        simili = Simili({i: (testi[i]['testo'] if i in testi else '') or '' for i in [*arch, *nuovi]})
         for i, r in nuovi.items():
             x = testi.get(i)
             try:
@@ -496,12 +497,45 @@ def calcola():
             # stesso nome già in quella cartella (magari con un altro formato): la scelta è di Marco
             if p['cartella'] and p['nome'].lower() in occupati.get(p['cartella'].lower(), ()):
                 p.update(sicuro=False, motivo='in quella cartella c\'è già un documento con questo nome: guarda se è lo stesso')
+            s = simili.di(i)
+            if s:                                   # scansione e originale digitale dello stesso foglio, o già archiviato
+                dove = arch[s].replace('\\', '/') if s in arch else nuovi[s]['percorso']
+                p['simile'] = {'nome': re.split(r'[\\/]', dove)[-1], 'dove': re.sub(r'[\\/][^\\/]*$', '', dove), 'archivio': s in arch}
+                p.update(sicuro=False, motivo=f"sembra lo stesso documento di «{p['simile']['nome']}», " + ('già in archivio' if s in arch else 'fra i file arrivati'))
             out.append({'impronta': i, 'percorso': r['percorso'], 'arrivato': r['modificato'], **p})
     db.close()
     out.sort(key=lambda p: (not p['sicuro'], -p['arrivato']))
     _scrivi(_proposte_f(), {'quando': A.adesso(), 'gia': gia, 'proposte': out})
     print(f"Proposte: {len(out)} ({sum(p['sicuro'] for p in out)} sicure), già in archivio {len(gia)}, {time.time() - t0:.0f} s")
     return len(out)
+
+
+class Simili:
+    """Lo stesso foglio arrivato due volte (scansione e originale digitale). Si riconosce dai numeri che ha solo lui: numeri di
+    documento, importi, date con il protocollo. I numeri scritti in più di 3 documenti (P.IVA, IBAN, codici cliente) non contano."""
+    MIN, PARTE = 5, .6
+
+    def __init__(self, testi):
+        self.num = {i: {_solo_cifre(x) for x in re.findall(r'\d[\d./,-]{2,}\d', t[:12000])} - {''} for i, t in testi.items()}
+        self.dove = collections.defaultdict(list)
+        for i, s in self.num.items():
+            for x in s:
+                self.dove[x].append(i)
+
+    def di(self, i):
+        rari = {x for x in self.num.get(i, ()) if len(self.dove[x]) <= 3}
+        c = collections.Counter(j for x in rari for j in self.dove[x] if j != i)
+        ok = []
+        for j, n in c.items():
+            suoi = sum(len(self.dove[x]) <= 3 for x in self.num[j])
+            if n >= self.MIN and n >= self.PARTE * min(len(rari), suoi):
+                ok.append((n, j))
+        return max(ok)[1] if ok else None
+
+
+def _solo_cifre(x):
+    x = re.sub(r'\D', '', x)
+    return x if len(x) >= 4 and not re.fullmatch(r'(?:19|20)\d\d', x) else ''
 
 
 def _finito(r, adesso):
@@ -534,7 +568,7 @@ def elenco():
                  saltato=p['impronta'] in saltati) for p in d['proposte'] if os.path.isfile(p['percorso'])]
     d['proposte'] = vivi
     d['gia'] = [dict(g, nome_file=os.path.basename(g['percorso'])) for g in d['gia'] if os.path.isfile(g['percorso'])]
-    return {**d, 'in_corso': in_corso(), 'cartelle': _cartelle(princ), 'fatti': fatti(30)}
+    return {**d, 'in_corso': in_corso(), 'cartelle': _cartelle(princ), 'fatti': fatti(30), 'conteggio': conteggio()}
 
 
 def in_corso():
@@ -585,6 +619,25 @@ def fatti(n=30):
     # (e non si può annullare uno spostamento se poi il file è stato portato altrove)
     out = [r for r in out if r['annullato'] or os.path.lexists(r['a'])]
     return out[::-1][:n]
+
+
+def conteggio():
+    """Per ogni mese: quanti documenti archiviati dalle proposte, e in quanti cartella e nome erano già giusti. Solo numeri."""
+    out = {}
+    for r in fatti(10 ** 6):
+        p = r.get('proposta') or {}
+        if r['annullato'] or not p.get('nome'):
+            continue
+        tipo = 'scansioni' if os.path.basename(r['da']).startswith('Scansione ') else 'file'
+        c = out.setdefault(str(r['quando'])[:7], {}).setdefault(tipo, {'n': 0, 'cartella': 0, 'nome': 0, 'tutto': 0})
+        pari = lambda a: a.replace('\\', '/').strip('/').lower()
+        cart = pari(os.path.dirname(r['a'])).endswith('/' + pari(p.get('cartella') or '?'))
+        nome = os.path.basename(r['a']).lower() == p['nome'].lower()
+        c['n'] += 1
+        c['cartella'] += cart
+        c['nome'] += nome
+        c['tutto'] += cart and nome
+    return out
 
 
 def _segna(r):

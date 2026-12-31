@@ -10,6 +10,8 @@ import functools
 import os
 import re
 
+import classifica as C
+
 MESI = {m: i for i, m in enumerate('gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre '
                                    'dicembre'.split(), 1)}
 DATA_NOME = re.compile(r'\d{4}(?:-\d\d){0,2}')
@@ -17,6 +19,9 @@ DATA = re.compile(r'(?<![\d/.-])(?:(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d\d)|(\d{
                   r'|(\d{1,2})[°º]? (' + '|'.join(MESI) + r') (\d{4}))(?![\d/])', re.I)
 NUMERO = re.compile(r'(?<![\w/.,-])(?=[\w/.-]*\d)[A-Za-z0-9][\w/.-]{0,28}\w|(?<![\w/.,-])\d(?![\w/.,-])')
 PAROLA = re.compile(r'[^\W\d_]{2,}')
+# "Avviso di pagamento - Nota di addebito - ...": il secondo pezzo è un documento, non l'altra parte
+DOCUMENTO = re.compile(r'(?:not[ae]|fattur[ae]|avvis[oi]|contratto|bolletta|preventivo|ricevuta|dichiarazione|comunicazione|domanda|verbale|visura|ddt|proforma'
+                       r'|parcella|polizza|estratto|bonifico|quietanza|permesso|allegato)\b', re.I)
 
 
 def _sq(s):
@@ -44,7 +49,7 @@ def date_nel_testo(t):
             a, b, g = m[9], MESI[m[8].lower()], m[7]
         a, b, g = int(a), int(b), int(g)
         a += 2000 if a < 100 else 0
-        if 1950 <= a <= 2060 and 1 <= b <= 12 and 1 <= g <= 31:
+        if 1950 <= a <= 2060 and 1 <= b <= 12 and 1 <= g <= 31 and not C.di_legge(t, m.start()):
             out.append((f'{a}-{b:02d}-{g:02d}', m.start()))
     return out
 
@@ -138,7 +143,7 @@ class Impara:
 
     def _nome_buono(self, s):
         w = PAROLA.findall(s)
-        return bool(w) and len(w) <= 5 and not re.search(r'\d', s) and len(_sq(s)) >= 4 and _sq(s) not in self.nostri
+        return bool(w) and len(w) <= 5 and not DOCUMENTO.match(s) and not re.search(r'\d', s) and len(_sq(s)) >= 4 and _sq(s) not in self.nostri
 
     def _codici(self):
         """Codici (codice fiscale, passaporto, data di nascita...) che stanno solo nei documenti di una cartella dedicata."""

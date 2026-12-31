@@ -37,12 +37,14 @@ sezione('2. Dal telefono all\'archivio');
   // ponte finto
   const W = 'C:\\Archivio\\', chiamate = []; let acceso = false, versione = 9, rifiuto = '';
   const D = { quando: 'x', cerco: false, in_corso: false, proposte: [], gia: [], fatti: [], cartelle: ['01 SOCIETA', '03 FATTURE/2026/RICEVUTE'] };
+  let testoFinto = '';
   let nuova = { cartella: '03 FATTURE/2026/RICEVUTE', altre: ['01 SOCIETA'], nome: 'Prova.pdf', sicuro: false, motivo: 'da controllare' };
   globalThis.fetch = async (url, o = {}) => {
     if (!acceso) throw new TypeError('Failed to fetch');
     const p = new URL(url).pathname, c = o.body ? JSON.parse(o.body) : null; chiamate.push([p, c]);
     const r = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'Content-Type': 'application/json' } });
     if (p === '/stato') return r({ versione });
+    if (p.startsWith('/testo/')) return r({ testo: testoFinto });
     if (p === '/scansione') { D.ora = 'imp-' + c.id; return r({ impronta: D.ora, nome_file: 'Scansione x.pdf', gia: false }); }
     if (p === '/smista') return r(D);
     if (p === '/smista/cerca') { if (nuova) D.proposte.push({ impronta: D.ora, ...nuova }); return r({ cerco: true }); }
@@ -91,6 +93,29 @@ sezione('2. Dal telefono all\'archivio');
   t('annullata tardi: riproposta', una(b).stato === 'proposta' && !una(b).errore, una(b));
   D.fatti.unshift({ id: 'a-mano', impronta: una(b).impronta, a: W + '01 SOCIETA\\A mano.pdf' }); await SC.giro();
   t('spostata da File nuovi: si aggiorna', una(b).stato === 'archiviata' && una(b).nome === 'A mano.pdf', una(b));
+
+  // la fattura scansionata è già nei Conti (1.116.0): data e numero sono i suoi, mai "sicura" se il nome cambia
+  const CF = await import(ROOT + '/lettore-confronto.js');
+  const F = { id: 'f1', tipo: 'Acquisto', data: '2026-03-05', numero: '45/A', piva: '02222222222', totale: 122, controparte: 'Ditta Finta' };
+  S.fatture = [F]; testoFinto = 'Ditta Finta P.IVA 02222222222 Fattura n. 45/A del 05/03/2026 totale 122,00';
+  nuova = { cartella: '01 SOCIETA', altre: [], nome: '2021-02-02 - Ditta Finta - n 9.pdf', sicuro: true, motivo: '' };
+  const h = await nuovaScansione(); await inviata(h); await SC.giro();
+  t('fattura già nei Conti: data e numero giusti, da confermare', una(h).stato === 'proposta' && una(h).proposta.nome === '2026-03-05 - Ditta Finta - n 45-A.pdf' && !una(h).proposta.sicuro && /già nei Conti/.test(una(h).proposta.motivo), una(h));
+  t('nel record solo i campi della proposta', Object.keys(una(h).proposta).sort().join() === 'altre,cartella,motivo,nome,sicuro', una(h).proposta);
+  await SC.togli(h); D.proposte = []; testoFinto = '';
+  const P0 = { cartella: 'x', altre: [], nome: 'Prova.pdf', sicuro: false, motivo: 'm' };
+  t('nessuna fattura uguale: resta com\'era', await CF.confronta('i', P0) === P0);
+  await accendi(false); t('ponte che non risponde: resta com\'era', await CF.confronta('i', P0) === P0); await accendi(true);
+  t('nome senza data e senza numero', CF.nomeConFattura('Fattura - Ditta.pdf', F) === 'Fattura - Ditta - n 45-A - 2026-03-05.pdf', CF.nomeConFattura('Fattura - Ditta.pdf', F));
+  S.fatture = [];
+
+  // conteggio delle proposte giuste, dal PC al Report del mese
+  const LC = await import(ROOT + '/lettore-conteggio.js'), AUT = await import(ROOT + '/automazioni.js'), RP = await import(ROOT + '/report.js');
+  D.conteggio = { '2026-11': { scansioni: { n: 4, cartella: 3, nome: 2, tutto: 2 }, file: { n: 6, cartella: 6, nome: 6, tutto: 6 } } };
+  await AUT.elenco().find(x => x.id === LC.ID).esegui({});
+  const sz = RP.prepara('2026-11').sezioni.find(x => x.id === 'lettore');
+  t('conteggio nel report', sz && sz.kpi[0].v === 10 && sz.kpi[1].v === 80 && sz.tabelle[0].rows[0].cartella === 75 && sz.tabelle[0].rows[0].corretti === 2, sz);
+  t('report senza Conti: niente conteggio', !RP.prepara('2026-11', { conti: false }).sezioni.some(x => x.id === 'lettore') && LC.sezione('2026-10') === null);
 
   nuova = null; const prima = chiamate.length;
   const c = await nuovaScansione(); await inviata(c); await SC.giro();
