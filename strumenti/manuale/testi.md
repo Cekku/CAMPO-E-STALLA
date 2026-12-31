@@ -264,11 +264,12 @@ La produzione entra caricando il file Excel del portale dell'inverter; ricaricar
 **Fatture mancanti** confronta quelle caricate con l'elenco dell'anno del portale e cerca nell'archivio del PC quelle che non ci sono. **Preventivi** porta le offerte alla stessa unità, con trasporto, sconto e giorni di pagamento.
 
 ## Banca e personale
-<!-- note: conti-banca-paghe -->
+<!-- note: conti-banca-paghe, conti-mutui -->
 
 - **Estratti conto e contabili.** L'app riconosce ogni movimento da nome, IBAN, importo, data e causale e lo abbina a fatture, stipendi, F24 e contributi. Ricorda i giorni già letti, così un estratto ricaricato non fa doppioni.
 - **Stipendi.** Prima conta il mese scritto nella causale; se manca, il pagamento va al mese ancora aperto più adatto. Gli omonimi e i casi incerti li decidi tu.
 - **Cedolini.** Si leggono dal PDF del consulente e si confrontano con il bilancino delle paghe.
+- **Mutui.** L'app legge i piani di ammortamento di CrediFriuli e Banca 360 dall'archivio del PC, anche scansionati, e calcola debito residuo, prossime rate e interessi. Le rate si confrontano con gli addebiti in banca e con le certificazioni. Se una riga scansionata non si legge, il numero si ricava dalle righe vicine ed è segnato "circa". Con il tasso variabile valgono gli importi dell'ultimo piano letto.
 
 L'app legge i documenti della banca, non entra nel conto e non può fare pagamenti.
 

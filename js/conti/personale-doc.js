@@ -247,6 +247,13 @@ export function rataMutuo(descr) {
   const res = s.match(/SCADENZA\s*:?\s*\d{1,2}[./]\d{1,2}[./]\d{4}\s*E\s*([\d.]+,\d{2})\s*QUOTA/); if (res) o.residuo = euro(res[1]);
   const cap = s.match(/QUOTA\s+CAPITALE\s*E?\s*([\d.]+,\d{2})/); if (cap) o.capitale = euro(cap[1]);
   const int = s.match(/QUOTA\s+INTERESSI[^0-9]{0,12}([\d.]+,\d{2})/); if (int) o.interessi = euro(int[1]);
+  // CrediFriuli: "ADDEBITO RATA MUTUO *026/<mutuo>/<rata> SCAD.:… CAP.:… INT.:…"
+  const cf = s.match(/RATA\s+MUTUO\s*\*?\s*\d{2,4}\/(\d{4,})\/(\d{1,4})(?!\d)/);
+  if (cf) {
+    o.numero = cf[1]; o.rata = +cf[2];
+    const d = s.match(/SCAD\.?\s*:?\s*(\d{1,2}[./]\d{1,2}[./]\d{4})/), k = s.match(/CAP\.?\s*:?\s*([\d.]+,\d{2})/), i = s.match(/INT\.?\s*:?\s*([\d.]+,\d{2})/);
+    if (d) o.scadenza = dataIt(d[1]); if (k) o.capitale = euro(k[1]); if (i) o.interessi = euro(i[1]);
+  }
   if (!o.numero && !/\bRATA\b.*\b(MUTUO|FINANZ|PRESTITO)|\b(MUTUO|FINANZ\w*|PRESTITO)\b.*\bRATA\b|AMMORTAMENTO/.test(s)) return null;
   return o;
 }
