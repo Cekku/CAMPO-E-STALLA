@@ -60,6 +60,7 @@ export function perche(m) {
   if (/failed to fetch|network|load failed|tempo scaduto|timeout/i.test(m)) return 'Il collegamento si è interrotto durante l\'invio: riprovo da sola fra poco.';
   return 'Lo spazio online non ha accettato il documento: ' + m;
 }
+const SENZA_ACCESSO = 'Non hai fatto l\'accesso su questo telefono: entra con il tuo account da La mia azienda → Sincronizzazione, poi parte da sola.';
 export const daMandare = r => r.stato === 'telefono' && ALL.inFila(fileDi(r));
 /** Riprova adesso (pulsante): torna true se non resta niente da mandare da qui. */
 export async function riprova() { tentativi = 0; ALL.sblocca(); if (attivo) await attivo.catch(() => { }); await giro(); return !tutte().some(daMandare); }
@@ -80,7 +81,7 @@ async function manda() {
     if (ALL.stato.riservati === false) ALL.stato.riservati = null;      // magari intanto lo spazio è stato aperto
     const ris = await ALL.provaRiservati(), dillo = async (r, m) => { if (r.errore !== m) await segna(r.id, { errore: m }); };
     if (ris === false) { for (const r of L) await dillo(r, 'Manca lo spazio riservato online: aprilo da Conti → Carica documenti.'); }
-    else if (ris === null) { for (const r of L) await dillo(r, navigator.onLine === false ? perche('') : 'Lo spazio online non risponde: riprovo da sola fra poco.'); }
+    else if (ris === null) { for (const r of L) await dillo(r, !store.sync.user ? SENZA_ACCESSO : navigator.onLine === false ? perche('') : 'Lo spazio online non risponde: riprovo da sola fra poco.'); }
     else {
       for (let i = 0; i < 2 && L.some(r => ALL.inFila(fileDi(r))); i++) await ALL.inviaInSospeso();   // un invio già partito non vede le ultime
       for (const r of L) if (!ALL.inFila(fileDi(r))) await segna(r.id, { stato: 'online', errore: '' }); else await dillo(una(r.id) || r, perche(ALL.motivo(fileDi(r))));
@@ -195,6 +196,9 @@ registra({
     apri: () => import('./automazioni.js').then(m => m.vai({ area: 'archivio', tab: 'archivio', sub: 'scansioni' })),
   })),
 });
+// appena si fa l'accesso con il proprio account le scansioni ferme partono
+let eraDentro = false;
+store.onSync(() => { const dentro = !!(store.sync.user && store.sync.farm); if (dentro && !eraDentro) setTimeout(() => subito(), 500); eraDentro = dentro; });
 const subito = () => { if (tutte().some(daMandare)) { tentativi = 0; passo(); } };
 if (typeof window !== 'undefined') window.addEventListener('online', subito);
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') subito(); });
