@@ -315,7 +315,7 @@ Il **ponte** risponde solo dallo stesso PC e solo alle pagine dell'app. Per ques
 4. Se è riconosciuto con certezza va in archivio da solo. Altrimenti la proposta compare sul telefono e aspetta la conferma. "Annulla" lo rimette in Download.
 5. Quando è al suo posto sul PC, la copia online e quella sul telefono si cancellano.
 
-Con l'app Android bordi, raddrizzamento e pulizia della pagina li fa lo scanner di Google che è già nel telefono, senza mandare la foto a nessuno. Se il PC è spento la scansione aspetta. Il PC non sostituisce e non cancella mai un file.
+Con l'app Android bordi, raddrizzamento e pulizia della pagina li fa lo scanner di Google che è già nel telefono, senza mandare la foto a nessuno. Se il PC è spento la scansione aspetta. Se l'invio dal telefono non riesce, l'app riprova da sola dopo 15 secondi, 1, 3 e poi ogni 10 minuti, e anche quando la riapri o torna la rete. Il motivo è scritto sotto la scansione, con il pulsante "Riprova ora". Il PC non sostituisce e non cancella mai un file.
 
 ## Report del mese
 <!-- note: report -->

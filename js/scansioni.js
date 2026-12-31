@@ -51,15 +51,39 @@ export const annulla = id => segna(id, { annulla: true, errore: '' }).then(passo
 export async function togli(id) { const r = una(id); if (!r) return; await store.remove('econfig', id); await ALL.eliminaSicuro(fileDi(r)); }
 
 /* ---------------- telefono: invio ---------------- */
+/** Il motivo vero per cui una scansione è ancora sul telefono, in parole semplici. */
+export function perche(m) {
+  if (!m) return navigator.onLine === false ? 'Il telefono risulta senza rete: riparte da sola appena torna.' : 'Non è ancora partita: riprovo da sola fra poco.';
+  if (/bucket not found/i.test(m)) return 'Manca lo spazio online dei documenti: va creato una volta in Supabase (aggiornamento-allegati.sql).';
+  if (/row-level|violates|unauthorized|forbidden|jwt|not authorized/i.test(m)) return 'Lo spazio online ha rifiutato il documento: esci e rientra con l\'accesso del titolare. (' + m + ')';
+  if (/exceeded|too large|maximum/i.test(m)) return 'Il documento è troppo grande per lo spazio online: rifallo in due parti.';
+  if (/failed to fetch|network|load failed|tempo scaduto|timeout/i.test(m)) return 'Il collegamento si è interrotto durante l\'invio: riprovo da sola fra poco.';
+  return 'Lo spazio online non ha accettato il documento: ' + m;
+}
+export const daMandare = r => r.stato === 'telefono' && ALL.inFila(fileDi(r));
+/** Riprova adesso (pulsante): torna true se non resta niente da mandare da qui. */
+export async function riprova() { tentativi = 0; ALL.sblocca(); if (attivo) await attivo.catch(() => { }); await giro(); return !tutte().some(daMandare); }
+// Un invio non riuscito si ripete da solo, sempre più di rado (prima restava fermo fino al giro della mezz'ora)
+const ATTESE = [15, 60, 180, 600]; let tentativi = 0, tInvio = 0;
+function riprovaPoi() {
+  clearTimeout(tInvio);
+  if (!tutte().some(daMandare)) { tentativi = 0; return; }
+  tInvio = setTimeout(passo, ATTESE[Math.min(tentativi++, ATTESE.length - 1)] * 1000);
+}
 async function manda() {
   await ALL.togliInSospeso();
   // solo quelle fatte su questo dispositivo: le altre le manda il telefono che ha il file
-  const L = []; for (const r of tutte()) if (r.stato === 'telefono' && (await ALL.presente(fileDi(r)))) L.push(r);
+  const L = []; for (const r of tutte()) if (r.stato === 'telefono' && (await ALL.presente(fileDi(r)))) {
+    if (ALL.inFila(fileDi(r))) L.push(r); else await segna(r.id, { stato: 'online', errore: '' });   // già inviata da un altro giro
+  }
   if (L.length) {
-    if ((await ALL.provaRiservati()) === false) { for (const r of L) if (!r.errore) await segna(r.id, { errore: 'Manca lo spazio riservato online: aprilo da Conti → Carica documenti.' }); }
+    if (ALL.stato.riservati === false) ALL.stato.riservati = null;      // magari intanto lo spazio è stato aperto
+    const ris = await ALL.provaRiservati(), dillo = async (r, m) => { if (r.errore !== m) await segna(r.id, { errore: m }); };
+    if (ris === false) { for (const r of L) await dillo(r, 'Manca lo spazio riservato online: aprilo da Conti → Carica documenti.'); }
+    else if (ris === null) { for (const r of L) await dillo(r, navigator.onLine === false ? perche('') : 'Lo spazio online non risponde: riprovo da sola fra poco.'); }
     else {
       for (let i = 0; i < 2 && L.some(r => ALL.inFila(fileDi(r))); i++) await ALL.inviaInSospeso();   // un invio già partito non vede le ultime
-      for (const r of L) if (!ALL.inFila(fileDi(r))) await segna(r.id, { stato: 'online', errore: '' });
+      for (const r of L) if (!ALL.inFila(fileDi(r))) await segna(r.id, { stato: 'online', errore: '' }); else await dillo(una(r.id) || r, perche(ALL.motivo(fileDi(r))));
     }
   }
   // quelle arrivate al sicuro sul PC non occupano più memoria qui
@@ -141,7 +165,7 @@ const pronta = () => contiVisibili() && store.sync.mode === 'cloud' && !!store.s
 /** Un passo avanti per tutte le scansioni: dal telefono manda, dal PC consegna e sposta. Mai due giri insieme. */
 export function giro() {
   if (attivo) { ancora = true; return attivo; }
-  if (!pronta()) return Promise.resolve();
+  if (!pronta()) { riprovaPoi(); return Promise.resolve(); }
   const lavoro = async () => {
     await manda();
     // il PC decide solo con i dati freschi: una scelta appena cambiata dal telefono deve essere arrivata
@@ -149,7 +173,7 @@ export function giro() {
   };
   // due schede aperte nello stesso browser: una alla volta (l'altra aspetta il giro dopo)
   attivo = (navigator.locks ? navigator.locks.request('ces-scansioni', { ifAvailable: true }, l => (l ? lavoro() : null)) : lavoro()).finally(() => {
-    attivo = null;
+    attivo = null; riprovaPoi();
     if (ancora) { ancora = false; setTimeout(passo, 300); }
     // finché il PC legge si torna a guardare ogni 15 secondi, senza aspettare il giro della mezz'ora
     else if (tutte().some(r => r.stato === 'sulpc')) { clearTimeout(tRitorno); tRitorno = setTimeout(async () => { if ((await controllaPonte().catch(() => '')) === 'acceso') passo(); }, 15000); }
@@ -171,4 +195,6 @@ registra({
     apri: () => import('./automazioni.js').then(m => m.vai({ area: 'archivio', tab: 'archivio', sub: 'scansioni' })),
   })),
 });
-if (typeof window !== 'undefined') window.addEventListener('online', passo);
+const subito = () => { if (tutte().some(daMandare)) { tentativi = 0; passo(); } };
+if (typeof window !== 'undefined') window.addEventListener('online', subito);
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') subito(); });

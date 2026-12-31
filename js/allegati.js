@@ -58,7 +58,7 @@ export const inFila = id => lsGet(CODA, []).includes(id);
 export async function provaRiservati() {
   if (stato.riservati !== null) return stato.riservati;
   if (!sync.farm || !sync.user) return null;
-  const { schemaVersion } = await import('./store.js'); const v = await schemaVersion();
+  const { schemaVersion } = await import('./store.js'); const v = await entro(schemaVersion(), TEMPO_DOMANDA).catch(() => null);
   if (v == null) return null;
   stato.riservati = v >= 6; if (stato.riservati) inviaInSospeso();
   return stato.riservati;
@@ -72,18 +72,36 @@ export async function prova() {
 }
 
 let invio = null;
+const TEMPO_DOMANDA = 30e3;
+// Un file rifiutato si rimanda solo dopo 10 minuti (la fila riparte a ogni sincronizzazione: rispedirebbe tutto ogni volta)
+const fermi = new Map(), FERMO = 10 * 60e3;
+export const sblocca = () => fermi.clear();      // "Riprova ora"
+// Perché un file in fila non è ancora partito (id → testo dell'errore; '' = nessun errore): lo mostra scansioni.js (1.115.0)
+const motivi = new Map();
+export const motivo = id => motivi.get(id) || '';
+const TEMPO_INVIO = 5 * 60e3;   // una richiesta rimasta appesa (app messa da parte da Android) non deve fermare la fila per sempre
+const entro = (p, ms) => { let t; return Promise.race([p, new Promise((ok, ko) => { t = setTimeout(() => ko(new Error('tempo scaduto')), ms); })]).finally(() => clearTimeout(t)); };
+const diRete = m => /failed to fetch|network|load failed|tempo scaduto|timeout/i.test(m);
 export function inviaInSospeso() {
   if (invio) return invio;
   invio = (async () => {
     const sb = cloudClient();
     if (!sb || !sync.user || !sync.farm || !navigator.onLine || !puoAllegati()) return;
-    for (const id of lsGet(CODA, [])) {
+    // prima le scansioni: sono piccole e c'è chi le aspetta
+    const scan = id => (String(id).startsWith('conti/scan-') ? 0 : 1);
+    for (const id of lsGet(CODA, []).sort((a, b) => scan(a) - scan(b))) {
       if (riservato(id) && stato.riservati !== true) continue;
+      if ((fermi.get(id) || 0) > Date.now()) continue;
       const blob = await leggiLocale(id);
       if (blob) {
-        const { error } = await sb.storage.from(BUCKET).upload(percorso(id), blob, { contentType: blob.type, upsert: true });
-        if (error) { if (/bucket not found|not found|row-level security|violates/i.test(error.message || '')) stato.archivio = false; console.warn('allegato non inviato', error); return; }
-        stato.archivio = true;
+        let error; try { ({ error } = await entro(sb.storage.from(BUCKET).upload(percorso(id), blob, { contentType: blob.type, upsert: true }), TEMPO_INVIO)); } catch (e) { error = e; }
+        if (error) {
+          const m = error.message || String(error); motivi.set(id, m); if (/bucket not found|not found|row-level security|violates/i.test(error.message || '')) stato.archivio = false; console.warn('allegato non inviato', error);
+          if (diRete(m) || /bucket not found/i.test(m)) return;      // senza rete, o senza lo spazio online, non parte nessuno
+          fermi.set(id, Date.now() + FERMO);
+          continue;                   // un file rifiutato non deve fermare quelli dopo
+        }
+        stato.archivio = true; motivi.delete(id);
       }
       lsSet(CODA, lsGet(CODA, []).filter(x => x !== id));
     }
@@ -142,7 +160,7 @@ export async function eliminaSicuro(id) {
 }
 export async function togliInSospeso() {
   const sb = cloudClient(), L = lsGet(TOGLIERE, []); if (!L.length || !sb || !sync.farm || !sync.user || !navigator.onLine) return;
-  try { const { error } = await sb.storage.from(BUCKET).remove(L.map(percorso)); if (!error) lsSet(TOGLIERE, lsGet(TOGLIERE, []).filter(x => !L.includes(x))); } catch (e) { }
+  try { const { error } = await entro(sb.storage.from(BUCKET).remove(L.map(percorso)), TEMPO_DOMANDA); if (!error) lsSet(TOGLIERE, lsGet(TOGLIERE, []).filter(x => !L.includes(x))); } catch (e) { }
 }
 // Da base64 (la foto che arriva dalla pagina di lettura delle fatture) a file
 export function daBase64(b64, tipo, nome) {

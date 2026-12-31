@@ -22,4 +22,6 @@ export const soloLettura = () => !!(sync.farm && sync.perm && sync.perm.role ===
 export const onSync = () => { };
 export const cloudConfig = () => null;
 export const puoAllegati = () => !sync.farm || !sync.perm || sync.perm.role === 'titolare' || (sync.perm.role === 'membro' && sync.perm.allegati !== false);   // come quello vero
-export const schemaVersion = () => 0;
+export const finto = { cloud: null, schema: 0 };      // le prove dell'invio online mettono qui il loro servizio finto
+export const schemaVersion = () => finto.schema;
+export const cloudClient = () => finto.cloud;
