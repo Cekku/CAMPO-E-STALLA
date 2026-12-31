@@ -511,8 +511,9 @@ def proposta(m, r, persone=(), az=()):
     # anno non letto: la cartella si mostra lo stesso con l'anno di arrivo, e anno_letto dice all'app di farlo scegliere (non va mai da sola)
     ac = anno or (dt.datetime.fromtimestamp(r['modificato']).year if r['modificato'] else None)
     cart = m.con_anno(cl, ac, vicini) if cl else None
-    anno_letto = bool(anno) or not cart or m.con_anno(cl, None, vicini) == cart
-    if not anno_letto:
+    messo = lambda k: not anno and bool(ac) and m.con_anno(k, None, vicini) is None        # l'anno in questa cartella è quello di arrivo
+    anno_letto = not any(map(messo, ([cl] if cl else []) + altre))
+    if cl and messo(cl):
         motivo += '; l\'anno non si legge: controlla quello della cartella'
     altre = [x for x in dict.fromkeys(m.con_anno(k, ac, vicini) for k in altre) if x and x != cart]
     return {'cartella': cart, 'altre': altre, 'tipo': scelto, 'anno_letto': anno_letto, 'nome': pulisci(base) + est,
