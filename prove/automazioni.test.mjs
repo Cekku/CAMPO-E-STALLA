@@ -257,4 +257,10 @@ t('giro in corso: occupato', r.occupato === true);
 t('annulla durante un giro: aspetta', /Aspetta la fine/.test(await errore(A.annulla([]))));
 A.STATO.attivo = false;
 
+sezione('scansioni dal telefono durante un giro (1.115.2)');
+azzera(); accese.clear(); avanza(5000);
+A.registra({ id: 'archivio', nome: 'Archivio', area: 'conti', raccolte: ['econfig'], async esegui() { await store.put('econfig', 'scn-1', { stato: 'archiviata' }); await store.put('econfig', 'scansioni-cartelle', { elenco: [] }); await store.put('econfig', 'au-1', { stato: 'fatto' }); } });
+r = await A.avvia('archivio');
+t('nel diario solo il suo record', JSON.stringify(riga(r.giro, 'archivio').scritti.map(x => x.id)) === '["au-1"]', riga(r.giro, 'archivio'));
+
 fine('Centro automatico');
