@@ -17,7 +17,7 @@ import { classificaConMemoria, impara, categorie, ricordi, indiceRicordi, esempi
 import { cfg, regole, pivaPropria, bilancio } from './dati.js';
 import { CE, SP, CESPITI } from './schema.js';
 import { DATI } from './analisi.js';
-import { trovaElenco } from './elenco.js';
+import { elencoBreve, trovaElenco } from './elenco.js';
 import { venditaSbagliata, riferimenti, unisciBanca } from './sistema.js';
 import { segna, impronta } from './originali.js';
 import { MESI_NOMI } from '../util.js';
@@ -36,6 +36,7 @@ export async function leggiDocumento(nome, bytes, out = []) {
         // elenco annuale delle fatture (es. passive_2025.xlsx) oppure vecchio modello del conto economico
         const W = await leggiXlsx(bytes); const el = trovaElenco(W, nome);
         if (el) { out.push(Object.assign({ tipo: 'elenco', nome }, el)); return out; }
+        if (elencoBreve(W)) { out.push({ tipo: 'errore', nome, breve: true, errore: "Riepilogo senza i numeri delle fatture: per il confronto serve l'elenco completo del portale (con la colonna Numero)." }); return out; }
         out.push(Object.assign({ tipo: 'excel', nome }, await leggiExcel(bytes, W))); return out;
       }
       const z = await unzip(bytes);

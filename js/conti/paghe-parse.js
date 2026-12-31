@@ -52,8 +52,10 @@ function leggiPaginaCedolino(p) {
   const L = lettorePagina(p); if (!L) return null;
   const { ws, mw, dy, riga, n, nInt, t } = L;
   const meseRiga = ws.filter(w => Math.abs(w.top - mw.top) <= 1.5).sort((a, b) => a.x0 - b.x0);
-  const anno = +(meseRiga.find(w => /^20\d\d$/.test(w.text)) || {}).text || null;
   const mese = meseNum(mw.text);
+  // "14^ Mens.op.fissi" non ha l'anno: è quello della data di stampa in alto, la più recente (c'è anche quella dell'autorizzazione); una tredicesima stampata a gennaio è dell'anno prima
+  const st = mese > 12 && ws.filter(w => w.top < 120).map(w => /^\d\d\/(\d\d)\/(\d\d)$/.exec(w.text)).filter(Boolean).sort((a, b) => +b[2] - +a[2])[0];
+  const anno = +(meseRiga.find(w => /^20\d\d$/.test(w.text)) || {}).text || (st ? 2000 + +st[2] - (mese === 13 && +st[1] < 6 ? 1 : 0) : null);
   const nettoW = meseRiga.filter(w => isNum(w.text) && w.x0 > mw.x1).pop();
   const netto = nettoW ? numIt(nettoW.text) : null;
   const totale = ws.some(w => /^Totali$/i.test(w.text)) && ws.some(w => /^generali$/i.test(w.text));
@@ -198,10 +200,13 @@ export async function leggiBilancinoPaghe(bytes, pagine) {
   if (h) { const x = re => (h.find(w => re.test(w.text)) || {}).x1; col = [x(/^ditta$/i) || col[0], x(/^dipen/i) || col[1], x(/^enti$/i) || col[2], x(/Debito/i) || col[3]]; }
   const COLS = ['ditta', 'dip', 'enti', 'debito'];
   const colDi = w => { let b = 0, d = 1e9; col.forEach((c, i) => { const dd = Math.abs(w.x1 - c); if (dd < d) { d = dd; b = i; } }); return COLS[b]; };
-  const v = {}; let mese = null, anno = null, ditta = '', nDip = null;
+  const v = {}; let mese = null, anno = null, ditta = '', nDip = null, senzaAnno = null, stampa = null;
   for (const r of righe) {
     const tx = r.map(w => w.text).join(' ');
     const mm = r.find(w => MESE_RE.test(w.text)); if (mm && !mese && r.some(w => /^20\d\d/.test(w.text))) { mese = meseNum(mm.text); anno = +(r.find(w => /^20\d\d/.test(w.text)).text.slice(0, 4)); }
+    // mese con la quattordicesima ("Marzo - 14^ Mens.op.fissi"): l'anno non c'è, vale quello della data di stampa
+    if (mm && !mese && !senzaAnno && /\b1[34]\s*(\^|-|ma|esima)/i.test(tx)) senzaAnno = meseNum(mm.text);
+    const ds = /Data\s*:\s*\d\d\/(\d\d)\/(\d\d)\b/.exec(tx); if (ds && !stampa) stampa = { m: +ds[1], a: 2000 + +ds[2] };
     if (/^D\s*i\s*t\s*t\s*a/.test(tx)) ditta = r.filter(w => w.x0 > 110 && w.x0 < 460).map(w => w.text).join(' ');
     if (/N\.dip\.forza/.test(tx)) { const n = r.find(w => /^\d+$/.test(w.text) && w.x0 > 530); if (n) nDip = +n.text; }
     // una riga può avere due coppie etichetta/valore (parte bassa del bilancino)
@@ -216,6 +221,7 @@ export async function leggiBilancinoPaghe(bytes, pagine) {
       if (!v[voce[1]]) v[voce[1]] = o;
     }
   }
+  if (!mese && senzaAnno && stampa) { mese = senzaAnno; anno = stampa.a - (mese > stampa.m ? 1 : 0); }
   const g = (k, c) => (v[k] && v[k][c] != null ? v[k][c] : 0);
   const riep = {
     mese, anno, ditta, nDip, voci: v,

@@ -55,7 +55,10 @@ const estrattoDaRileggere = r => r.tipoDoc === 'Estratto-conto' && /\.pdf$/i.tes
 const copiaDaRileggere = r => r.stato === 'fatto' && !r.copie && !CONTABILE.test(r.tipoDoc || '') && r.tipoDoc !== 'Estratto-conto' && /^copia (della fattura|di una fattura)\b/.test(r.msg || '');
 // fatture e note di addebito che il lettore di prima della 1.113.0 non riconosceva: si riprovano una volta sola
 const LETTORE_FATTURE = 2, FATTURA = /^(Fattura|Nota-di)/;
-const fatturaDaRileggere = r => r.stato === 'nonletto' && FATTURA.test(r.tipoDoc || '') && (r.lettore || 1) < LETTORE_FATTURE;
+// buste paga, bilancini delle paghe ed elenchi in Excel che il lettore di prima della 1.114.0 non riconosceva: lo stesso
+const LETTORE_PAGHE = 2, PAGA = /^(Busta-paga|Bilancino-paghe)$/, ALTRI = /^(Busta-paga|Bilancino-paghe|Elenco-fatture(-passive|-attive)?)$/;
+const versione = tipo => (FATTURA.test(tipo) ? LETTORE_FATTURE : ALTRI.test(tipo) ? LETTORE_PAGHE : 0);
+const fatturaDaRileggere = r => r.stato === 'nonletto' && (r.lettore || 1) < versione(r.tipoDoc || '');
 // distinte con RiBa rimaste senza fattura: si riprovano quando arriva una fattura con quell'importo (ogni fattura si prova una volta)
 const euro = v => (+v || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 });
 const SENZA_FATTURA = /\d+ RiBa senza fattura: /;
@@ -148,7 +151,7 @@ function giaCaricata(d, OR) {
 }
 
 /** Il nome dell'azienda c'è nel testo (tutte le parole)? Senza un nome nelle impostazioni si risponde sì: nel dubbio non si scarta. */
-const nominaAzienda = testo => { const w = s => String(s || '').toUpperCase().split(/[^A-Z0-9]+/).filter(x => x.length >= 4 && !/^(AZIENDA|AGRICOLA|SOCIETA|SEMPLICE)$/.test(x)); const n = w(azienda().nome), t = new Set(w(testo)); return !n.length || n.every(x => t.has(x)); };
+const nominaAzienda = (testo, una = false) => { const w = s => String(s || '').toUpperCase().split(/[^A-Z0-9]+/).filter(x => x.length >= 4 && !/^(AZIENDA|AGRICOLA|SOCIETA|SEMPLICE)$/.test(x)); const n = w(azienda().nome), t = new Set(w(testo)); return !n.length || (una ? n.some(x => t.has(x)) : n.every(x => t.has(x))); }; // una: basta una parola del nome (testi letti male)
 
 /** La fattura già caricata di cui questo testo è una copia (stampa di cortesia, formato che non si legge). Data e totale ci devono essere
  *  sempre; poi P.IVA della ditta e numero, oppure il numero intero con la serie se la P.IVA non è scritta. Per le nostre vendite basta la
@@ -202,7 +205,7 @@ async function uno(d) {
   const collegaA = async id => { sue.add(id); if (!LK.collegatiA('fatture', id).some(x => x.impronta === d.impronta)) await LK.collega(d, 'fatture', id); };
   const togliSbagliati = async () => { if (eraCopia && sue.size) for (const l of ((LK.recDi(d.impronta) || {}).link || []).filter(l => l.col === 'fatture' && !sue.has(l.id))) await LK.scollega(d.impronta, 'fatture', l.id); };
   const file = await AD.scaricaFile(d.impronta); const nome = file.name || d.nome_file; const bytes = new Uint8Array(await file.arrayBuffer());
-  const base = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome, tipoDoc: d.tipo, data: d.data, quando: today(), ...(CONTABILE.test(d.tipo || '') ? { lettore: LETTORE_BONIFICI } : d.tipo === 'Estratto-conto' ? { lettore: LETTORE_ESTRATTI } : { copie: 2, ...(FATTURA.test(d.tipo || '') ? { lettore: LETTORE_FATTURE } : {}) }) }; // copie: 2 = confrontata con le altre anche per numero
+  const base = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome, tipoDoc: d.tipo, data: d.data, quando: today(), ...(CONTABILE.test(d.tipo || '') ? { lettore: LETTORE_BONIFICI } : d.tipo === 'Estratto-conto' ? { lettore: LETTORE_ESTRATTI } : { copie: 2, ...(versione(d.tipo || '') ? { lettore: versione(d.tipo || '') } : {}) }) }; // copie: 2 = confrontata con le altre anche per numero
   const ris = []; await M.leggiDocumento(nome, bytes, ris); await OR.segna(ris, 0, nome, bytes);
   // rilettura non riuscita: resta tutto com'era, periodo compreso
   if (riletto && !ris.some(x => x.tipo === 'bonifici')) { const { id, ...data } = prima; const rec = Object.assign(data, { lettore: LETTORE_ESTRATTI }); await store.put('econfig', PRE + d.impronta, rec); return rec; }
@@ -212,6 +215,13 @@ async function uno(d) {
     const testo = await AD.testoIntero(d.impronta, { tempo: 20000 }) || '';
     const f = fatturaNelTesto(testo); if (f) gia = f;
     const p = pivaPropria(); altrui = !gia && !!p && !nominaAzienda(testo) && testo.length > 200 && !testo.replace(/\D/g, '').includes(p) && /\b[A-Z]{6}\d\d[A-Z]\d\d[A-Z]\d{3}[A-Z]\b/.test(testo);
+  }
+  // busta paga che non si legge: di una colf o badante (rapporto privato) o di un altro datore di lavoro
+  let estranea = '';
+  if (PAGA.test(d.tipo || '') && ris.every(x => x.tipo === 'errore')) {
+    const testo = await AD.testoIntero(d.impronta, { tempo: 20000 }) || '', p = pivaPropria();
+    if (/LAVORO DOMESTICO|collaboratore familiare/i.test(testo)) estranea = "colf o badante: è un rapporto di lavoro privato, non dell'azienda";
+    else if (p && testo.length > 200 && !testo.replace(/\D/g, '').includes(p) && !nominaAzienda(testo, true)) estranea = 'busta paga di un altro datore di lavoro';
   }
   // PDF che non si legge: se il nome del file dice ditta e numero di una fattura già caricata è la sua copia
   if (ris.every(x => x.tipo === 'errore') && (gia || eraCopia)) {
@@ -297,6 +307,8 @@ async function uno(d) {
   // contabile o distinta in un formato che l'app non legge, ma di giorni già coperti da un estratto conto: non serve
   // (le altre restano fuori: i pagamenti si prendono dagli estratti conto)
   if (stato === 'nonletto' && CONTABILE.test(d.tipo || '')) { stato = 'ignorato'; dubbi.length = 0; fatti.push(d.data && coperto(String(d.data).slice(0, 10), '', d.impronta) ? NON_LETTA_COPERTA : NON_LETTA + ": il pagamento arriverà dall'estratto conto"); }
+  if (stato === 'nonletto' && ris.length && ris.every(x => x.breve)) { stato = 'ignorato'; dubbi.length = 0; fatti.push('riepilogo senza i numeri delle fatture: il confronto si fa con l\'elenco completo'); }
+  if (stato === 'nonletto' && estranea) { stato = 'ignorato'; dubbi.length = 0; fatti.push(estranea); }
   if (stato === 'nonletto' && altrui) { stato = 'ignorato'; dubbi.length = 0; fatti.push("intestata a una persona, non all'azienda"); }
   if (stato === 'fatto' && CONTABILE.test(d.tipo || '') && !salvato && fatti.some(t => t.startsWith('bonifico non riconosciuto'))) stato = 'ignorato';
   const provate = prima ? [...(prima.provate || []), ...arrivate] : [];

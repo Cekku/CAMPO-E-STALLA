@@ -53,6 +53,13 @@ paths:
 - `spostaPagamenti()`, una volta sola (`cfg.auto.spostati`, così le scelte a mano restano): un pagamento la cui causale dice il numero di un'altra fattura della stessa ditta, con lo stesso importo e tutta da pagare, passa a quella.
 - Prova a secco sui dati veri: 394 documenti riletti, 24 fatture nuove, nessun doppione, secondo giro vuoto. Prove: `prove/copie-archivio.test.mjs`. Le distinte di effetti (RiBa) si leggono dalla 1.111.0: `conti-banca-paghe.md`.
 
+### Paghe ed elenchi non letti (1.114.0, 31/12/2026)
+
+- `LETTORE_PAGHE` 2: `Busta-paga`, `Bilancino-paghe` ed `Elenco-fatture*` in `nonletto` si riprovano una volta sola (`versione(tipo)`).
+- Mese con la quattordicesima ("Marzo - 14^", "14^ Mens.op.fissi"): sul modulo non c'è l'anno, si prende dalla data di stampa.
+- In `ignorato`: colf e badanti (rapporto privato), buste paga di un altro datore di lavoro (senza la nostra P.IVA e senza nessuna parola del nome dell'azienda: una nostra letta male resta fra le non lette), riepiloghi in Excel senza la colonna Numero (`elencoBreve`: per il confronto c'è l'elenco completo).
+- Prova a secco sulla copia del 29/12: dei 447 documenti non letti ne restano 21 (4 paghe scansionate del 2022, conteggi, DDT, avvisi di parcella, offerte) più 20 contabili, che non servono perché il pagamento arriva dall'estratto conto. Il conto comprende quello che leggono la 1.111.0 e la 1.113.0.
+
 ### Fatture non lette: rilettura, copie dal testo, documenti di altri (1.113.0, 31/12/2026)
 
 - `LETTORE_FATTURE` 2: fatture e note `nonletto` si riprovano una volta sola (`fatturaDaRileggere`). Chi aggiunge un formato di fattura alza il numero.

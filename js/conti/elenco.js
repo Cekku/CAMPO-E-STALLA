@@ -58,6 +58,11 @@ export function trovaElenco(fogli, nome = '') {
   }
   return null;
 }
+/** Riepilogo corto di un anno (data, ditta e totale, senza il numero della fattura): per il confronto non basta. */
+export const elencoBreve = fogli => !trovaElenco(fogli) && Object.values(fogli).some(celle => {
+  const t = [1, 2, 3].map(r => Object.entries(celle).filter(([k]) => k.replace(/^[A-Z]+/, '') === String(r)).map(([, v]) => testa(v)));
+  return t.some(x => x.includes('data fattura') && x.includes('totale') && x.some(y => /^denominazione (cliente|fornitore)$/.test(y)) && !x.some(y => /^numero/.test(y)));
+});
 const testoCella = v => (v === null || v === undefined ? '' : typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(v)) : String(v).trim());
 const numCella = v => leggiNumero(v, { resto: true });
 function dataCella(v) {
