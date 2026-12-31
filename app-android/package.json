@@ -7,6 +7,7 @@
     "sync": "node copia-web.mjs && cap sync android"
   },
   "dependencies": {
+    "@capacitor-mlkit/document-scanner": "8.2.2",
     "@capacitor/android": "8.5.3",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.5.3",

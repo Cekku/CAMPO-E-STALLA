@@ -9,6 +9,7 @@ import * as MAP from '../map.js';
 import { parseLocal, parseAI, aiConfig, canDictate, dictate } from '../nlp.js';
 import { apri as apriChiedi } from '../chiedi/pannello.js';
 import { setTab } from './naviga.js';
+import { contiVisibili } from '../conti/visibili.js';
 
 export function quickSheet() {
   if (UI.area === 'conti') { setTab('conti', 'importa'); return; }
@@ -18,6 +19,7 @@ export function quickSheet() {
   const ph = UI.area === 'stalla' ? 'Es. "Stella fecondata oggi con toro Alfa" oppure "munti 2.300 litri"' : 'Es. "ieri diserbo su Pradone con Erbicida 1,5 l/ha, Marco"';
   openSheet('Registra', `<form class="nl-bar" id="nlForm"><span class="nl-ic">${ic('sparkles')}</span><textarea id="nlText" rows="1" placeholder="${esc(ph)}" enterkeyhint="send"></textarea>${canDictate() ? `<button type="button" class="iconbtn nl-mic" id="nlMic" aria-label="Detta">${ic('mic')}</button>` : ''}<button type="submit" class="iconbtn nl-go" aria-label="Interpreta">${ic('send')}</button></form>
   <div id="nlOut"></div><p class="nl-tip muted small">${aiConfig() ? 'Interpretazione con Claude attiva.' : 'Scrivi o detta cosa hai fatto: lo trasformo in una registrazione da controllare.'}</p>
+  ${contiVisibili() ? `<button class="btn sn-reg" data-act="sn-nuova">${ic('camera')}Scansiona un documento</button>` : ''}
   <div class="quick">${Q.map(q => `<button data-act="quickgo" data-k="${q[0]}"><span class="q-ic">${ic(q[1])}</span><b>${q[2]}</b><span>${q[3]}</span></button>`).join('')}</div>`);
   const f = $('#nlForm'), ta = $('#nlText'), mic = $('#nlMic');
   const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; };

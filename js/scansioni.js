@@ -1,0 +1,174 @@
+// Scansioni dal telefono (1.112.0, chiesto da Marco il 31/12/2026): il documento fotografato diventa un PDF, va nello spazio
+// online riservato al titolare e l'app aperta sul PC lo consegna al ponte, che lo mette fra i file arrivati. Lettura, cartella
+// e nome li propone "File nuovi" (strumenti/archivio/smista.py): qui si porta solo avanti e indietro la proposta, così la
+// conferma si può dare anche dal telefono.
+// Ogni scansione è un record econfig "scn-<id>" (riservato al titolare):
+//   { tipo: 'scansione', quando, pagine, kb, stato, impronta, nomeFile, proposta: {cartella, altre, nome, sicuro, motivo},
+//     scelta: {cartella, nome}, sposta: id dello spostamento, dove, nome, annulla, errore }
+// stato: telefono (non ancora online) → online → sulpc (il PC la sta leggendo) → proposta → archiviata | gia (c'era già)
+// | aparte (il PC l'ha in Download ma non la propone, per esempio perché contiene delle password)
+import { S } from './state.js';
+import * as store from './store.js';
+import { uid, base64, senzaId } from './util.js';
+import * as ALL from './allegati.js';
+import { registra, controllaPonte } from './automazioni.js';
+import { contiVisibili } from './conti/visibili.js';
+
+export const PRE = 'scn-', CARTELLE = 'scansioni-cartelle', MAX_MB = 14;
+const PONTE_MIN = 9;
+export const fileDi = r => 'conti/scan-' + r.id.slice(PRE.length);      // la cartella "conti" la vede solo il titolare
+export const tutte = () => S.econfig.filter(x => String(x.id).startsWith(PRE)).sort((a, b) => String(b.quando).localeCompare(String(a.quando)));
+export const cartelle = () => (S.econfig.find(x => x.id === CARTELLE) || {}).elenco || [];
+const una = id => S.econfig.find(x => x.id === id);
+const FINITE = new Set(['archiviata', 'gia', 'aparte']);
+export const inCorso = r => !FINITE.has(r.stato);
+
+async function segna(id, agg) { const r = una(id); if (r) await store.put('econfig', id, Object.assign(senzaId(r), agg)); }
+
+/** Perché da qui non si può scansionare ('' = si può). */
+export function impedimento() {
+  if (!contiVisibili()) return "Le scansioni le può fare solo il titolare dell'azienda.";
+  if (store.sync.mode !== 'cloud' || !store.sync.farm) return "Per mandare le scansioni al PC collega prima l'azienda (La mia azienda → Sincronizzazione).";
+  return '';
+}
+
+/** Tiene la scansione su questo dispositivo e la manda appena c'è rete. bytes = PDF. */
+export async function aggiungi(bytes, pagine) {
+  const no = impedimento(); if (no) throw new Error(no);
+  if (bytes.length > MAX_MB * 1e6) throw new Error(`La scansione supera ${MAX_MB} MB: dividila in due documenti.`);
+  const id = PRE + uid(), file = fileDi({ id });
+  await ALL.conservaRiservato(file, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf');
+  if (!(await ALL.presente(file))) throw new Error('Il telefono non ha salvato la scansione: libera un po\' di memoria e riprova.');
+  await store.put('econfig', id, { tipo: 'scansione', quando: new Date().toISOString(), pagine: pagine || null, kb: Math.max(1, Math.round(bytes.length / 1024)), stato: 'telefono' });
+  passo();
+  return id;
+}
+
+/* ---------------- risposte di Marco: le esegue il PC ---------------- */
+export const conferma = (id, cartella, nome) => segna(id, { scelta: { cartella, nome }, errore: '' }).then(passo);
+export const annulla = id => segna(id, { annulla: true, errore: '' }).then(passo);
+/** Toglie dall'elenco una scansione. Se è già sul PC il file resta in Download. */
+export async function togli(id) { const r = una(id); if (!r) return; await store.remove('econfig', id); await ALL.eliminaSicuro(fileDi(r)); }
+
+/* ---------------- telefono: invio ---------------- */
+async function manda() {
+  await ALL.togliInSospeso();
+  // solo quelle fatte su questo dispositivo: le altre le manda il telefono che ha il file
+  const L = []; for (const r of tutte()) if (r.stato === 'telefono' && (await ALL.presente(fileDi(r)))) L.push(r);
+  if (L.length) {
+    if ((await ALL.provaRiservati()) === false) { for (const r of L) if (!r.errore) await segna(r.id, { errore: 'Manca lo spazio riservato online: aprilo da Conti → Carica documenti.' }); }
+    else {
+      for (let i = 0; i < 2 && L.some(r => ALL.inFila(fileDi(r))); i++) await ALL.inviaInSospeso();   // un invio già partito non vede le ultime
+      for (const r of L) if (!ALL.inFila(fileDi(r))) await segna(r.id, { stato: 'online', errore: '' });
+    }
+  }
+  // quelle arrivate al sicuro sul PC non occupano più memoria qui
+  for (const r of tutte().filter(x => !inCorso(x)).slice(0, 30)) if (await ALL.presente(fileDi(r))) await ALL.eliminaSicuro(fileDi(r));
+}
+
+/* ---------------- PC: consegna al ponte, proposta, spostamento ---------------- */
+const daPC = r => ['online', 'sulpc', 'proposta'].includes(r.stato) || !!r.annulla;
+async function lavoraSulPC() {
+  if (!tutte().some(daPC)) return;
+  const AD = await import('./views/archivio-dati.js');
+  if (AD.conf().prova || !AD.pcVicino() || (await controllaPonte()) !== 'acceso') return;
+  const chiama = (rotta, corpo, tempo = 60000) => AD.chiamaPonte(rotta, corpo ? { metodo: 'POST', corpo, tempo } : { tempo });
+  const st = await chiama('/stato');
+  if (!(st && st.versione >= PONTE_MIN)) throw new Error('Il collegamento sul PC è di una versione vecchia: riaccendilo con "Archivio - ponte riaccendi.bat".');
+  let cerca = false;
+  for (const r of tutte().filter(x => x.stato === 'online')) {
+    try {
+      const blob = await ALL.apri({ id: fileDi(r), tipo: 'application/pdf' });
+      const x = await chiama('/scansione', { id: r.id.slice(PRE.length), dati: base64(new Uint8Array(await blob.arrayBuffer())) }, 120000);
+      await segna(r.id, { stato: 'sulpc', impronta: x.impronta, nomeFile: x.nome_file, errore: '' }); cerca = true;
+    } catch (e) { if (e.spento) throw e; await errore(r, e); }
+  }
+  let d = await chiama('/smista');
+  // le cartelle vere, per sceglierne una dal telefono
+  if (JSON.stringify(d.cartelle) !== JSON.stringify(cartelle())) await store.put('econfig', CARTELLE, { tipo: 'cartelle-archivio', elenco: d.cartelle });
+  // scansioni consegnate e non ancora lette: si chiede una ricerca, se il PC non ne sta già facendo una
+  const senza = () => tutte().filter(x => x.stato === 'sulpc' && !trovata(d, x));
+  if (senza().length && !d.cerco && !d.in_corso && (cerca || Date.now() - ultimaCerca > 3 * 60e3)) {
+    ultimaCerca = Date.now();
+    try {
+      const L = senza(); await chiama('/smista/cerca', {});
+      for (const r of L) await segna(r.id, { ricerche: (r.ricerche || 0) + 1 });
+    } catch (e) { if (e.codice !== 409) throw e; }
+    d = await chiama('/smista');
+  }
+  for (const r of tutte().filter(daPC)) {
+    const f = d.fatti.find(x => x.impronta === r.impronta && !x.annullato), p = d.proposte.find(x => x.impronta === r.impronta), g = d.gia.find(x => x.nome_file === r.nomeFile);
+    try {
+      if (r.annulla) {
+        // annullata già (risposta persa, o un'altra finestra dell'app): basta aggiornare la scansione
+        if (!d.fatti.some(x => x.id === r.sposta && x.annullato)) await chiama('/smista/annulla', { id: r.sposta });
+        // il PC la rilegge e la propone di nuovo; `mano` = aspetta la conferma, non torna in archivio da sola
+        ultimaCerca = 0;
+        await segna(r.id, { annulla: false, scelta: null, stato: 'sulpc', mano: true, ricerche: 0, sposta: null, dove: '', nome: '', errore: '' });
+      } else if (f) await archiviata(r, f);           // spostata adesso, prima, o dalla pagina File nuovi
+      else if (r.stato === 'online') continue;        // consegna non riuscita: si riprova al prossimo giro
+      else if (g && !p) await finita(r, { stato: 'gia', dove: g.dove });
+      else if (p && p.saltato) await togli(r.id);
+      else if (p) {
+        const prop = { cartella: p.cartella || '', altre: p.altre || [], nome: p.nome, sicuro: !!p.sicuro, motivo: p.motivo || '' };
+        if (r.stato === 'sulpc') await segna(r.id, { stato: 'proposta', proposta: prop, errore: '' });
+        const x = r.scelta || (r.stato === 'sulpc' && !r.mano && prop.sicuro && prop.cartella ? prop : null);   // sicura: va da sola, si può annullare
+        if (x) await archiviata(r, (await chiama('/smista/sposta', { impronta: r.impronta, cartella: x.cartella, nome: x.nome })).fatto);
+      } else if (r.stato === 'sulpc' && (r.ricerche || 0) >= 3 && !d.cerco && !d.in_corso) await finita(r, { stato: 'aparte' });   // cercata tre volte: il PC non la propone
+      else if (r.scelta) await errore(r, { message: 'il PC non trova più il file in Download' });
+    } catch (e) {
+      if (e.spento) throw e;
+      // rifiuto del PC (nome già usato, cartella che non c'è…): magari l'ha appena spostata un'altra finestra dell'app
+      const f2 = (await chiama('/smista')).fatti.find(x => x.impronta === r.impronta && !x.annullato);
+      if (f2 && !r.annulla) await archiviata(r, f2); else await segna(r.id, { scelta: null, annulla: false, errore: frase(e.message) });
+    }
+  }
+}
+let ultimaCerca = 0;
+const trovata = (d, r) => d.proposte.some(x => x.impronta === r.impronta) || d.fatti.some(x => x.impronta === r.impronta && !x.annullato) || d.gia.some(x => x.nome_file === r.nomeFile);
+const frase = s => { const t = String(s || 'errore'); return t[0].toUpperCase() + t.slice(1); };
+async function errore(r, e) { const m = frase(e.message); if (r.errore !== m || r.scelta) await segna(r.id, { errore: m, scelta: null }); }
+const pezzi = p => String(p).split(/[\\/]/).filter(Boolean);
+/** Cartella dell'archivio (relativa) in cui è finito un file, dal percorso intero di Windows. */
+function doveSta(a) { const c = pezzi(a).slice(0, -1).join('/'); return cartelle().filter(x => c.endsWith('/' + x)).sort((x, y) => y.length - x.length)[0] || pezzi(c).pop() || ''; }
+async function archiviata(r, f) { const scelta = r.scelta || r.proposta || {}; await finita(r, { stato: 'archiviata', sposta: f.id, nome: pezzi(f.a).pop(), dove: doveSta(f.a) || scelta.cartella || '', scelta: null }); }
+// il file è al sicuro sul PC: la copia online e quella del dispositivo non servono più
+async function finita(r, agg) { await segna(r.id, Object.assign({ errore: '', senzaCopia: true }, agg)); await ALL.eliminaSicuro(fileDi(r)); }
+
+/* ---------------- giro ---------------- */
+let attivo = null, ancora = false, tRitorno = 0;
+const pronta = () => contiVisibili() && store.sync.mode === 'cloud' && !!store.sync.farm && !store.soloLettura();
+/** Un passo avanti per tutte le scansioni: dal telefono manda, dal PC consegna e sposta. Mai due giri insieme. */
+export function giro() {
+  if (attivo) { ancora = true; return attivo; }
+  if (!pronta()) return Promise.resolve();
+  const lavoro = async () => {
+    await manda();
+    // il PC decide solo con i dati freschi: una scelta appena cambiata dal telefono deve essere arrivata
+    if (store.sync.status === 'ok') await lavoraSulPC();
+  };
+  // due schede aperte nello stesso browser: una alla volta (l'altra aspetta il giro dopo)
+  attivo = (navigator.locks ? navigator.locks.request('ces-scansioni', { ifAvailable: true }, l => (l ? lavoro() : null)) : lavoro()).finally(() => {
+    attivo = null;
+    if (ancora) { ancora = false; setTimeout(passo, 300); }
+    // finché il PC legge si torna a guardare ogni 15 secondi, senza aspettare il giro della mezz'ora
+    else if (tutte().some(r => r.stato === 'sulpc')) { clearTimeout(tRitorno); tRitorno = setTimeout(async () => { if ((await controllaPonte().catch(() => '')) === 'acceso') passo(); }, 15000); }
+  });
+  return attivo;
+}
+/** Il giro dopo un tocco: un errore resta scritto nel Centro automatico al prossimo giro, qui non ferma niente. */
+export const passo = () => giro().catch(e => console.warn('scansioni', e));
+
+registra({
+  id: 'scansioni', nome: 'Scansioni dal telefono', area: 'archivio',
+  descr: 'Prende i documenti scansionati con il telefono, li porta sul PC e li mette in archivio: da soli quelli sicuri, gli altri dopo la tua conferma',
+  raccolte: [],                        // gli spostamenti hanno il loro Annulla: niente nel diario
+  segui: () => [tutte().filter(inCorso).map(r => [r.id, r.stato, !!r.scelta, !!r.annulla].join()).join('|') + tutte().filter(r => r.annulla).length],
+  pronta: () => pronta() && (ALL.daTogliere() > 0 || tutte().some(r => inCorso(r) || r.annulla)),
+  async esegui() { const prima = tutte().filter(inCorso).length; await giro(); const n = prima - tutte().filter(inCorso).length; return { note: n > 0 ? (n === 1 ? '1 scansione sistemata' : n + ' scansioni sistemate') : 'scansioni in corso' }; },
+  dubbi: () => tutte().filter(r => r.stato === 'proposta' && !r.scelta).map(r => ({
+    id: r.id, area: 'archivio', testo: 'Scansione da mettere in archivio', proposta: (r.proposta || {}).nome || 'scegli cartella e nome',
+    apri: () => import('./automazioni.js').then(m => m.vai({ area: 'archivio', tab: 'archivio', sub: 'scansioni' })),
+  })),
+});
+if (typeof window !== 'undefined') window.addEventListener('online', passo);

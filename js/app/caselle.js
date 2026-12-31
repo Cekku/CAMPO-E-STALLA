@@ -12,6 +12,7 @@ import { misureImport } from '../views/stalle.js';
 import { authUI, setTema } from '../views/impostazioni.js';
 import { onChange as contiChange, onDrop as contiDrop } from '../views/conti.js';
 import { arInput, arChange } from '../views/archivio.js';
+import { campo as snCampo } from '../views/scansioni.js';
 import { nzAct } from '../views/notizie.js';
 import { avAct } from '../avvisi.js';
 import { scAct } from '../views/sicurezza.js';
@@ -46,6 +47,7 @@ document.addEventListener('change', e => {
   if (t.dataset.act === 'tema') { setTema(t.value); return; }
   if (t.dataset.act === 'memberRole') { store.setMemberRole(t.dataset.id, t.value).then(() => toast('Permessi aggiornati')).catch(err => toast(traduci(err), 'err')).finally(() => render()); return; }
   if (t.dataset.act === 'view') { UI.view = t.dataset.v; saveUI(); return render(); }
+  if (t.dataset.act === 'sn-campo') return snCampo(t);
   if (t.dataset.act && t.dataset.act.startsWith('ar-')) return arChange(t);
   if (t.dataset.act && t.dataset.act.startsWith('mf-')) { import('../views/magfatture.js').then(x => x.mfChange(t)).catch(err => nonRiuscita(err, 'Salvataggio non riuscito')); return; }
   if (t.dataset.act && t.dataset.act.startsWith('tr-')) { import('../views/tracciabilita.js').then(x => x.trChange(t)).catch(err => nonRiuscita(err, 'Salvataggio non riuscito')); return; }
@@ -58,6 +60,7 @@ document.addEventListener('input', e => {
   if (t.dataset.filter && t.tagName === 'INPUT') { UI.f[t.dataset.filter] = t.value; render(); }
   if (t.id === 'mapSearch') searchSoon(t.value);
   if (t.id === 'gq') searchRun(t.value);
+  if (t.dataset.act === 'sn-campo') snCampo(t);
   if (t.dataset.act && t.dataset.act.startsWith('ar-')) arInput(t);
 });
 const searchSoon = debounce(q => MAP.searchPlace(q), 450);

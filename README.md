@@ -5,14 +5,14 @@
 <p align="center">Gestionale dell'azienda agricola e della stalla da latte: campi sulla mappa con il catasto, quaderno di campagna, stalla, magazzino, macchinari e conti.</p>
 
 <p align="center">
-  <a href="https://github.com/Cekku/CAMPO-E-STALLA/releases/download/v1.87.0/Campo-e-Stalla.apk"><b>📲 Scarica l'app Android (APK)</b></a>
+  <a href="https://github.com/Cekku/CAMPO-E-STALLA/releases/download/v1.112.0/Campo-e-Stalla.apk"><b>📲 Scarica l'app Android (APK)</b></a>
   &nbsp;·&nbsp;
   <a href="https://cekku.github.io/CAMPO-E-STALLA/">Apri la versione web</a>
 </p>
 
 ## Installare l'app sul telefono Android
 
-1. Dal telefono tocca **Scarica l'app Android** qui sopra: si scarica l'ultima app uscita (1.87.0), che apre sempre le pagine aggiornate del sito.
+1. Dal telefono tocca **Scarica l'app Android** qui sopra: si scarica l'ultima app uscita (1.112.0), che apre sempre le pagine aggiornate del sito.
 2. Apri il file `Campo-e-Stalla.apk` dalla notifica del download.
 3. La prima volta Android chiede di permettere l'installazione da questa fonte: consentila, torna indietro e tocca **Installa**.
 

@@ -1,0 +1,140 @@
+// Archivio → Scansioni (1.112.0): fotografare un documento, vedere dov'è arrivato e confermare cartella e nome dal telefono.
+// Il percorso della scansione è in js/scansioni.js.
+import { bus, UI } from '../state.js';
+import { esc, nf, dataOra } from '../util.js';
+import { ic } from '../icons.js';
+import { toast, arm, openSheet, closeSheet } from '../ui.js';
+import * as S from '../scansioni.js';
+import { scannerTelefono, scansiona, allaRiapertura, salvaFile } from '../nativo.js';
+import { pdfDaFoto, paginaDaFoto } from '../pdf-foto.js';
+
+const bozze = new Map();        // id → { cartella, nome } scritti e non ancora confermati
+const PER_VOLTA = 20;
+let quante = PER_VOLTA, foto = [];
+const ridisegna = () => { if (bus.render) bus.render(); };
+
+const PASSO = {
+  telefono: ['smartphone', 'Sul telefono: parte appena c\'è rete'],
+  online: ['refresh-cw', 'Inviata: la prende il PC appena è acceso con Cecutti Hub aperto'],
+  sulpc: ['refresh-cw', 'Il PC la sta leggendo'],
+};
+
+export function pagina() {
+  const no = S.impedimento(), L = S.tutte();
+  const testa = `<header class="pagehead"><h1>Scansioni</h1><div class="btns">${no ? '' : `<button class="btn primary" data-act="sn-nuova">${ic('camera')}Scansiona un documento</button>`}</div></header>`;
+  if (no) return testa + `<div class="note-box">${ic('info')}<span>${esc(no)}</span></div>`;
+  const conf = L.filter(r => r.stato === 'proposta' && !r.scelta), giro = L.filter(r => S.inCorso(r) && !conf.includes(r)), fatte = L.filter(r => !S.inCorso(r));
+  if (!L.length) return testa + `<section class="card"><div class="empty">${ic('camera', 'big')}<b>Nessuna scansione</b><p>Fotografa un documento: il PC lo legge, propone cartella e nome e lo mette in archivio.</p></div></section>`;
+  const dl = conf.length ? `<datalist id="sn-cart">${S.cartelle().map(c => `<option value="${esc(c)}">`).join('')}</datalist>` : '';
+  return testa + dl
+    + (conf.length ? `<p class="muted small">${conf.length === 1 ? '1 scansione aspetta' : nf(conf.length) + ' scansioni aspettano'} la tua conferma.</p><div class="ar-rvs">${conf.map(scheda).join('')}</div>` : '')
+    + (giro.length ? `<section class="card ar-nfatti"><div class="card-h"><h2>In arrivo</h2></div>${giro.map(riga).join('')}</section>` : '')
+    + (fatte.length ? `<section class="card ar-nfatti"><div class="card-h"><h2>In archivio</h2></div>${fatte.slice(0, quante).map(fatta).join('')}${fatte.length > quante ? `<div class="btns sn-altre"><button class="btn sm ghost" data-act="sn-altre">Mostra altre (${nf(fatte.length - quante)})</button></div>` : ''}</section>` : '');
+}
+const quando = r => 'Scansione del ' + dataOra(r.quando) + (r.pagine ? ' · ' + (r.pagine === 1 ? '1 pagina' : nf(r.pagine) + ' pagine') : '');
+const sbaglio = r => (r.errore ? `<span class="t-bad small">${esc(r.errore)}</span>` : '');
+const vedi = r => r.senzaCopia ? '' : `<button class="btn sm" data-act="sn-vedi" data-id="${esc(r.id)}">${ic('file-text')}Vedi</button>`;
+const via = r => `<button class="iconbtn sm" data-act="sn-togli" data-id="${esc(r.id)}" aria-label="Togli la scansione">${ic('x')}</button>`;
+
+function scheda(r) {
+  const p = r.proposta || {}, b = bozze.get(r.id) || {}, cart = b.cartella ?? p.cartella ?? '', nome = b.nome ?? p.nome ?? '';
+  const altre = [p.cartella, ...(p.altre || [])].filter((c, i, a) => c && c !== cart && a.indexOf(c) === i), k = esc(r.id);
+  return `<div class="card ar-rv ar-nuovo"><div class="ar-prop"><div class="ar-ntesta"><span class="eyebrow">${esc(quando(r))}</span><span class="chip warn">Da confermare</span></div>
+  ${p.motivo ? `<span class="muted small">${esc(p.motivo[0].toUpperCase() + p.motivo.slice(1))}</span>` : ''}${sbaglio(r)}
+  <div class="ar-form"><label class="ar-f2"><span>Cartella dell'archivio</span><input id="snc-${k}" list="sn-cart" data-act="sn-campo" data-id="${k}" data-k="cartella" value="${esc(cart)}" placeholder="Scrivi una parola e scegli la cartella" autocomplete="off"></label>
+  ${altre.length ? `<div class="ar-f2 ar-naltre"><span class="muted small">Oppure:</span>${altre.map(c => `<button type="button" class="btn sm ghost" data-act="sn-cart" data-id="${k}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
+  <label class="ar-f2"><span>Nome del file</span><input id="snn-${k}" data-act="sn-campo" data-id="${k}" data-k="nome" value="${esc(nome)}" autocomplete="off"></label></div>
+  <div class="btns"><button class="btn sm primary" data-act="sn-ok" data-id="${k}">${ic('check')}Metti in archivio</button>${vedi(r)}<span class="sp"></span>${via(r)}</div></div></div>`;
+}
+function riga(r) {
+  const [i, t] = r.scelta ? ['refresh-cw', 'Confermata: il PC la mette in archivio come «' + r.scelta.nome + '»'] : PASSO[r.stato] || ['refresh-cw', ''];
+  return `<div class="ar-nriga"><div><b>${esc(quando(r))}</b><span class="muted small">${ic(i)} ${esc(t)}</span>${sbaglio(r)}</div><span class="btns">${vedi(r)}${r.scelta ? '' : via(r)}</span></div>`;
+}
+function fatta(r) {
+  const t = r.stato === 'gia' ? ['C\'era già in archivio', r.dove] : r.stato === 'aparte' ? ['Rimasta in Download sul PC', 'Il PC non riesce a proporla: il file è «' + (r.nomeFile || '') + '»'] : [r.nome, r.dove];
+  const azione = r.stato !== 'archiviata' ? via(r) : r.annulla ? '<span class="chip">Annullo sul PC…</span>' : `<button class="btn sm" data-act="sn-annulla" data-id="${esc(r.id)}">Annulla</button>`;
+  return `<div class="ar-nriga"><div><b>${esc(t[0] || '')}</b><span class="muted small">${esc(t[1] || '')} · ${esc(quando(r))}</span>${sbaglio(r)}</div>${azione}</div>`;
+}
+
+export function campo(t) { const b = bozze.get(t.dataset.id) || {}; b[t.dataset.k] = t.value; bozze.set(t.dataset.id, b); }
+
+/* ---------------- fotografare ---------------- */
+async function salva({ bytes, pagine }) {
+  await S.aggiungi(bytes, pagine); foto = [];
+  toast('Scansione salvata: la mando al PC'); vaiAllaPagina();
+}
+function vaiAllaPagina() {
+  UI.area = 'archivio'; UI.tab = 'archivio'; UI.sub.archivio = 'scansioni'; UI.detail = null; ridisegna(); window.scrollTo(0, 0);
+}
+/* la scansione dello scanner non si butta mai: se l'app non riesce a tenerla resta nei Documenti del telefono */
+async function daScanner(r) {
+  try { await salva(r); }
+  catch (e) { await salvaFile(`Scansione ${Date.now()}.pdf`, new Blob([r.bytes], { type: 'application/pdf' })); toast(e.message + ' Il PDF è nei Documenti del telefono.', 'err'); }
+}
+async function nuova() {
+  const no = S.impedimento(); if (no) return toast(no, 'err');
+  if (scannerTelefono()) {
+    let r, partito = true;
+    try { r = await scansiona(); } catch (e) { partito = false; console.warn('scanner', e); toast('Lo scanner del telefono non è partito: usa la fotocamera', 'err'); }
+    if (partito) { if (r) { closeSheet(); await daScanner(r); } return; }
+  }
+  foto = []; foglio();
+}
+/* senza scanner (sito, telefono con l'app vecchia): una foto per pagina, poi diventano un PDF */
+function foglio() {
+  const el = openSheet('Scansiona un documento', '<div id="snFogli"></div>', { onClose: () => { foto = []; } });
+  el.onchange = async e => {
+    const t = e.target; if (t.type !== 'file') return; const F = [...t.files]; t.value = '';
+    disegnaFogli(true); let pdf = 0;
+    for (const f of F) {
+      try {
+        if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { await S.aggiungi(new Uint8Array(await f.arrayBuffer())); pdf++; }
+        else foto.push(await paginaDaFoto(f));
+      } catch (err) { console.warn(err); toast(/MB|telefono|azienda/.test(err.message) ? err.message : 'Non riesco a leggere questa foto', 'err'); }
+    }
+    if (pdf && !foto.length) { closeSheet(); vaiAllaPagina(); }
+    if (pdf) toast(pdf === 1 ? 'Documento salvato: lo mando al PC' : pdf + ' documenti salvati: li mando al PC');
+    disegnaFogli();
+  };
+  disegnaFogli();
+}
+function disegnaFogli(carico) {
+  const el = document.getElementById('snFogli'); if (!el) return;
+  const scatta = `<label class="btn${foto.length ? '' : ' primary'}">${ic('camera')}${foto.length ? 'Altra pagina' : 'Fotografa'}<input type="file" accept="image/*" capture="environment" hidden></label>`;
+  el.innerHTML = `<p class="muted">${foto.length ? (foto.length === 1 ? '1 pagina pronta.' : nf(foto.length) + ' pagine pronte.') : 'Metti il foglio su un piano, con buona luce, e riempi l\'inquadratura.'}</p>${carico ? '<div class="loading"><span class="spinner"></span>Preparo la foto…</div>' : ''}
+  <div class="btns">${scatta}${foto.length ? '' : `<label class="btn">${ic('paperclip')}Scegli un file<input type="file" accept="image/*,application/pdf,.pdf" multiple hidden></label>`}${foto.length ? `<button class="btn ghost" data-act="sn-rifai">Togli l'ultima</button><button class="btn primary" data-act="sn-fatto"${carico ? ' disabled' : ''}>${ic('check')}Fatto</button>` : ''}</div>`;
+}
+// Android ha chiuso l'app con lo scanner aperto: alla riapertura si aspettano i dati e il collegamento, poi si salva
+allaRiapertura(async r => {
+  for (let i = 0; i < 60 && (!UI.loaded || S.impedimento()); i++) await new Promise(ok => setTimeout(ok, 1000));
+  return daScanner(r);
+});
+
+export async function snAct(a, b, d) {
+  const r = S.tutte().find(x => x.id === d.id);
+  switch (a) {
+    case 'sn-nuova': return nuova();
+    case 'sn-rifai': foto.pop(); return disegnaFogli();
+    case 'sn-fatto': {
+      if (!foto.length) return; b.disabled = true;
+      try { const x = { bytes: pdfDaFoto(foto), pagine: foto.length }; await salva(x); closeSheet(); } catch (e) { toast(e.message, 'err'); if (b.isConnected) b.disabled = false; }
+      return;
+    }
+    case 'sn-altre': quante += PER_VOLTA; return ridisegna();
+    case 'sn-cart': { const x = bozze.get(d.id) || {}; x.cartella = d.v; bozze.set(d.id, x); return ridisegna(); }
+    case 'sn-ok': {
+      if (!r) return; const x = bozze.get(d.id) || {}, p = r.proposta || {}, cartella = (x.cartella ?? p.cartella ?? '').trim(), nome = (x.nome ?? p.nome ?? '').trim();
+      if (!cartella) return toast('Scegli prima la cartella', 'err');
+      if (S.cartelle().length && !S.cartelle().includes(cartella) && cartella !== p.cartella && !(p.altre || []).includes(cartella)) return toast('Questa cartella non c\'è: scegline una dall\'elenco', 'err');
+      if (!nome) return toast('Scrivi il nome del file', 'err');
+      await S.conferma(r.id, cartella, nome); bozze.delete(r.id); toast('Confermata: la mette in archivio il PC'); return ridisegna();
+    }
+    case 'sn-annulla': return r && arm(b, 'Rimetti in Download', async () => { await S.annulla(r.id); toast('Il PC la toglie dall\'archivio'); ridisegna(); });
+    case 'sn-togli': return r && arm(b, ['sulpc', 'proposta'].includes(r.stato) ? 'Togli: il file resta in Download' : S.inCorso(r) ? 'Elimina la scansione' : 'Togli dall\'elenco', async () => { await S.togli(r.id); bozze.delete(r.id); ridisegna(); });
+    case 'sn-vedi': {
+      if (!r) return; const el = openSheet('Scansione', '<div class="loading"><span class="spinner"></span>Apro…</div>', { wide: true });
+      try { const A = await import('../allegati.js'); await A.mostra({ id: S.fileDi(r), nome: (r.proposta && r.proposta.nome) || 'Scansione.pdf', tipo: 'application/pdf' }, el); }
+      catch (e) { el.innerHTML = `<div class="note-box bad">${ic('triangle-alert')}<span>${esc(e.message)}</span></div>`; }
+    }
+  }
+}

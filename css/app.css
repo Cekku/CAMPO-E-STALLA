@@ -1427,6 +1427,20 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border-ra
 .btn.ar-ok { background: var(--ok); border-color: var(--ok); color: var(--bg); }
 .ar-rv { padding: 14px 16px; }
 .ar-rvs { display: flex; flex-direction: column; gap: 10px; }
+/* scansioni dal telefono */
+.sn-reg { width: 100%; justify-content: center; margin: 0 0 12px; min-height: 48px; }
+.sn-altre { padding: 10px 16px; }
+.ar-nriga > .btns { flex: none; }
+/* file nuovi */
+.ar-ntesta { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ar-ntesta .eyebrow { overflow-wrap: anywhere; min-width: 0; text-transform: none; }
+.ar-naltre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ar-naltre .btn { height: auto; min-height: 34px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.ar-nfatti, .ar-ndet { margin-top: 14px; }
+.ar-nriga { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.ar-nriga > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.ar-ndet summary { padding: 12px 16px; cursor: pointer; font-weight: 600; font-size: 14px; }
+.ar-ndet > p { padding: 0 16px 10px; }
 .ar-dl { margin: 0; display: flex; flex-direction: column; }
 .ar-dl > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .ar-dl dt { color: var(--muted); font-size: 13px; }

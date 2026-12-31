@@ -1,10 +1,11 @@
 // Ogni pulsante ha la sua azione (fase 7, 22/12/2026): i data-act scritti nelle pagine devono trovare chi li gestisce in js/app/.
 // Prima lo switch di app.js ignorava in silenzio un nome sbagliato: il pulsante non faceva niente e nessuno se ne accorgeva.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { t, sezione, fine } from './aiuto.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const RADICE = pathToFileURL(ROOT).href;      // su Windows import() vuole file://, non C:\\
 
 // pagina finta: i moduli di js/app/ si mettono in ascolto appena si caricano
 const ascolti = [];
@@ -14,11 +15,11 @@ globalThis.document = { body: nodo(), documentElement: nodo(), head: nodo(), que
 globalThis.MutationObserver = class { observe() { } }; globalThis.ResizeObserver = undefined;
 globalThis.location ??= { hash: '', search: '', hostname: 'prova', protocol: 'https:' };
 
-const { haAzione, gestorePagina } = await import(ROOT + '/js/app/clic.js');
-await import(ROOT + '/js/app/caselle.js');
-const { AZIONI_PAGINE } = await import(ROOT + '/js/app/azioni-pagine.js'), { AZIONI_REGISTRO } = await import(ROOT + '/js/app/azioni-registro.js');
-const { AZIONI_MAPPA } = await import(ROOT + '/js/app/azioni-mappa.js'), { AZIONI_AZIENDA } = await import(ROOT + '/js/app/azioni-azienda.js');
-const { MENU, permessa } = await import(ROOT + '/js/app/menu.js'), { VIEWS, TITLES, TAB_OF } = await import(ROOT + '/js/app/pagine.js');
+const { haAzione, gestorePagina } = await import(RADICE + '/js/app/clic.js');
+await import(RADICE + '/js/app/caselle.js');
+const { AZIONI_PAGINE } = await import(RADICE + '/js/app/azioni-pagine.js'), { AZIONI_REGISTRO } = await import(RADICE + '/js/app/azioni-registro.js');
+const { AZIONI_MAPPA } = await import(RADICE + '/js/app/azioni-mappa.js'), { AZIONI_AZIENDA } = await import(RADICE + '/js/app/azioni-azienda.js');
+const { MENU, permessa } = await import(RADICE + '/js/app/menu.js'), { VIEWS, TITLES, TAB_OF } = await import(RADICE + '/js/app/pagine.js');
 
 const file = d => readdirSync(d).flatMap(n => { const p = path.join(d, n); return statSync(p).isDirectory() ? file(p) : p.endsWith('.js') ? [p] : []; });
 const testi = [...file(path.join(ROOT, 'js')), path.join(ROOT, 'index.html')].map(p => [path.relative(ROOT, p).replaceAll('\\', '/'), readFileSync(p, 'utf8')]);
