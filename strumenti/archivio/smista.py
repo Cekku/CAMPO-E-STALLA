@@ -30,6 +30,7 @@ import nomi as N
 DIM = 65536
 VICINI = 10
 ACCORDO, SOMIGLIANZA = .99, .4            # soglie tarate sul 2025 e provate sul 2026 (29/12/2026)
+TITOLO = 4                                # quanto conta in più un documento con lo stesso titolo
 ANNO = '<ANNO>'
 RICEVUTE = '03 FATTURE/<ANNO>/RICEVUTE'
 EMESSE = {'03 FATTURE/<ANNO>/EMESSE': '06', '03 FATTURE/<ANNO>/EMESSE/AUTOFATTURE': '03',
@@ -212,6 +213,36 @@ class Modello:
         testi = [t or '' for _, t in righe]
         self._nomi(zip(self.rel, cl, testi))
         self.impara = I.Impara(self.rel, testi, nostri)
+        self.tipi = [p['tipo'] for p in self.impara.p]
+        n = collections.Counter(x for x in self.tipi if x)
+        self.titoli = sorted((x for x, k in n.items() if k >= 3 and len(x) >= 3 and x not in self.impara.chi and not re.match('Bonific|Contabil', x)), key=len, reverse=True)
+        # cartelle con l'anno: o l'anno è quello del documento (fatture), o è quello della pratica e dentro ci stanno date diverse
+        pari = collections.defaultdict(list)
+        for r, c, p in zip(self.rel, cl, self.impara.p):
+            a = re.search(r'(?:^|[\\/])(20\d\d)[\\/]', r)
+            if ANNO in c and a and p['data']:
+                pari[c].append(p['data'][:4] == a[1])
+        self.pratica = {c for c, v in pari.items() if len(v) >= 3 and sum(v) < .7 * len(v)}
+
+    def titolo(self, testo):
+        """Il tipo di documento scritto in testa al foglio, fra quelli già usati nell'archivio"""
+        t = re.sub(r'(?i)documento di trasporto|\bd\. ?d\. ?t\b\.?', 'DDT', testo[:700])
+        t = ' ' + re.sub(r'\W+', ' ', t.lower()) + ' '
+        return next((x for x in self.titoli if ' ' + re.sub(r'\W+', ' ', x.lower()).strip() + ' ' in t), None)
+
+    def con_anno(self, c, anno, vicini):
+        """Mette l'anno nella cartella: quello del documento, o quello della pratica dei documenti più simili"""
+        if ANNO not in c:
+            return c
+        if c in self.pratica:
+            v = collections.Counter()
+            for j, s in vicini:
+                r = self.rel[j].replace('\\', '/').rpartition('/')[0]
+                if classe(r + '/x') == c:
+                    v[r] += s ** 4
+            if v:
+                return v.most_common(1)[0][0]
+        return c.replace(ANNO, str(anno)) if anno else None
 
     def _nomi(self, righe):
         cont = collections.defaultdict(collections.Counter)
@@ -266,6 +297,14 @@ class Modello:
         if voti.sum() <= 0:
             return None, 0.0, 0.0, [], []
         p = int(voti.argmax())
+        certa = self.classi[p] in SERIE and voti[p] >= ACCORDO * voti.sum()
+        tit = None if certa and nome_serie(self, self.classi[p], testo) else self.titolo(testo)
+        if tit:                                  # in testa c'è scritto che cos'è: contano di più i documenti dello stesso tipo
+            forza = forza * np.array([TITOLO if self.tipi[j] == tit else 1 for j in t])
+            o = np.argsort(-forza)
+            t, forza = t[o], forza[o]
+            voti = np.bincount(self.y[t[:VICINI]], forza[:VICINI], len(self.classi))
+            p = int(voti.argmax())
         larghi = np.bincount(self.y[t[:25]], forza[:25], len(self.classi))
         altre = [self.classi[int(i)] for i in np.argsort(-larghi)[:4] if larghi[i] > 0 and i != p][:3]
         vicino = float(max(s[j] for j in t[:VICINI] if self.y[j] == p))
@@ -278,7 +317,7 @@ class Modello:
                 cl = giusta
         stessi = [int(j) for j in t if self.classi[self.y[j]] == cl][:12]
         vicini = sorted({*stessi, *map(int, t[:12])}, key=lambda j: -s[j])
-        return cl, float(voti[p] / voti.sum()), vicino, altre, [(j, float(s[j]) * (1 if self.classi[self.y[j]] == cl else .7)) for j in vicini]
+        return cl, min(float(voti[p] / voti.sum()), .98 if tit else 1), vicino, altre, [(j, float(s[j]) * (1 if self.classi[self.y[j]] == cl else .7)) for j in vicini]
 
 
 # ---------------------------------------------------------------- nomi
@@ -410,18 +449,40 @@ def proposta(m, r, persone=(), az=()):
         chi = c['persona'] if (c['area'] or '').startswith('05') and c['persona'] else c['controparte']
         base = N.componi(c['data_doc'], c['anno'], c['tipo'], chi, c['descrizione'], est) or os.path.splitext(nome)[0]
         x = m.impara.nome(t, vicini, cl, c['data_doc']) if len(t) >= 50 else {}
+        anno = int((x.get('data') or c['data_doc'] or '0')[:4]) or c['anno']           # per la cartella basta l'anno più probabile
+        vuota = bool(x.get('data')) and not x['data_certa'] and data_debole(t, x['data'], r.get('metodo'), nome)
+        if vuota:
+            x['data'] = None
         base = imparato(x, c['tipo']) or base
-        data, sicuro = x.get('data') or c['data_doc'], False
+        data, sicuro = x.get('data') or (None if vuota else c['data_doc']), False
         v = nome_serie(m, VISURE, t)             # una visura si legge bene anche quando va in un'altra cartella (una pratica)
         if v:
             base, data = v[:2]
-        anno = int(data[:4]) if data else c['anno']
+            vuota, anno = False, int(data[:4])
         motivo = 'non è fra i documenti che riconosco con certezza' if cl else 'non riesco a leggerne il contenuto'
         if certa:
             motivo = 'la cartella è chiara, ma il nome va controllato'
-    metti = lambda k: k.replace(ANNO, str(anno)) if anno else None if ANNO in k else k
+        if vuota:
+            motivo += '; la data non si legge: scrivila tu'
+    metti = lambda k: m.con_anno(k, anno, vicini)
     return {'cartella': metti(cl) if cl else None, 'altre': [x for x in map(metti, altre) if x], 'nome': pulisci(base) + est,
             'data': data, 'sicuro': bool(sicuro and certa and anno), 'motivo': motivo, 'accordo': round(acc, 3)}
+
+
+FORTE = re.compile(r"(?i)(?:data (?:del |di )?(?:documento|fattura|emissione|rilascio|stampa)|emess[oa] il|rilasciat[oa] il|\b[a-zà-ù']{4,},? l[iì]'?|(?-i:\b[A-Z][\w']{3,}),)\W*$")
+
+
+def data_debole(t, data, metodo, nome=''):
+    """Una data che le parole vicine imparate non confermano: meglio vuota che sbagliata. Contato su 800 documenti: con un "del" o
+    "in data" davanti è giusta una volta su tre (è spesso quella di un altro documento citato); la prima data senza etichetta di
+    una scansione è giusta 7 volte su 10, e si tiene."""
+    if str(C.data_dal_nome(nome) or '')[:len(data)] == data:         # l'ha scritta chi ha dato il nome al file
+        return False
+    mie = [(i, e) for i, d, e in C.trova_date(t) if str(d)[:len(data)] == data]
+    if any(FORTE.search(t[max(0, i - 40):i]) for i, _ in mie):       # "Data documento", "Emesso il", "Udine, lì"
+        return False
+    et = [e for _, e in mie]
+    return not et or any(et) or not (metodo or '').startswith('ocr')
 
 
 LUNGO = 120
@@ -484,6 +545,7 @@ def calcola():
         for rel in arch.values():
             c, _, n = rel.replace('\\', '/').rpartition('/')
             occupati[c.lower()].add(n.lower())
+        fatte = {}
         for i, r in nuovi.items():
             x = testi.get(i)
             try:
@@ -496,12 +558,69 @@ def calcola():
             # stesso nome già in quella cartella (magari con un altro formato): la scelta è di Marco
             if p['cartella'] and p['nome'].lower() in occupati.get(p['cartella'].lower(), ()):
                 p.update(sicuro=False, motivo='in quella cartella c\'è già un documento con questo nome: guarda se è lo stesso')
+            fatte[i] = p
+        # il confronto si fa alla fine: serve il nome proposto di tutti
+        simili = Simili({i: (testi[i]['testo'] if i in testi else '') or '' for i in [*arch, *nuovi]},
+                        {**{i: os.path.basename(rel.replace('\\', '/')) for i, rel in arch.items()}, **{i: p['nome'] for i, p in fatte.items()}})
+        for i, p in fatte.items():
+            r = nuovi[i]
+            s = simili.di(i)
+            if s:                                   # scansione e originale digitale dello stesso foglio, o già archiviato
+                dove = arch[s].replace('\\', '/') if s in arch else nuovi[s]['percorso']
+                p['simile'] = {'nome': re.split(r'[\\/]', dove)[-1], 'dove': re.sub(r'[\\/][^\\/]*$', '', dove), 'archivio': s in arch}
+                p.update(sicuro=False, motivo=f"potrebbe essere lo stesso documento di «{p['simile']['nome']}», " + ('già in archivio' if s in arch else 'fra i file arrivati'))
             out.append({'impronta': i, 'percorso': r['percorso'], 'arrivato': r['modificato'], **p})
     db.close()
     out.sort(key=lambda p: (not p['sicuro'], -p['arrivato']))
     _scrivi(_proposte_f(), {'quando': A.adesso(), 'gia': gia, 'proposte': out})
     print(f"Proposte: {len(out)} ({sum(p['sicuro'] for p in out)} sicure), già in archivio {len(gia)}, {time.time() - t0:.0f} s")
     return len(out)
+
+
+class Simili:
+    """Lo stesso foglio arrivato due volte (scansione e originale digitale, copia firmata). I soli numeri in comune ingannano: le visure
+    di due comproprietari o due fatture dello stesso fornitore ne hanno tanti uguali. Servono anche lo stesso tipo e la stessa ditta
+    nel nome, nessun numero o data in contrasto e un testo che si somigli."""
+    PARTE, PAROLE, RARO = .5, .4, 3              # numeri rari in comune, parole in comune, in quanti documenti un numero è ancora raro
+
+    def __init__(self, testi, nomi):
+        """nomi: {impronta: nome del file in archivio, o nome proposto}"""
+        self.testi = testi
+        self.nomi = {i: I.parti(os.path.splitext(n)[0]) for i, n in nomi.items() if n}
+        self.num = {i: {_solo_cifre(x) for x in re.findall(r'\d[\d./,-]{2,}\d', t[:12000])} - {''} for i, t in testi.items()}
+        self.dove = collections.defaultdict(list)
+        for i, s in self.num.items():
+            for x in s:
+                self.dove[x].append(i)
+
+    def _rari(self, i):
+        return {x for x in self.num.get(i, ()) if len(self.dove[x]) <= self.RARO}
+
+    def _parole(self, i):
+        return set(re.findall(r'\w{3,}', self.testi[i][:12000].lower()))
+
+    def _nome(self, i, j):
+        p, q = self.nomi.get(i), self.nomi.get(j)
+        if not p or not q or not p['tipo'] or not p['chi']:
+            return False
+        a, b = ([re.sub(r'\W', '', x[k] or '').lower() for k in ('tipo', 'chi', 'num', 'data')] for x in (p, q))
+        return a[:2] == b[:2] and all(not x or not y or x.startswith(y) or y.startswith(x) for x, y in zip(a[2:], b[2:]))
+
+    def di(self, i):
+        rari = self._rari(i)
+        c = collections.Counter(j for x in rari for j in self.dove[x] if j != i)
+        ok = []
+        for j, n in c.items():
+            if n >= self.PARTE * min(len(rari), len(self._rari(j))) and self._nome(i, j):
+                p, q = self._parole(i), self._parole(j)
+                if len(p & q) >= self.PAROLE * len(p | q):
+                    ok.append((n, j))
+        return max(ok)[1] if ok else None
+
+
+def _solo_cifre(x):
+    x = re.sub(r'\D', '', x)
+    return x if len(x) >= 4 and not re.fullmatch(r'(?:19|20)\d\d', x) else ''
 
 
 def _finito(r, adesso):
@@ -534,7 +653,7 @@ def elenco():
                  saltato=p['impronta'] in saltati) for p in d['proposte'] if os.path.isfile(p['percorso'])]
     d['proposte'] = vivi
     d['gia'] = [dict(g, nome_file=os.path.basename(g['percorso'])) for g in d['gia'] if os.path.isfile(g['percorso'])]
-    return {**d, 'in_corso': in_corso(), 'cartelle': _cartelle(princ), 'fatti': fatti(30)}
+    return {**d, 'in_corso': in_corso(), 'cartelle': _cartelle(princ), 'fatti': fatti(30), 'conteggio': conteggio()}
 
 
 def in_corso():
@@ -585,6 +704,25 @@ def fatti(n=30):
     # (e non si può annullare uno spostamento se poi il file è stato portato altrove)
     out = [r for r in out if r['annullato'] or os.path.lexists(r['a'])]
     return out[::-1][:n]
+
+
+def conteggio():
+    """Per ogni mese: quanti documenti archiviati dalle proposte, e in quanti cartella e nome erano già giusti. Solo numeri."""
+    out = {}
+    for r in fatti(10 ** 6):
+        p = r.get('proposta') or {}
+        if r['annullato'] or not p.get('nome'):
+            continue
+        tipo = 'scansioni' if os.path.basename(r['da']).startswith('Scansione ') else 'file'
+        c = out.setdefault(str(r['quando'])[:7], {}).setdefault(tipo, {'n': 0, 'cartella': 0, 'nome': 0, 'tutto': 0})
+        pari = lambda a: a.replace('\\', '/').strip('/').lower()
+        cart = pari(os.path.dirname(r['a'])).endswith('/' + pari(p.get('cartella') or '?'))
+        nome = os.path.basename(r['a']).lower() == p['nome'].lower()
+        c['n'] += 1
+        c['cartella'] += cart
+        c['nome'] += nome
+        c['tutto'] += cart and nome
+    return out
 
 
 def _segna(r):
@@ -707,8 +845,9 @@ def sposta(corpo):
             raise Rifiuto('questo documento è già in archivio: ' + os.path.relpath(doppio, princ))
         prima = os.stat(da).st_mtime
         nuova = [c for c in (cart, os.path.dirname(cart)) if not os.path.isdir(c)]
+        app = corpo.get('proposta') if isinstance(corpo.get('proposta'), dict) else {}      # la proposta mostrata a Marco, se l'app l'ha migliorata
         riga = {'id': uuid.uuid4().hex[:12], 'quando': A.adesso(), 'impronta': p['impronta'], 'da': da, 'a': a,
-                'modificato': prima, 'nuove': nuova, 'proposta': {'cartella': p['cartella'], 'nome': p['nome'], 'sicuro': p['sicuro']}}
+                'modificato': prima, 'nuove': nuova, 'proposta': {'cartella': p['cartella'], 'nome': str(app.get('nome') or p['nome'])[:200], 'sicuro': p['sicuro']}}
         try:
             _segna(riga)                        # prima la riga, poi il file: uno spostamento non resta mai senza traccia
         except OSError:

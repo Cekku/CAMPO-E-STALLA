@@ -132,6 +132,17 @@ DATA_TXT = re.compile(r'\b(\d{1,2})\s+(' + '|'.join(MESI) + r')\s+(\d{4})\b', re
 ETICHETTE_DATA = re.compile(r'(?i)(data (del )?documento|data fattura|data emissione|data:?|\bdel\b|emess[oa] il|in data|lì|li,|udine,|povoletto,)\s*$')
 
 
+# la data di una legge citata ("Decreto Legislativo 2 febbraio 2021, n. 32") non è mai quella del documento
+DI_LEGGE = re.compile(r"(?:\bdecret[oi][ -]?(?:legislativ[oi]|legge|ministeriale|del presidente[\w .']{0,40})|\blegg[ei](?: regionale| provinciale| costituzionale)?"
+                      r"|\bregolament[oi] (?:\(?(?:ue|ce|cee|ce/ue)\)?|delegato|di esecuzione)|\bdirettiva|\bd\. ?lgs\.?|\bdlgs|\bd\. ?p\. ?r\.?|\bdpr|\bd\. ?p\. ?c\. ?m\.?|\bdpcm"
+                      r"|\bd\. ?m\.|\bd\. ?l\.|\bl\. ?r\.|(?<![\w.])(?<!r\. )l\.)[\s,]*(?:n[.°ºr]*\s*)?(?:\d{1,4}(?:/\d{2,4})?)?[\s,]*(?:del(?:l['’])?|in data|dd\.?)?\s*$", re.I)
+
+
+def di_legge(testo, i):
+    """La data che comincia al punto i è quella di una legge?"""
+    return bool(DI_LEGGE.search(testo[max(0, i - 90):i]))
+
+
 def _data(g, m, a):
     try:
         a = int(a); a = a + 2000 if a < 100 and a <= OGGI.year % 100 + 1 else (a + 1900 if a < 100 else a)
@@ -150,7 +161,7 @@ def trova_date(testo):
                      (DATA_TXT, lambda m: _data(m[1], MESI[m[2].lower()], m[3]))):
         for m in rx.finditer(testo):
             d = conv(m)
-            if d:
+            if d and not di_legge(testo, m.start()):
                 prima = testo[max(0, m.start() - 30):m.start()]
                 out.append((m.start(), d, bool(ETICHETTE_DATA.search(prima))))
     return sorted(out)
