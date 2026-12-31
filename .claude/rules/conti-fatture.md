@@ -1,6 +1,7 @@
 ---
 paths:
   - "js/conti/fatture-parse.js"
+  - "js/conti/addebiti-parse.js"
   - "js/conti/regole.js"
   - "js/conti/preventivi.js"
   - "js/conti/originali.js"
@@ -80,3 +81,12 @@ Chiesto da Marco: rivedere i documenti caricati (per esempio il bilancino), trov
 - **Visualizzazione con "Data" su una riga a parte** (`leggiFatturaPdf`): "Data / documento" su due righe, valori due righe sotto, `% IVA` staccati, "M odalità pagamento" spezzato, descrizione vicina al codice. I valori si cercano nella riga con `TDnn`; il confine fra codice e descrizione, solo in questa variante (`staccata`), si ricava dalle righe senza codice; pesate, "Tipo dato" e "Rif." restano fuori dalla descrizione.
 - **Fattura senza IVA nella stampa del gestionale** (`leggiGamma`): al posto dell'aliquota c'è un codice maggiore di 100 (375) e al posto dell'imposta la norma ("Art. 74 c."): aliquota 0, natura "Art. 74", IVA 0.
 - Le fatture già inserite a mano hanno la stessa chiave (`idFattura`) e il controllo OK: `salvaFatture` le conta come doppie e non le tocca (prova in `lettori-fatture.test.mjs`). Confronto su tutti i PDF di fatture dell'archivio: cambiano solo quelli di queste varianti.
+
+### Fatture e note di addebito stampate da chi le emette (1.113.0, 31/12/2026)
+
+- `addebiti-parse.js` legge dal **testo riga per riga** (non dalle posizioni): vale per i PDF con il testo e per le scansioni. Due formati: azienda sanitaria (sezionale "Fuori Campo") e associazione allevatori (`[ND-..]` note, `[FT-..]` fatture). `leggiAddebiti(pagine, pivaDi)` divide più note nello stesso PDF e unisce le pagine della stessa. Chiama lei `completa()` e poi boccia chi non ha il totale scritto (senza riepilogo `completa()` si accontenterebbe delle righe).
+- Numero sempre con la serie fra parentesi quadre ("77/ND-09"): la stessa nota è stampata anche come "77 / 2025". La P.IVA dell'associazione sul documento non c'è: `pivaDi` (importa.js) la prende dalle fatture già caricate, altrimenti il controllo non torna.
+- `fuoriPortale: true` sulle note escluse dalla fattura elettronica: `confronta` non le mette fra quelle "non nell'elenco" e `fuoriElenco` non le manda nei dubbi quando l'importo è uguale a un'altra.
+- Scansioni (`leggiDocumento`, PDF senza testo): prima il testo già letto dall'archivio (`testoIntero` per impronta), dopo l'estratto conto la lettura ottica. `ocrPagine` ricorda il risultato per lo stesso file, così due lettori non lo leggono due volte.
+- Regole legate a chi emette, in cima a `REGOLE_PREDEFINITE`: NITRATO in un'analisi dell'acqua non è un concime, la vidimazione dei documenti dei rifiuti non è uno smaltimento. `prove/totali/conti.json` rifatto solo per queste.
+- Restano da leggere: avvisi di parcella (non sono fatture), PDF con fattura e nota di credito insieme, un acconto con i caratteri codificati, un conteggio scansionato di più fatture.

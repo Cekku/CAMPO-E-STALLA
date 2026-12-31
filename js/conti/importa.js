@@ -9,6 +9,7 @@ import { leggiPdf, testoPagina } from './pdftext.js';
 import { tipoPaghe, leggiCedolini, leggiBilancinoPaghe } from './paghe-parse.js';
 import { pareBonifico, leggiBonifici } from './bonifici-parse.js';
 import { pareEffetti, leggiEffetti } from './effetti-parse.js';
+import { pareAddebito, leggiAddebiti } from './addebiti-parse.js';
 import { pareEstratto, pareSportello } from './banca.js';
 import { unzip } from './zip.js';
 import { leggiXlsx, serialeAData, colLett } from './xlsx.js';
@@ -18,7 +19,7 @@ import { CE, SP, CESPITI } from './schema.js';
 import { DATI } from './analisi.js';
 import { trovaElenco } from './elenco.js';
 import { venditaSbagliata, riferimenti, unisciBanca } from './sistema.js';
-import { segna } from './originali.js';
+import { segna, impronta } from './originali.js';
 import { MESI_NOMI } from '../util.js';
 
 export { idFattura };
@@ -48,8 +49,12 @@ export async function leggiDocumento(nome, bytes, out = []) {
       if (vuoto) {
         // bilancino "disegnato": le lettere sono forme, si riconoscono confrontandole con l'alfabeto
         try { const b = await leggiBilancino(bytes, cfg().contiUtente || {}); if (b.dati.conti.length) { out.push({ tipo: 'bilancino', nome, anno: b.anno, ditta: b.ditta, perRiga: b.perRiga, conti: b.conti, controlli: b.controlli, dati: snellisci(b.dati), ocr: true }); return out; } } catch (e) { console.warn(e); }
+        // scansione già letta dall'archivio del PC: il suo testo basta per le note di addebito
+        const { testoIntero } = await import('../views/archivio-dati.js');
+        if (addebiti(nome, [await testoIntero(await impronta(bytes))], out)) return out;
         // estratto conto scansionato o oscurato: lettura ottica
         try { const r = await esitoEstratto(nome, bytes); if (r.righe.length) { out.push(r); return out; } } catch (e) { console.warn(e); }
+        try { const { ocrPagine } = await import('./ocr-testo.js'); if (addebiti(nome, (await ocrPagine(bytes)).map(p => righeParole(p.words)), out)) return out; } catch (e) { console.warn(e); }
         out.push({ tipo: 'errore', nome, errore: 'PDF senza testo (probabilmente una scansione) e non riconosciuto. Se è un bilancio carica il file Excel già compilato o inserisci i valori a mano; se è un estratto conto prova "Leggi come estratto conto".', bytes, forza: true }); return out;
       }
       // mutui: piano di ammortamento o certificazione della banca
@@ -58,6 +63,8 @@ export async function leggiDocumento(nome, bytes, out = []) {
       const tp = tipoPaghe(pagine);
       if (tp === 'cedolino') { out.push(esitoCedolini(nome, await leggiCedolini(null, pagine))); return out; }
       if (tp === 'bilancino') { out.push(esitoBilPaghe(nome, await leggiBilancinoPaghe(null, pagine))); return out; }
+      // fatture e note di addebito stampate dal programma di chi le emette
+      if (addebiti(nome, pagine.map(testoPagina), out)) return out;
       // distinta di RiBa pagate: una riga per ogni effetto
       if (pareEffetti(t)) { out.push(await esitoEffetti(nome, null, pagine)); return out; }
       // contabile di bonifico (pagamento di uno stipendio o di altro)
@@ -112,6 +119,15 @@ export async function leggiComeTipo(nome, bytes, tipo) {
   if (tipo === 'bilpaghe') return esitoBilPaghe(nome, await leggiBilancinoPaghe(bytes));
   throw new Error('Tipo non gestito');
 }
+// P.IVA di una ditta dalle fatture già caricate (tutte le parole del nome, una P.IVA sola)
+const parDitta = s => String(s || '').toUpperCase().replace(/\./g, '').split(/[^A-Z0-9]+/).filter(w => w.length >= 3 && w !== 'DEL');
+export const pivaDi = nome => { const p = parDitta(nome); const s = new Set(S.fatture.filter(f => f.piva && f.tipo === 'Acquisto').filter(f => { const q = parDitta(f.controparte); return p.every(w => q.includes(w)); }).map(f => f.piva)); return s.size === 1 ? [...s][0] : ''; };
+function addebiti(nome, testi, out) {
+  testi = testi.filter(Boolean); if (!pareAddebito(testi.join('\n'))) return false;
+  const ff = leggiAddebiti(testi, pivaDi); for (const f of ff) { f.file = nome; out.push({ tipo: 'fattura', nome, f }); } return ff.length > 0;
+}
+// parole della lettura ottica → testo riga per riga
+const righeParole = ws => { const rr = []; for (const w of [...ws].sort((a, b) => a.top + a.bottom - b.top - b.bottom)) { const c = (w.top + w.bottom) / 2, r = rr[rr.length - 1]; if (r && Math.abs(r.c - c) < (w.bottom - w.top) * 0.5) r.w.push(w); else rr.push({ c, w: [w] }); } return rr.map(r => r.w.sort((a, b) => a.x0 - b.x0).map(w => w.text).join(' ')).join('\n'); };
 const mesePer = (m, y) => (m > 12 ? (m === 13 ? 'Tredicesima' : 'Quattordicesima') : MESI_NOMI[m - 1]) + ' ' + y;
 const esitoCedolini = (nome, r) => Object.assign({ tipo: 'cedolini', nome, mesePer: r.mese && r.anno ? mesePer(r.mese, r.anno) : 'mese non letto' }, r);
 const esitoBonifici = async (nome, bon) => { const { righeBonifici } = await import('./paghe.js'); return { tipo: 'bonifici', nome, righe: righeBonifici(bon, nome) }; };
@@ -140,7 +156,7 @@ export function preparaFatture(lette) {
       return {
         id: idFattura(f.chiave), chiave: f.chiave, data: f.data, tipo, controparte, piva, tipoDoc: f.tipoDoc, numero: f.numero,
         imponibile: s * f.imponibile, iva: s * f.iva, totale: s * (f.totale || 0), ...(f.ritenuta ? { ritenuta: s * f.ritenuta } : {}), ...(f.aggiustamento ? { aggiustamento: s * f.aggiustamento } : {}), pagamento: (f.pagamenti[0] || {}).modalita || '', scadenza: scad[scad.length - 1] || null,
-        ...(f.autofattura ? { autofattura: true } : {}), ...(f.imp ? { imp: f.imp } : {}), controllo: f.controllo, file: f.file, fonte: f.fonte, caricata: new Date().toISOString().slice(0, 10),
+        ...(f.autofattura ? { autofattura: true } : {}), ...(f.fuoriPortale ? { fuoriPortale: true } : {}), ...(f.imp ? { imp: f.imp } : {}), controllo: f.controllo, file: f.file, fonte: f.fonte, caricata: new Date().toISOString().slice(0, 10),
         righe: f.righe.map(r => { const c = classificaConMemoria(r.descrizione, controparte, reg, tipo, mem); return { codice: r.codice, descrizione: r.descrizione, categoria: c.categoria, ...(c.auto ? { catAuto: c.auto } : {}), quantita: r.quantita != null ? s * r.quantita : null, um: r.um, prezzo: r.prezzo, sconto: r.sconto, aliquota: r.aliquota, importo: s * (r.importo || 0), ddt: r.ddt }; }),
       };
     }),

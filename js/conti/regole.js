@@ -1,5 +1,27 @@
 // Regole predefinite di classificazione delle righe di fattura (parola chiave, parte del nome della controparte, categoria, tipo)
 export const REGOLE_PREDEFINITE = [
+  // --- legate a chi emette (dalla 1.113.0): analisi dell'acqua e quote dell'associazione allevatori (NITRATO non è un concime), prestazioni
+  // dell'azienda sanitaria (la vidimazione dei documenti dei rifiuti è un diritto, non uno smaltimento) ---
+  ['QUOTA', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['CONTR. ASS', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['CONTR. INT', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['RIDUZIONE UTILIZZO', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['ANALISI', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['AMMONIO', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['CLORO', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['NITRAT', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['NITRIT', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['BATTERI', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['ESCHERICHIA', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['ENTEROCOCCHI', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['CONTA COLONIE', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['CONCENTRAZIONE IONI', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['CONDUTTIVIT', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['DUREZZA', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['OSSIDABILIT', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['TORBIDIT', 'ALLEVATORI', 'Controlli funzionali e anagrafe bovina', 'Acquisto'],
+  ['GUAINE', 'ALLEVATORI', 'Igiene e mungitura', 'Acquisto'],
+  ['', 'ASU FRIULI', 'Spese accessorie e contributi', 'Acquisto'],
   // --- frasi precise (dalla 1.35.1): stanno prima delle parole larghe più sotto (MAIS, SOIA, ORZO, FILTRO, PREMIO…) ---
   // bollette di luce, gas e acqua
   ['MATERIA ENERGIA', '', 'Energia elettrica, acqua e gas', 'Acquisto'],

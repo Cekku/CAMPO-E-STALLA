@@ -14,7 +14,7 @@
 //   { tipo: 'automatico', impronta, docId, nome, tipoDoc, data, stato: 'fatto'|'dubbi'|'nonletto'|'ignorato', msg,
 //     quando, conto?, da?, a?, dubbi?: [righe di movimenti da rivedere] }
 // L'originale resta sul PC: riga "do-<impronta>" con copia: false e il numero del catalogo (si apre dal ponte).
-import { S, bus } from '../state.js';
+import { S, bus, azienda } from '../state.js';
 import * as store from '../store.js';
 import { today } from '../util.js';
 import { r2 } from '../numeri.js';
@@ -53,7 +53,19 @@ const estrattoDaRileggere = r => r.tipoDoc === 'Estratto-conto' && /\.pdf$/i.tes
 // fatture prese per copie fino alla 1.106.3, che guardava solo ditta e importo (o un numero corto nel nome del file) senza leggere il
 // PDF: si rileggono una volta sola, anche quelle collegate alla fattura sbagliata
 const copiaDaRileggere = r => r.stato === 'fatto' && !r.copie && !CONTABILE.test(r.tipoDoc || '') && r.tipoDoc !== 'Estratto-conto' && /^copia (della fattura|di una fattura)\b/.test(r.msg || '');
-export const daRileggere = r => contabileDaRileggere(r) || estrattoDaRileggere(r) || copiaDaRileggere(r);
+// fatture e note di addebito che il lettore di prima della 1.113.0 non riconosceva: si riprovano una volta sola
+const LETTORE_FATTURE = 2, FATTURA = /^(Fattura|Nota-di)/;
+const fatturaDaRileggere = r => r.stato === 'nonletto' && FATTURA.test(r.tipoDoc || '') && (r.lettore || 1) < LETTORE_FATTURE;
+// distinte con RiBa rimaste senza fattura: si riprovano quando arriva una fattura con quell'importo (ogni fattura si prova una volta)
+const euro = v => (+v || 0).toLocaleString('it-IT', { minimumFractionDigits: 2 });
+const SENZA_FATTURA = /\d+ RiBa senza fattura: /;
+function fattureArrivate(r) {
+  if (r.stato === 'ignorato' || !CONTABILE.test(r.tipoDoc || '') || !SENZA_FATTURA.test(r.msg || '')) return [];
+  const imp = new Set([...r.msg.split(SENZA_FATTURA)[1].split(' · ')[0].matchAll(/(\S+) €/g)].map(m => m[1])), viste = new Set(r.provate || []);
+  return S.fatture.filter(f => f.tipo === 'Acquisto' && f.caricata && f.caricata >= r.quando && !(f.pagamentiBanca || []).length && !viste.has(f.id)
+    && imp.has(euro(f.totale))).map(f => f.id);
+}
+export const daRileggere = r => contabileDaRileggere(r) || estrattoDaRileggere(r) || copiaDaRileggere(r) || fatturaDaRileggere(r) || fattureArrivate(r).length > 0;
 
 /** Impronte dei documenti che l'app conosce già (registrazioni, originali, documenti già passati di qui). */
 async function note() {
@@ -61,7 +73,7 @@ async function note() {
   const s = new Set(OR.perFile().map(g => g.imp).filter(Boolean));
   for (const x of S.econfig) { const id = String(x.id); if (id.startsWith('do-')) s.add(id.slice(3)); if (id.startsWith(PRE) && !daRileggere(x)) s.add(id.slice(PRE.length)); if (x.imp) s.add(x.imp); }
   for (const f of S.fatture) for (const p of f.pagamentiBanca || []) if (p.imp) s.add(p.imp);
-  for (const r of records()) if (estrattoDaRileggere(r) || copiaDaRileggere(r)) s.delete(r.impronta); // anche se i suoi movimenti sono già salvati
+  for (const r of records()) if (estrattoDaRileggere(r) || copiaDaRileggere(r) || fatturaDaRileggere(r) || fattureArrivate(r).length) s.delete(r.impronta); // anche se i suoi movimenti sono già salvati
   return s;
 }
 
@@ -115,7 +127,7 @@ function fatturaSimile(f) {
   const sim = S.fatture.filter(g => g.piva && p.includes(g.piva) && Math.abs(Math.abs(+g.totale || 0) - tot) <= 0.05 && g.data && f.data && giorni(g.data, f.data) <= 60);
   const n = numNorm(f.numero), corto = s => String(s || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean).map(x => x.replace(/^0+(?=.)/, ''));
   const uguale = g => { const m = numNorm(g.numero); if (!n || !m || n.replace(/^0+/, '') === m.replace(/^0+/, '')) return true; const a = corto(f.numero), b = corto(g.numero); return g.data === f.data && (a.length === 1 || b.length === 1) && a[0] === b[0]; };
-  return { copia: sim.find(uguale) || null, altra: sim[0] || null, stessoGiorno: sim.find(g => g.data === f.data) || null };
+  return { copia: sim.find(uguale) || null, altra: sim[0] || null, stessoGiorno: sim.find(g => g.data === f.data && !(f.fuoriPortale && g.fuoriPortale)) || null };
 }
 /** L'elenco del portale di quell'anno c'è e la fattura non è fra le sue righe: può essere una versione sostituita. */
 function fuoriElenco(f, propria) {
@@ -133,6 +145,27 @@ function giaCaricata(d, OR) {
     .filter(s => s.p >= 8 && (s.perche.includes('numero') || (s.perche.includes('data') && s.perche.includes('importo')))).sort((a, b) => b.p - a.p);
   if (!sc.length || (sc[1] && sc[1].p >= sc[0].p - 1)) return null;
   return sc[0].f;
+}
+
+/** Il nome dell'azienda c'è nel testo (tutte le parole)? Senza un nome nelle impostazioni si risponde sì: nel dubbio non si scarta. */
+const nominaAzienda = testo => { const w = s => String(s || '').toUpperCase().split(/[^A-Z0-9]+/).filter(x => x.length >= 4 && !/^(AZIENDA|AGRICOLA|SOCIETA|SEMPLICE)$/.test(x)); const n = w(azienda().nome), t = new Set(w(testo)); return !n.length || n.every(x => t.has(x)); };
+
+/** La fattura già caricata di cui questo testo è una copia (stampa di cortesia, formato che non si legge). Data e totale ci devono essere
+ *  sempre; poi P.IVA della ditta e numero, oppure il numero intero con la serie se la P.IVA non è scritta. Per le nostre vendite basta la
+ *  P.IVA del cliente (il conteggio che manda lui non ha il nostro numero). Vale solo se una sola fattura corrisponde. */
+export function fatturaNelTesto(testo) {
+  const t = ' ' + String(testo || '').replace(/\s+/g, ' ').toUpperCase() + ' '; const pive = new Set(t.match(/\d{11}/g) || []);
+  const date = new Set([...t.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/g)].map(m => `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`));
+  const importi = new Set((t.match(/\d[\d.]*,\d{2}(?!\d)/g) || []).map(x => x.replace(/\./g, '')));
+  const interi = new Set((t.match(/(?<![\d.,])\d+(?![\d]|[.,]\d)/g) || []).map(x => x.replace(/^0+/, '')));
+  // un numero di una o due cifre c'è in ogni testo: deve stare dopo "n." o "fattura", o essere scritto con la sua serie
+  const parole = new Set(t.split(' ')), esatto = n => { const k = String(n || '').toUpperCase().replace(/\s+/g, ''); return /\d/.test(k) && /[^\d]/.test(k) && parole.has(k); };
+  const nota = /NOTA (DI |D')?(CREDITO|ACCREDITO)|\bSTORNO\b/.test(t); // una nota di credito nomina la fattura che storna: non ne è la copia
+  // il numero può essere scritto senza la serie ("55" per "55/A") o con le sole ultime cifre ("12345" per "2500V10012345")
+  const numero = n => { const c = (String(n || '').match(/\d+/g) || []).map(x => x.replace(/^0+/, '')).filter(x => x && !/^(19|20)\d\d$/.test(x)).sort((a, b) => b.length - a.length)[0]; if (c && c.length < 3) return esatto(n) || new RegExp('(?:\\bN|NR|NUM|NUMERO|FATTURA|FATT)[.°:º]* ?0*' + c + '(?![\\d.,/])').test(t); return !!c && (interi.has(c) || (c.length >= 7 && [...interi].some(x => x.length >= 5 && c.endsWith(x)))); };
+  const intero = n => { const k = String(n || '').toUpperCase().replace(/\s+/g, ''); return k.length >= 5 && /\d{3}/.test(k) && esatto(n); };
+  const c = S.fatture.filter(f => f.data && date.has(f.data) && f.totale && nota === f.totale < 0 && importi.has(Math.abs(+f.totale).toFixed(2).replace('.', ',')) && (f.piva && pive.has(f.piva) ? f.tipo === 'Vendita' || numero(f.numero) : intero(f.numero)));
+  return c.length === 1 ? c[0] : null;
 }
 
 /** Lista di una ricerca (tutti i pagamenti alla stessa persona o ditta): non copre gli altri movimenti di quei giorni. */
@@ -161,18 +194,25 @@ function soloRecuperati(righe, impronta, parole) {
 async function uno(d) {
   const AD = await import('../views/archivio-dati.js'); const M = await import('./importa.js'); const OR = await import('./originali.js');
   const PG = await import('./paghe.js'); const BK = await import('./banca.js');
-  const gia = giaCaricata(d, OR); const prima = record(d.impronta); const riletto = !!prima && estrattoDaRileggere(prima) && prima.stato !== 'nonletto';
-  const LK = await import('../archivio-link.js');
+  let gia = giaCaricata(d, OR); const prima = record(d.impronta); const riletto = !!prima && estrattoDaRileggere(prima) && prima.stato !== 'nonletto';
+  const LK = await import('../archivio-link.js'); const arrivate = prima ? fattureArrivate(prima) : [];
   const eraCopia = !!prima && copiaDaRileggere(prima);
   // il documento va sulla sua fattura; quelli presi per copie fino alla 1.106.3 si tolgono da quella sbagliata
   const sue = new Set(); // fatture di questo documento
   const collegaA = async id => { sue.add(id); if (!LK.collegatiA('fatture', id).some(x => x.impronta === d.impronta)) await LK.collega(d, 'fatture', id); };
   const togliSbagliati = async () => { if (eraCopia && sue.size) for (const l of ((LK.recDi(d.impronta) || {}).link || []).filter(l => l.col === 'fatture' && !sue.has(l.id))) await LK.scollega(d.impronta, 'fatture', l.id); };
   const file = await AD.scaricaFile(d.impronta); const nome = file.name || d.nome_file; const bytes = new Uint8Array(await file.arrayBuffer());
-  const base = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome, tipoDoc: d.tipo, data: d.data, quando: today(), ...(CONTABILE.test(d.tipo || '') ? { lettore: LETTORE_BONIFICI } : d.tipo === 'Estratto-conto' ? { lettore: LETTORE_ESTRATTI } : { copie: 2 }) }; // copie: 2 = confrontata con le altre anche per numero
+  const base = { tipo: 'automatico', impronta: d.impronta, docId: d.id, nome, tipoDoc: d.tipo, data: d.data, quando: today(), ...(CONTABILE.test(d.tipo || '') ? { lettore: LETTORE_BONIFICI } : d.tipo === 'Estratto-conto' ? { lettore: LETTORE_ESTRATTI } : { copie: 2, ...(FATTURA.test(d.tipo || '') ? { lettore: LETTORE_FATTURE } : {}) }) }; // copie: 2 = confrontata con le altre anche per numero
   const ris = []; await M.leggiDocumento(nome, bytes, ris); await OR.segna(ris, 0, nome, bytes);
   // rilettura non riuscita: resta tutto com'era, periodo compreso
   if (riletto && !ris.some(x => x.tipo === 'bonifici')) { const { id, ...data } = prima; const rec = Object.assign(data, { lettore: LETTORE_ESTRATTI }); await store.put('econfig', PRE + d.impronta, rec); return rec; }
+  // fattura che non si legge: il testo dice se è la copia di una già caricata, o se è intestata a qualcun altro
+  let altrui = false;
+  if (FATTURA.test(d.tipo || '') && ris.every(x => x.tipo === 'errore')) {
+    const testo = await AD.testoIntero(d.impronta, { tempo: 20000 }) || '';
+    const f = fatturaNelTesto(testo); if (f) gia = f;
+    const p = pivaPropria(); altrui = !gia && !!p && !nominaAzienda(testo) && testo.length > 200 && !testo.replace(/\D/g, '').includes(p) && /\b[A-Z]{6}\d\d[A-Z]\d\d[A-Z]\d{3}[A-Z]\b/.test(testo);
+  }
   // PDF che non si legge: se il nome del file dice ditta e numero di una fattura già caricata è la sua copia
   if (ris.every(x => x.tipo === 'errore') && (gia || eraCopia)) {
     if (gia) { await collegaA(gia.id); await togliSbagliati(); }
@@ -191,7 +231,9 @@ async function uno(d) {
         const annoOk = !!f.data && (!d.data || Math.abs(+String(f.data).slice(0, 4) - +String(d.data).slice(0, 4)) <= 1);
         // nota di credito letta da un PDF (riconosciuta dal testo): il segno va controllato, non si salva da sola (1.63)
         if (/^TD0[48]$/.test(f.tipoDoc || '')) { dubbi.push(`nota di credito${f.numero ? ' n. ' + f.numero : ''} letta da un PDF: controlla che sia davvero una nota e il segno`); continue; }
-        const fuori = sim.altra ? fuoriElenco(f, pivaPropria()) : false;
+        const mia = pivaPropria();
+        if (mia && f.pivaFornitore !== mia && (f.pivaCliente ? f.pivaCliente !== mia : f.daTesto)) { dubbi.push(`fattura n. ${f.numero}: non è intestata all'azienda (o la partita IVA non si legge)`); continue; }
+        const fuori = !sim.altra ? false : f.fuoriPortale ? null : fuoriElenco(f, mia);
         if (fuori === null && sim.stessoGiorno) { dubbi.push(`fattura n. ${f.numero} del ${f.data}: stessa ditta, data e importo della n. ${sim.stessoGiorno.numero}, controlla che non sia la stessa`); continue; }
         if (fuori) { dubbi.push(`fattura n. ${f.numero} del ${f.data}: stesso importo della n. ${sim.altra.numero} e non è nell'elenco del portale, può essere una versione sostituita`); continue; }
         if (!String(f.controllo || '').startsWith('OK') || !annoOk) { dubbi.push(`fattura${f.numero ? ' n. ' + f.numero : ''}${f.data ? ' del ' + f.data : ''}: ${!f.data ? 'data non letta' : !annoOk ? "l'anno letto non torna con la data del documento" : f.controllo}`); continue; }
@@ -237,7 +279,7 @@ async function uno(d) {
       const sicure = vive.filter(r => rigaSicura(r, PG.CON_DIP));
       const dub = vive.filter(r => r.tipo !== 'ignora' && !r.altro && !r.gia && !sicure.includes(r));
       // RiBa senza fattura: la ditta è stata pagata ma la sua fattura manca (o ha un altro importo)
-      const orfani = x.righe.filter(r => r.effetto && !r.rifiutato && r.tipo === 'ignora'); if (orfani.length) fatti.push(`${orfani.length} RiBa senza fattura: ${orfani.map(r => `${r.beneficiario || 'ditta non letta'} ${r.importo.toLocaleString('it-IT', { minimumFractionDigits: 2 })} €`).join(', ')}`);
+      const orfani = x.righe.filter(r => r.effetto && !r.rifiutato && r.tipo === 'ignora'); if (orfani.length) fatti.push(`${orfani.length} RiBa senza fattura: ${orfani.map(r => `${r.beneficiario || 'ditta non letta'} ${euro(r.importo)} €`).join(', ')}`);
       if (x.righe.some(r => r.rifiutato)) fatti.push(`${x.righe.filter(r => r.rifiutato).length} RiBa rifiutate, non pagate`);
       if (!estratto && !orfani.length && !sicure.length && !dub.length && vive.some(r => !r.rifiutato)) fatti.push(vive.some(r => r.gia) ? 'pagamento già registrato da un altro documento' : 'bonifico non riconosciuto: né un dipendente né una fattura caricata');
       if (riletto) { const n = x.righe.filter(r => r.recuperato).length; fatti.push(n ? `riletto: ${n} movimenti che prima non leggeva` : 'riletto: non mancava niente'); }
@@ -255,8 +297,10 @@ async function uno(d) {
   // contabile o distinta in un formato che l'app non legge, ma di giorni già coperti da un estratto conto: non serve
   // (le altre restano fuori: i pagamenti si prendono dagli estratti conto)
   if (stato === 'nonletto' && CONTABILE.test(d.tipo || '')) { stato = 'ignorato'; dubbi.length = 0; fatti.push(d.data && coperto(String(d.data).slice(0, 10), '', d.impronta) ? NON_LETTA_COPERTA : NON_LETTA + ": il pagamento arriverà dall'estratto conto"); }
+  if (stato === 'nonletto' && altrui) { stato = 'ignorato'; dubbi.length = 0; fatti.push("intestata a una persona, non all'azienda"); }
   if (stato === 'fatto' && CONTABILE.test(d.tipo || '') && !salvato && fatti.some(t => t.startsWith('bonifico non riconosciuto'))) stato = 'ignorato';
-  const rec = Object.assign(base, extra, { stato, msg: [...fatti, ...dubbi].join(' · ') || 'niente da salvare' }, righeDubbie.length ? { dubbi: righeDubbie } : {});
+  const provate = prima ? [...(prima.provate || []), ...arrivate] : [];
+  const rec = Object.assign(base, extra, provate.length ? { provate } : {}, { stato, msg: [...fatti, ...dubbi].join(' · ') || 'niente da salvare' }, righeDubbie.length ? { dubbi: righeDubbie } : {});
   await store.put('econfig', PRE + d.impronta, rec);
   return rec;
 }
