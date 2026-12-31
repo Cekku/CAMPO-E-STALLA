@@ -88,11 +88,11 @@ function controlliAia({ ultimi } = {}) {
 
 /* ---------------- conti (solo titolare) ---------------- */
 async function fattureCerca({ testo, tipo, anno, mese, da, a, limite } = {}) {
-  const { fatture } = await import('../conti/dati.js');
+  const { fatture } = await import('../conti/dati.js'); const { statoPagamento } = await import('../conti/pagamenti-fatture.js');
   const el = fatture().filter(f => (!anno || f.anno === +anno) && (!mese || f.mese === +mese) && (!da || f.data >= da) && (!a || f.data <= a) && (!tipo || f.tipo === tipo) && ha([f.controparte, f.numero, (f.righe || []).map(r => r.descrizione).join(' ')].join(' '), testo))
     .sort((x, y) => (y.data || '').localeCompare(x.data || ''));
   const somma = k => r2(el.reduce((t, f) => t + N(f[k]), 0));
-  return { trovate: el.length, imponibile: somma('imponibile'), totale: somma('totale'), elenco: el.slice(0, Math.min(+limite || 40, 100)).map(f => ({ id: f.id, data: f.data, numero: f.numero, tipo: f.tipo, controparte: f.controparte, imponibile: f.imponibile, totale: f.totale, pagato: (f.pagamentiBanca || []).length ? r2((f.pagamentiBanca || []).reduce((t, p) => t + N(p.importo), 0)) : undefined, righe: (f.righe || []).slice(0, 6).map(r => `${r.descrizione || ''} · ${r2(r.importo)} € · ${r.categoria || ''}`) })) };
+  return { trovate: el.length, imponibile: somma('imponibile'), totale: somma('totale'), elenco: el.slice(0, Math.min(+limite || 40, 100)).map(f => ({ id: f.id, data: f.data, numero: f.numero, tipo: f.tipo, controparte: f.controparte, imponibile: f.imponibile, totale: f.totale, pagato: (f.pagamentiBanca || []).length ? statoPagamento(f).pagato : undefined, righe: (f.righe || []).slice(0, 6).map(r => `${r.descrizione || ''} · ${r2(r.importo)} € · ${r.categoria || ''}`) })) };
 }
 async function speseRaggruppate({ tipo, anni, per, categoria, controparte, descrizione } = {}) {
   const { righe } = await import('../conti/dati.js');

@@ -58,7 +58,7 @@ export function mesiBanca() {
 }
 /** Fatture che dovevano passare dalla banca in un mese di cui hai caricato i movimenti, ma non sono abbinate a nessun movimento.
  *  `altrove` = la ditta non compare mai nei movimenti abbinati (di solito pagata da un altro conto) oppure è pagata con RiBa,
- *  che la banca addebita tutte insieme a fine mese con un solo movimento senza i numeri delle fatture: da sole non si possono abbinare. */
+ *  che la banca addebita tutte insieme con un solo movimento senza i numeri delle fatture: si abbinano con la distinta degli effetti (effetti.js). */
 const chiaveDitta = f => f.tipo + '|' + String(f.piva || f.controparte || '').replace(/\W/g, '').toUpperCase();
 export const conRiba = f => /MP12|\bRI\.?BA\b/i.test(f.pagamento || '');
 export function nonAbbinate() {
@@ -128,7 +128,7 @@ export function sospesi() {
     const rY = riba.filter(dY), cY = conto.filter(dY);
     if (nA.length) voB.push({ liv: 'warn', t: `${y}: ${nA.length === 1 ? '1 fattura ricevuta' : nA.length + ' fatture ricevute'} senza pagamento in banca`, s: `${eur(nA.reduce((t, x) => t + x.residuo, 0))} da pagare in mesi di cui hai caricato l'estratto conto (${fmtMesi(mY)}), di ditte che negli estratti compaiono. Pagate in contanti, con assegno, compensate o con un movimento non abbinato.`, n: nA.length, go: { sub: 'sospesi', el: 'ss-banca' } });
     if (nV.length) voB.push({ liv: 'warn', t: `${y}: ${nV.length === 1 ? '1 fattura emessa' : nV.length + ' fatture emesse'} senza incasso in banca`, s: `${eur(nV.reduce((t, x) => t + x.residuo, 0))} da incassare in mesi coperti dagli estratti conto, da clienti che negli estratti compaiono.`, n: nV.length, go: { sub: 'sospesi', el: 'ss-banca' } });
-    if (rY.length) voB.push({ liv: 'info', t: `${y}: ${rY.length === 1 ? '1 fattura pagata' : rY.length + ' fatture pagate'} con RiBa`, s: `${eur(rY.reduce((t, x) => t + x.residuo, 0))}. La banca addebita le RiBa del mese tutte insieme, con un solo movimento senza i numeri delle fatture: per abbinarle serve l'elenco degli effetti pagati (lo dà la banca).`, n: rY.length, go: { sub: 'sospesi', el: 'ss-banca' } });
+    if (rY.length) voB.push({ liv: 'info', t: `${y}: ${rY.length === 1 ? '1 fattura pagata' : rY.length + ' fatture pagate'} con RiBa`, s: `${eur(rY.reduce((t, x) => t + x.residuo, 0))}. La banca addebita le RiBa del mese tutte insieme, con un solo movimento senza i numeri delle fatture: per abbinarle serve la distinta degli effetti pagati, il PDF che scarichi dall'home banking: l'app la legge da sola dall'archivio o da Carica documenti.`, n: rY.length, go: { sub: 'sospesi', el: 'ss-banca' } });
     if (cY.length) voB.push({ liv: 'info', t: `${y}: ${cY.length === 1 ? '1 fattura' : cY.length + ' fatture'} di ditte che negli estratti non compaiono mai`, s: `${eur(cY.reduce((t, x) => t + x.residuo, 0))} (${cY.filter(x => x.f.tipo === 'Vendita').length} emesse, ${cY.filter(x => x.f.tipo === 'Acquisto').length} ricevute). Di solito passano da un altro conto: carica anche l'estratto di quel conto.`, n: cY.length, go: { sub: 'sospesi', el: 'ss-banca' } });
   }
   add('banca', 'Pagamenti delle fatture', 'landmark', voB);

@@ -8,6 +8,8 @@ paths:
   - "js/conti/paghe-movimenti.js"
   - "js/conti/paghe-doppi.js"
   - "js/conti/bonifici-parse.js"
+  - "js/conti/effetti-parse.js"
+  - "js/conti/effetti.js"
   - "js/conti/banca.js"
   - "js/conti/pagamenti-fatture.js"
   - "js/conti/ocr-testo.js"
@@ -106,3 +108,15 @@ Chiesto da Marco: il Centro automatico (`js/automazioni.js`, altra sessione) dev
 ### Stampa dello sportello Intesa Sanpaolo (1.101.4, 24/12/2026, chiesto da Marco)
 
 `pareSportello` e `movimentiSportello` in `banca.js`, usati da `leggiEstrattoPdf` e `leggiDocumento` prima del lettore a colonne. Righe `- gg.mm DESCRIZIONE gg.mm.aa importo[-] [saldo[-]]`: il meno è in fondo, il giorno è senza anno (vale l'anno più vicino alla valuta: 3 gennaio con valuta 31 dicembre). Il saldo, quando c'è, si controlla con i movimenti: anche quello finale, e una riga dei movimenti che non si legge ferma la lettura con un errore: meglio niente che movimenti sbagliati. `ESTESE` scrive per intero le abbreviazioni: `DEL.FISCO/INPS/REG` è un F24 (senza, `riconosci` lo prendeva per contributi INPS).
+
+### Distinte RiBa (1.111.0, 31/12/2026, chiesto da Marco: "migliorare il più possibile il lettore")
+
+- Erano il gruppo più grande di documenti non letti (237 distinte su 447 documenti dei Conti rimasti fuori), tutte dello stesso formato: "ELENCO DISTINTE" dell'home banking Bancater / Banca 360.
+- `effetti-parse.js`: `leggiEffetti(bytes, pagine, nome)`. La ditta sta fra riferimento (`20xxA…`) e importo, spesso divisa fra la riga sopra e quella sotto. Numero di effetti e totale devono tornare con il riepilogo in testa, se no errore. Data in fondo alla pagina o, nelle stampe del 2020, dal nome del file. "Rifiuto effetti" = non pagato.
+- `effetti.js`: `fatturaEffetto` cerca per ditta (`stessaDitta`: sigle con punti o spazi, iniziali come "AGS"), importo e scadenza fra 12 giorni prima e 45 dopo la distinta. Motivo sicuro `scadenza e importo`: una fattura; tutte quelle dello stesso giorno con le note di credito; 2-3 documenti con un modo solo di fare l'importo ed entro 15 giorni. Il resto è da controllare.
+- Il pagamento ha la **data della scadenza**, non della distinta: è quella dell'addebito in banca. `cercaGiaSegnati` per una RiBa accetta fino a 16 giorni di distanza dall'estratto conto.
+- Campo `nota` in `pagamentiBanca`: parte chiusa con una nota di credito (sulla fattura e sulla nota, che ha `importo` 0). Lo sommano `statoPagamento` e `statoAl` di `report.js`: chi aggiunge un conto sui pagamenti deve sommarlo.
+- Una RiBa senza fattura si legge nel messaggio del documento ("RiBa senza fattura: ditta importo"): di solito la fattura manca nell'app.
+- `LETTORE_BONIFICI` = 4: le distinte lasciate fuori si rileggono da sole una volta.
+- Prova a secco sui documenti veri: 244 distinte su 244, conti sempre giusti, 743 effetti: 634 abbinati da soli, 51 già registrati, 52 senza fattura (17 del 2019), 5 da controllare, 1 rifiutato; secondo giro nessun pagamento nuovo. Controprova sui 51 già pagati da estratto conto, tolto il pagamento: 50 volte la stessa fattura, 1 da controllare, nessuna sbagliata. Prove: `prove/effetti.test.mjs`.
+- Non letti: contabile dello sportello "Portafoglio effetti" (un solo esempio) e il dettaglio movimento degli effetti, che non dice la ditta.
