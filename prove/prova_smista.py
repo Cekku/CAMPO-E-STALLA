@@ -179,6 +179,10 @@ t('numero dopo la parola', n_('Offerta n. 123/A del 3/5/2026') == '123-A' and n_
 t('numero: non una legge, un civico, una partita IVA', n_('ai sensi del decreto n. 445 del 28/12/2000') != '445' and n_('Via Roma n. 125') is None and n_('documento n. 01234567890') is None)
 t('data senza conferma', M.data_debole('Rif. offerta del 03/05/2026', '2026-05-03', 'pdf') and not M.data_debole('Paese 03/05/2026', '2026-05-03', 'ocr-pdf'))
 t('intestatario dalla riga a lettori ottici', {'ROSSI', 'MARIO'} in [{x.upper() for x in s} for s in I.intestatari('XY123<<<<\nROSSI<<MARIO<<<<<')])
+dt = lambda x: [d for d, _ in I.date_nel_testo(x)]
+t('timbri: mese abbreviato', all(dt(x) == ['2019-06-05'] for x in ('0 5 GIU. 2019', '05-Giu-2019', 'creata il 5 giu 2019, Cod', 'Data -5 GIU. 2019')))
+t('timbri: cifre staccate o lette come lettere', dt('200 00\n0 5 0 6 2 0 1 9\n') == ['2019-06-05'] and dt('PAESE-0S.06.2019 firma') == ['2019-06-05'] and dt('\n 05 06 2019 ROSSI') == ['2019-06-05'])
+t('timbri: niente date inventate', dt('5 marzo 2019') == ['2019-03-05'] and dt('decreto legislativo 5 giu 2019') == [] and dt('conto 1 2 3 4 5 6 7 8 9 0') == [] and dt('45 GIU 2019') == [])
 t('un altro avviso dello stesso ente no', S_.di('altro') is None and S_.di('vuoto') is None)
 
 # ---------------------------------------------------------------- spostare e annullare

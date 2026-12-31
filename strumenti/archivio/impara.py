@@ -17,7 +17,13 @@ MESI = {m: i for i, m in enumerate('gennaio febbraio marzo aprile maggio giugno 
 DATA_NOME = re.compile(r'\d{4}(?:-\d\d){0,2}')
 DATA = re.compile(r'(?<![\d/.-])(?:(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d\d)|(\d{4})-(\d\d)-(\d\d)'
                   r'|(\d{1,2})[°º]? (' + '|'.join(MESI) + r') (\d{4}))(?![\d/])', re.I)
-DATA_SPAZI = re.compile(r'(?m)(?:(?<=\n)|^)(\d\d) (\d\d) ((?:19|20)\d\d)(?!\d)')       # sui permessi di soggiorno: "05 06 2019"
+DATA_SPAZI = re.compile(r'(?m)^([ \t]*\d\d) (\d\d) ((?:19|20)\d\d)(?!\d)')       # sui permessi di soggiorno: "05 06 2019"
+# date dei timbri: mese abbreviato ("5 GIU. 2019", "0 5 GIU 2019", "05-Giu-2019"), cifre staccate ("0 5 0 6 2 0 1 9"), cifre lette come lettere ("0S.06.2019")
+TIMBRO_MESE = re.compile(r'(?<![\d/.,])(\d ?\d|\d)[ .-]{0,3}(' + '|'.join(m[:3] for m in MESI) + r')t?[ .-]{1,3}(2 ?0 ?\d ?\d)(?!\d)', re.I)
+TIMBRO_CIFRE = re.compile(r'(?<![\d.,/])(?<!\d )(\d \d) (\d \d) (2 0 \d \d)(?! ?\d(?!\d))')
+TIMBRO_LETTERE = re.compile(r'(?<![^\W_])([0-3OIlS][\dOIlSB])[./-]([01OIl][\dOIlSB])[./-](20\d\d)(?!\d)')
+MESI_CORTI = {m[:3]: n for m, n in MESI.items()}
+CIFRA = str.maketrans('OIlSB', '01158')
 EMISSIONE = re.compile(r'EMISSIONE\W{0,3}[A-Z]{0,8}[^\d]{0,40}(\d\d)[./ ](\d\d)[./ ](20\d\d)')              # carta d'identità
 SOTTOSCRITTO = re.compile(r'(?i)sottoscritt[oa/]{1,3}([^\d]{4,70})')
 NUMERO = re.compile(r'(?<![\w/.,-])(?=[\w/.-]*\d)[A-Za-z0-9][\w/.-]{0,28}\w|(?<![\w/.,-])\d(?![\w/.,-])')
@@ -40,6 +46,15 @@ def parti(base):
     return {'tipo': r[0] if r else None, 'chi': r[1] if len(r) > 1 else None, 'descr': r[2:], 'num': num, 'data': data}
 
 
+def timbri(t):
+    """[(AAAA-MM-GG, inizio)]: le date scritte come nei timbri, che il lettore normale non vede"""
+    c = lambda x: int(x.replace(' ', '').translate(CIFRA))
+    tutte = [(c(m[3]), MESI_CORTI[m[2].lower()], c(m[1]), m.start()) for m in TIMBRO_MESE.finditer(t)]
+    for rx in (TIMBRO_CIFRE, TIMBRO_LETTERE):
+        tutte += [(c(m[3]), c(m[2]), c(m[1]), m.start()) for m in rx.finditer(t) if rx is TIMBRO_CIFRE or not (m[1] + m[2]).isdigit()]
+    return [(f'{a}-{b:02d}-{g:02d}', i) for a, b, g, i in tutte if 1990 <= a <= 2060 and 1 <= b <= 12 and 1 <= g <= 31 and not C.di_legge(t, i)]
+
+
 def date_nel_testo(t):
     """[(AAAA-MM-GG, inizio)] nell'ordine del testo"""
     t = DATA_SPAZI.sub(r'\1.\2.\3', t)          # stessa lunghezza: i posti nel testo non cambiano
@@ -55,7 +70,7 @@ def date_nel_testo(t):
         a += 2000 if a < 100 else 0
         if 1950 <= a <= 2060 and 1 <= b <= 12 and 1 <= g <= 31 and not C.di_legge(t, m.start()):
             out.append((f'{a}-{b:02d}-{g:02d}', m.start()))
-    return out
+    return sorted(out + timbri(t), key=lambda x: x[1])
 
 
 def _attorno(t, i):
