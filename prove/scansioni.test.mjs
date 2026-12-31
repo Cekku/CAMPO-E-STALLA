@@ -98,6 +98,17 @@ sezione('2. Dal telefono all\'archivio');
   for (let i = 0; i < 6; i++) { avanti += 4 * 60e3; await accendi(true); await SC.giro(); }
   Date.now = ora;
   t('mai proposta: dopo tre ricerche si ferma', una(c).stato === 'aparte' && chiamate.slice(prima).filter(x => x[0] === '/smista/cerca').length === 3, una(c));
+  // il PC sta sincronizzando di continuo (rilettura dell'archivio): la scansione non aspetta la fine (1.115.2)
+  {
+    const { avvisaSync } = await import(ROOT + '/store.js');
+    nuova = { cartella: '01 SOCIETA', altre: [], nome: 'Intanto.pdf', sicuro: false, motivo: '' };
+    const g = await nuovaScansione(); await accendi(false); await inviata(g); await accendi(true);
+    sync.status = 'syncing'; await SC.giro();
+    t('dati mai arrivati: il PC aspetta', una(g).stato === 'online', una(g));
+    sync.status = 'ok'; avvisaSync(); sync.status = 'syncing'; for (let i = 0; i < 20 && una(g).stato !== 'proposta'; i++) await new Promise(r => setTimeout(r, 20));
+    t('sincronizzazione appena finita: la ritira anche se ricomincia', una(g).stato === 'proposta', una(g));
+    sync.status = 'ok'; await SC.togli(g);
+  }
   // invio non riuscito (1.115.0): si dice il motivo, un file rifiutato non ferma gli altri, poi si riprova
   const ALL = await import(ROOT + '/allegati.js');
   t('motivi in parole semplici', /interrotto/.test(SC.perche('Failed to fetch')) && /Manca lo spazio/.test(SC.perche('Bucket not found')) && /rifiutato/.test(SC.perche('new row violates row-level security policy')) && /strano/.test(SC.perche('strano')));

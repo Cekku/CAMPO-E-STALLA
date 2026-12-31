@@ -161,7 +161,8 @@ async function archiviata(r, f) { const scelta = r.scelta || r.proposta || {}; a
 async function finita(r, agg) { await segna(r.id, Object.assign({ errore: '', senzaCopia: true }, agg)); await ALL.eliminaSicuro(fileDi(r)); }
 
 /* ---------------- giro ---------------- */
-let attivo = null, ancora = false, tRitorno = 0;
+const FRESCO = 2 * 60e3;
+let attivo = null, ancora = false, tRitorno = 0, ultimoOk = 0, ultimoGiro = 0;
 const pronta = () => contiVisibili() && store.sync.mode === 'cloud' && !!store.sync.farm && !store.soloLettura();
 /** Un passo avanti per tutte le scansioni: dal telefono manda, dal PC consegna e sposta. Mai due giri insieme. */
 export function giro() {
@@ -169,8 +170,9 @@ export function giro() {
   if (!pronta()) { riprovaPoi(); return Promise.resolve(); }
   const lavoro = async () => {
     await manda();
-    // il PC decide solo con i dati freschi: una scelta appena cambiata dal telefono deve essere arrivata
-    if (store.sync.status === 'ok') await lavoraSulPC();
+    // il PC decide solo con dati freschi (una scelta appena cambiata dal telefono deve essere arrivata), ma senza aspettare
+    // che la sincronizzazione stia ferma: mentre il Centro automatico carica documenti ricomincia di continuo (1.115.2)
+    if (store.sync.status === 'ok' || Date.now() - ultimoOk < FRESCO) await lavoraSulPC();
   };
   // due schede aperte nello stesso browser: una alla volta (l'altra aspetta il giro dopo)
   attivo = (navigator.locks ? navigator.locks.request('ces-scansioni', { ifAvailable: true }, l => (l ? lavoro() : null)) : lavoro()).finally(() => {
@@ -198,7 +200,10 @@ registra({
 });
 // appena si fa l'accesso con il proprio account le scansioni ferme partono
 let eraDentro = false;
-store.onSync(() => { const dentro = !!(store.sync.user && store.sync.farm); if (dentro && !eraDentro) setTimeout(() => subito(), 500); eraDentro = dentro; });
+store.onSync(() => {
+  // il giro del Centro automatico può durare a lungo (rilettura dell'archivio): le scansioni non lo aspettano
+  if (store.sync.status === 'ok') { ultimoOk = Date.now(); if (Date.now() - ultimoGiro > 20e3 && tutte().some(daPC)) { ultimoGiro = Date.now(); passo(); } }
+  const dentro = !!(store.sync.user && store.sync.farm); if (dentro && !eraDentro) setTimeout(() => subito(), 500); eraDentro = dentro; });
 const subito = () => { if (tutte().some(daMandare)) { tentativi = 0; passo(); } };
 if (typeof window !== 'undefined') window.addEventListener('online', subito);
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') subito(); });
