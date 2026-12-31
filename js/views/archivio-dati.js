@@ -43,10 +43,14 @@ export function leggi(percorso) {
     e = { carico: true, dati: null, err: null }; cache.set(percorso, e);
     chiama(percorso).then(d => { e.dati = d; stato.v = conf().prova ? 'prova' : 'ok'; stato.err = ''; },
       err => { e.err = err; if (err.spento) { stato.v = 'spento'; stato.err = err.message; } })
-      .finally(() => { e.carico = false; if (bus.render) bus.render(); });
+      .finally(() => { e.carico = false; e.ora = Date.now(); if (bus.render) bus.render(); });
   }
   return e;
 }
+/** Rilegge una rotta tenendo sullo schermo quello che c'era finché non arriva la risposta. */
+export async function rinfresca(percorso) { const d = await chiama(percorso); cache.set(percorso, { carico: false, dati: d, err: null, ora: Date.now() }); return d; }
+/** Dopo uno spostamento: il catalogo è cambiato, le altre pagine rileggono. */
+export const dimentica = () => { for (const k of [...cache.keys()]) if (k !== '/smista') cache.delete(k); };
 /** Come leggi, ma si aspetta la risposta (per la scheda aperta nel foglio sul telefono). */
 export async function aspetta(percorso) { const e = leggi(percorso); while (e.carico) await new Promise(r => setTimeout(r, 40)); if (e.err) throw e.err; return e.dati; }
 
@@ -210,9 +214,36 @@ function filtra(q) {
   if (q.dove === 'fuori') L = L.filter(d => !d.copie_p.some(p => p.includes('\\AZIENDA\\')));
   return L;
 }
+/* file nuovi (pagina "File nuovi"): tre arrivi inventati, che si spostano e si rimettono per finta */
+let SM = null;
+function smistaProva(via, corpo) {
+  const G = 'C:\\Users\\esempio\\Downloads', no = t => { throw Object.assign(new Error(t), { codice: 409 }); };
+  const f = (n, nome_file, cartella, altre, nome, sicuro, motivo) => ({ impronta: 'abc'[n - 1].repeat(64), percorso: G + '\\' + nome_file, da: G, nome_file, cartella, altre, nome, sicuro, motivo, saltato: false, arrivato: 1797000000 + n * 9000 });
+  SM = SM || {
+    quando: '2026-12-29T17:02:00', in_corso: false, cerco: false, fatti: [],
+    gia: [{ nome_file: 'fattura (1).pdf', dove: '03 FATTURE/2026/RICEVUTE/2026-12-10 - Mangimi Esempio - n 41.pdf' }],
+    cartelle: ['01 SOCIETA', '03 FATTURE/2026/RICEVUTE', '04 BANCHE E PAGAMENTI/BONIFICI FORNITORI/2026', '06 SICUREZZA/CORSI', '10 TERRENI/VISURE'],
+    proposte: [f(1, 'IT01234_0a1.pdf', '03 FATTURE/2026/RICEVUTE', [], '2026-12-22 - Mangimi Esempio - n 57.pdf', true, ''),
+      f(2, 'scansione0012.pdf', '10 TERRENI/VISURE', ['01 SOCIETA'], 'Visura catastale - Comune di Esempio - 2026-12-20.pdf', false, 'non è fra i documenti che riconosco con certezza'),
+      f(3, 'foto.jpg', null, [], 'foto.jpg', false, 'non riesco a leggerne il contenuto')],
+  };
+  const p = corpo && SM.proposte.find(x => x.impronta === corpo.impronta);
+  if (via === '/smista/sposta') {
+    if (!p) no('questo file non è fra quelli proposti: premi "Cerca file nuovi"');
+    if (!SM.cartelle.includes(corpo.cartella)) no(`la cartella "${corpo.cartella}" non c'è nell'archivio`);
+    SM.proposte = SM.proposte.filter(x => x !== p);
+    SM.fatti = [{ id: 'f' + Date.now(), quando: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19), da: p.percorso, a: 'C:\\Users\\esempio\\Desktop\\AZIENDA\\' + corpo.cartella.replace(/\//g, '\\') + '\\' + corpo.nome, annullato: false, p }, ...SM.fatti];
+  } else if (via === '/smista/annulla') {
+    const r = SM.fatti.find(x => x.id === corpo.id); if (!r || r.annullato) no('è già stato annullato');
+    r.annullato = true; SM.proposte = [r.p, ...SM.proposte];
+  } else if (via === '/smista/salta') { if (p) p.saltato = corpo.si; }
+  return JSON.parse(JSON.stringify(SM));
+}
 function prova(percorso, metodo, corpo) {
   const u = new URL(percorso, 'http://prova'); const q = Object.fromEntries(u.searchParams);
+  if (u.pathname.startsWith('/smista')) return smistaProva(u.pathname, corpo);
   const L = docs();
+  if (metodo === 'POST' && u.pathname === '/apri' && /^([abc])\1{63}$/.test(corpo.id)) return { aperto: '', cartella: false, prova: true };
   if (metodo === 'POST' && u.pathname === '/apri') { const d = L.find(x => x.id === +corpo.id || x.impronta === corpo.id); if (!d) throw Object.assign(new Error('documento non trovato'), { codice: 404 }); return { aperto: corpo.percorso || d.copie_p[0], cartella: !!corpo.cartella, prova: true }; }
   if (metodo === 'POST' && u.pathname === '/correzioni') {
     const aggiornati = [], errori = {};

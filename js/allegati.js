@@ -51,6 +51,9 @@ export async function conservaRiservato(id, blob, tipo) {
   if (!lsGet(CODA, []).includes(id)) lsSet(CODA, [...lsGet(CODA, []), id]);
   inviaInSospeso();
 }
+/** Il file è su questo dispositivo? / È ancora in fila per andare online? (scansioni.js) */
+export const presente = async id => !!(await leggiLocale(id));
+export const inFila = id => lsGet(CODA, []).includes(id);
 /** Controlla una volta se il database ha la cartella riservata dei Conti (versione dello schema 6 o più). */
 export async function provaRiservati() {
   if (stato.riservati !== null) return stato.riservati;
@@ -127,6 +130,19 @@ export async function elimina(id) {
   lsSet(CODA, lsGet(CODA, []).filter(x => x !== id));
   const sb = cloudClient();
   if (sb && sync.farm && navigator.onLine) await sb.storage.from(BUCKET).remove([percorso(id)]).catch(() => { });
+}
+// Come elimina, ma senza rete (o con un errore) la copia online resta in un elenco e si toglie appena si può (scansioni.js)
+const TOGLIERE = 'ces.allegatiDaTogliere';
+export const daTogliere = () => lsGet(TOGLIERE, []).length;
+export async function eliminaSicuro(id) {
+  if (!lsGet(TOGLIERE, []).includes(id)) lsSet(TOGLIERE, [...lsGet(TOGLIERE, []), id]);
+  lsSet(CODA, lsGet(CODA, []).filter(x => x !== id));
+  try { const c = await caches.open(CACHE); await c.delete(chiave(id)); } catch (e) { }
+  return togliInSospeso();
+}
+export async function togliInSospeso() {
+  const sb = cloudClient(), L = lsGet(TOGLIERE, []); if (!L.length || !sb || !sync.farm || !sync.user || !navigator.onLine) return;
+  try { const { error } = await sb.storage.from(BUCKET).remove(L.map(percorso)); if (!error) lsSet(TOGLIERE, lsGet(TOGLIERE, []).filter(x => !L.includes(x))); } catch (e) { }
 }
 // Da base64 (la foto che arriva dalla pagina di lettura delle fatture) a file
 export function daBase64(b64, tipo, nome) {

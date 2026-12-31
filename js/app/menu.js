@@ -41,7 +41,7 @@ export const MENU = {
   ],
   // Archivio documenti: catalogo dei file sul PC, letto dal ponte locale (js/views/archivio.js)
   archivio: [
-    ['Principale', [['archivio', 'scaffale', 'book-open', 'Scaffale'], ['archivio', 'raccoglitore', 'box', 'Raccoglitori'], ['archivio', 'cerca', 'search', 'Cerca'], ['archivio', 'rivedere', 'list-checks', 'Da rivedere']]],
+    ['Principale', [['archivio', 'scaffale', 'book-open', 'Scaffale'], ['archivio', 'raccoglitore', 'box', 'Raccoglitori'], ['archivio', 'cerca', 'search', 'Cerca'], ['archivio', 'scansioni', 'camera', 'Scansioni'], ['archivio', 'nuovi', 'folder-open', 'File nuovi'], ['archivio', 'rivedere', 'list-checks', 'Da rivedere']]],
     ['Gestione', [['archivio', 'ponte', 'smartphone', 'Collegamento al PC'], ['impostazioni', null, 'building-2', 'La mia azienda'], ['automatico', null, 'zap', 'Automatico'], ['sicurezza', null, 'shield', 'Sicurezza'], ['errori', null, 'bug', "Errori dell'app"], ['guida', null, 'circle-help', 'Guida']]],
   ],
 };
@@ -68,7 +68,7 @@ const BNAV = {
   stalla: [['oggi', null, 'house', 'Home'], ['stalla', 'mandria', 'cow', 'Mandria'], null, ['stalla', 'latte', 'milk', 'Latte'], ['stalla', 'stalle', 'layout-grid', 'Stalle']],
   notizie: [['notizie', 'panoramica', 'layout-dashboard', 'Home'], ['notizie', 'rassegna', 'newspaper', 'Rassegna'], null, ['notizie', 'mercati', 'trending-up', 'Prezzi'], ['notizie', 'portali', 'rss', 'Portali']],
   conti: [['conti', 'panoramica', 'layout-dashboard', 'Home'], ['conti', 'fatture', 'receipt', 'Fatture'], null, ['conti', 'ce', 'scale', 'Bilancio'], ['conti', 'analisi', 'gauge', 'Analisi']],
-  archivio: [['archivio', 'scaffale', 'book-open', 'Scaffale'], ['archivio', 'cerca', 'search', 'Cerca'], null, ['archivio', 'rivedere', 'list-checks', 'Rivedere'], ['archivio', 'ponte', 'smartphone', 'PC']],
+  archivio: [['archivio', 'scaffale', 'book-open', 'Scaffale'], ['archivio', 'cerca', 'search', 'Cerca'], null, ['archivio', 'rivedere', 'list-checks', 'Rivedere'], ['archivio', 'scansioni', 'camera', 'Scansioni']],
 };
 // "Bilancio" resta acceso in tutte le sue pagine, tranne Analisi che ha la sua voce
 const bilancioAperto = sub => sub === 'ce' && UI.tab === 'conti' && UI.sub.conti !== 'analisi' && GRUPPI_CONTI[1].includes(UI.sub.conti);
@@ -84,7 +84,7 @@ const TOP = {
   stalla: [['oggi', null, 'Dashboard'], ['stalla', null, 'Mandria e latte'], ['meteo', null, 'Meteo e caldo'], ['magazzino', null, 'Magazzino']],
   notizie: [['notizie', 'panoramica', 'Panoramica'], ['notizie', 'rassegna', 'Rassegna del giorno'], ['notizie', 'mercati', 'Prezzi e grafici'], ['notizie', 'portali', 'Portali']],
   conti: [['conti', 'panoramica', 'Panoramica'], ['conti', 0, 'Fatture'], ['conti', 1, 'Bilancio'], ['conti', 2, 'Personale'], ['conti', 'importa', 'Carica documenti']],
-  archivio: [['archivio', 'scaffale', 'Scaffale'], ['archivio', 'raccoglitore', 'Raccoglitori'], ['archivio', 'cerca', 'Cerca'], ['archivio', 'rivedere', 'Da rivedere']],
+  archivio: [['archivio', 'scaffale', 'Scaffale'], ['archivio', 'raccoglitore', 'Raccoglitori'], ['archivio', 'cerca', 'Cerca'], ['archivio', 'scansioni', 'Scansioni'], ['archivio', 'nuovi', 'File nuovi'], ['archivio', 'rivedere', 'Da rivedere']],
 };
 const ultimaConti = {};   // ultima pagina aperta di ogni gruppo dei Conti: la voce del gruppo riporta lì
 export function topnavHTML() {

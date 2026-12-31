@@ -178,7 +178,7 @@ Ognuno entra con il proprio account (email e password). I permessi li sceglie il
 |---|---|---|
 | Ore 6 (7 con l'ora legale) | Rassegna del giorno e prezzi aggiornati | Supabase |
 | Ore 7 (8 con l'ora legale) | Avvisi sul telefono, solo se c'è qualcosa da dire | Supabase |
-| Dalle 7 alle 21:30, ogni 2 ore | Ricerca dei documenti nuovi sul PC, lettura e classificazione | PC |
+| Dalle 7 alle 21:30, ogni 2 ore | Ricerca dei documenti nuovi sul PC, lettura, classificazione e proposte di cartella | PC |
 | Una volta al giorno | Rilettura delle scansioni vecchie, al massimo 2 ore | PC |
 | All'apertura dell'app e ogni 30 minuti | Giro del Centro automatico | App |
 | Una volta al giorno | Controllo del vigore dei campi dal satellite, fermo in inverno | App |
@@ -286,16 +286,32 @@ L'app legge i documenti della banca, non entra nel conto e non può fare pagamen
 Sono numeri per gestire l'azienda. Non sostituiscono il commercialista e non servono per le tasse.
 
 ## Archivio dei documenti
-<!-- note: archivio-pc, archivio-ponte, archivio-app -->
+<!-- note: archivio-pc, archivio-ponte, archivio-app, scansioni -->
 
 1. Il programma sul PC guarda le cartelle scelte e dà a ogni file un'impronta: così riconosce copie, spostamenti e file cambiati.
 2. Legge il testo; per le scansioni usa la lettura ottica, prima veloce e poi, dove serve, più precisa.
 3. Classifica in 17 aree con tipo, data, ditta o persona, e propone un nome senza importo: le fatture di acquisto con la data davanti ("2026-04-27 - Fornitore - n 123"), quelle di vendita con numero, mese e giorno ("16 - Aprile 27 - Cliente"), gli altri documenti con il contenuto davanti e la data in fondo ("Contratto - Ditta - Affitto terreni - 2026-04-27"). I file già nominati così nella cartella principale tengono il loro nome. Usa prima le cartelle e le regole, poi l'IA del PC per i casi incerti.
 4. Dall'app confermi o correggi: ogni correzione diventa un esempio per le volte dopo.
 
-Il catalogo non sposta e non copia i file. I documenti con password o PIN scritti dentro si segnano come riservati: il loro testo non si salva e non va a nessuna intelligenza artificiale.
+**File nuovi.** Dopo ogni giro il programma propone una cartella e un nome per i documenti arrivati in Download. Impara da come sono sistemati quelli già in archivio: guarda i più simili, e per ditta e numero legge il documento, non il nome dello scaricamento.
+
+- Un file scaricato si sposta solo quando premi "Sposta in archivio" nella pagina File nuovi. Fanno eccezione le scansioni fatte con il telefono, descritte qui sotto.
+- Prima di spostarlo il programma controlla che sia ancora lo stesso file e che non ci sia già in archivio. Non sovrascrive e non cancella mai.
+- Ogni spostamento resta in un elenco con "Annulla", che rimette il file dov'era con il nome di prima.
+
+A parte questi spostamenti chiesti da te, il catalogo non sposta e non copia i file. I documenti con password o PIN scritti dentro si segnano come riservati: il loro testo non si salva e non va a nessuna intelligenza artificiale.
 
 Il **ponte** risponde solo dallo stesso PC e solo alle pagine dell'app. Per questo l'archivio non si apre dal telefono.
+
+**Scansioni dal telefono.** Il documento fotografato diventa un PDF e fa questo giro:
+
+1. Resta sul telefono finché non c'è rete, poi va nello spazio file online, nella cartella che vede solo il titolare.
+2. Cecutti Hub aperto sul PC lo prende e lo consegna al collegamento con l'archivio, che lo mette in Download.
+3. Il programma dell'archivio lo legge e propone cartella e nome, come per ogni file nuovo.
+4. Se è riconosciuto con certezza va in archivio da solo. Altrimenti la proposta compare sul telefono e aspetta la conferma. "Annulla" lo rimette in Download.
+5. Quando è al suo posto sul PC, la copia online e quella sul telefono si cancellano.
+
+Con l'app Android bordi, raddrizzamento e pulizia della pagina li fa lo scanner di Google che è già nel telefono, senza mandare la foto a nessuno. Se il PC è spento la scansione aspetta. Il PC non sostituisce e non cancella mai un file.
 
 ## Report del mese
 <!-- note: report -->

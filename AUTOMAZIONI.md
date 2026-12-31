@@ -23,7 +23,7 @@ Dell'utente, senza privilegi. Si vedono e si fermano da "Utilità di pianificazi
 
 | Nome | Quando | Cosa fa | Note |
 |---|---|---|---|
-| Archivio documenti - file nuovi | ogni 2 ore dalle 7 alle 21 | Cerca i documenti nuovi sul PC, li legge e li classifica (`archivio.py nuovi`) | non parte a batteria; registro `ArchivioAzienda\aggiorna-log.txt` (`.claude/rules/archivio-pc.md`) |
+| Archivio documenti - file nuovi | ogni 2 ore dalle 7 alle 21 | Cerca i documenti nuovi sul PC, li legge, li classifica e propone la cartella per quelli in Download (non li sposta: lo fa solo il clic in Archivio → File nuovi) (`archivio.py nuovi`) | non parte a batteria; registro `ArchivioAzienda\aggiorna-log.txt` (`.claude/rules/archivio-pc.md`) |
 | Archivio documenti - scansioni vecchie | 10 minuti dopo l'accesso a Windows | Rilegge con la lettura ottica le scansioni vecchie, al massimo 2 ore | registro `ArchivioAzienda\ocr-avvio-log.txt` |
 | Archivio documenti - ponte | all'accesso e poi ogni 15 minuti | Tiene acceso il ponte fra l'app e l'archivio (porta 1236); ogni 10 minuti chiude i programmi rimasti accesi per sbaglio (server delle prove da più di 6 ore, processi orfani) | registro `ArchivioAzienda\ponte-log.txt`; spegnere con `Archivio - ponte spegni.bat` |
 | Campo e Stalla - sicurezza del PC | lunedì alle 7:00 | Controlla Python, pacchetti, porte aperte, Defender, firewall, aggiornamenti di Windows e dati a rischio nel repository; manda il risultato al controllo di Supabase | resoconto in app: Archivio → Sicurezza (`.claude/rules/sicurezza.md`) |
@@ -35,7 +35,7 @@ Parte con Windows, nascosto vicino all'orologio, e resta acceso anche a finestra
 | Nome | Quando | Cosa fa |
 |---|---|---|
 | Ponte dell'archivio | controllato ogni minuto | Avvia il ponte (`ponte-guardiano.py`) e lo riaccende se è caduto; "Spegni" dall'icona lo lascia spento finché non lo riaccendi |
-| File nuovi dell'archivio | ogni 2 ore dalle 7 alle 21:30 | Cerca i documenti nuovi sul PC, li legge e li classifica, come l'attività di Windows (`archivio.py nuovi --log`; registro dei giri `ArchivioAzienda\programma-pc-log.txt`) |
+| File nuovi dell'archivio | ogni 2 ore dalle 7 alle 21:30 | Cerca i documenti nuovi sul PC, li legge, li classifica e propone la cartella per quelli in Download (non li sposta: lo fa solo il clic in Archivio → File nuovi), come l'attività di Windows (`archivio.py nuovi --log`; registro dei giri `ArchivioAzienda\programma-pc-log.txt`) |
 | Scansioni vecchie | una volta al giorno, 10 minuti dopo l'avvio | Rilegge con la lettura ottica le scansioni vecchie, al massimo 2 ore (`archivio.py ocr-avvio --minuti 120`) |
 | Controllo aggiornamenti | ogni 3 ore | Cerca una versione nuova nelle Release; la mette quando la finestra è chiusa da 10 minuti, o subito con "Aggiorna ora" dall'icona |
 
@@ -70,6 +70,7 @@ Attivate davvero solo il 1/12/2026: fino ad allora mancavano pg_cron e tutti i s
 | Mutui dai documenti (Centro automatico, `mutui`, dalla 1.110.0) | all'apertura e ogni 30 minuti, sul PC del titolare con il ponte acceso | Legge dall'archivio i piani di ammortamento e le certificazioni di CrediFriuli e Banca 360, anche scansionati, e aggiorna Conti → Mutui (`.claude/rules/conti-mutui.md`) |
 | Calo del vigore dal satellite (Centro automatico, `vigore-calo`, dalla 1.97.0) | una volta al giorno per tutta l'azienda (il primo dispositivo che apre l'app; se i campi sono tanti continua al giro dopo), fermo dal 15 novembre a fine febbraio | Guarda le immagini nuove di Sentinel-2 sui campi con una coltura: se il vigore scende di colpo in due date di fila e nessun lavoro registrato lo spiega, lo mette in «Da controllare». Salva solo i suoi conti (raccolta `satellite`) |
 | Copia di sicurezza sul PC (Centro automatico, `copia-pc`, dalla 1.80.0) | una volta alla settimana, con l'app aperta sul PC del titolare e il ponte acceso | Manda tutte le registrazioni e gli allegati al ponte, che li salva in `ArchivioAzienda\copie-sicurezza` (8 settimanali + 12 mensili); una volta al mese il ponte lancia la prova di ripristino (`strumenti/copie/prova-ripristino.mjs`: browser vuoto, conta registrazioni e allegati). Esito in La mia azienda → Dati (`.claude/rules/archivio-ponte.md`) |
+| Scansioni dal telefono (Centro automatico, `scansioni`, dalla 1.112.0) | quando arriva una scansione, e a ogni giro del Centro | Dal telefono manda le scansioni online; dal PC con il ponte acceso le mette in Download, fa partire la ricerca dei file nuovi e sposta in archivio quelle sicure o confermate da Marco (si annulla dalla pagina Scansioni) (`.claude/rules/scansioni.md`) |
 | Elenco degli avvisi per il telefono (`js/avvisi.js`) | 15 secondi dopo l'apertura, ogni 2 minuti e dopo la sincronizzazione | Prepara i prossimi avvisi (60 giorni) e li salva in `config/avvisi-coda` e, per il titolare, `econfig/avvisi-coda`, solo se cambiano; li manda la funzione `avvisi` |
 | Aggiornamento dell'app | ogni ora e al ritorno sull'app | Scarica la versione nuova e la mette alla prossima apertura (o con "Aggiorna ora") |
 | Registro degli errori | sempre | Annota gli errori di ogni dispositivo, ripuliti dai dati; si vedono in Archivio → Errori dell'app |

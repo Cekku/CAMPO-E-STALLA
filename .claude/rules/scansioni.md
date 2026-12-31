@@ -1,0 +1,20 @@
+---
+paths:
+  - "js/scansioni.js"
+  - "js/views/scansioni.js"
+  - "js/pdf-foto.js"
+  - "strumenti/archivio/scansioni.py"
+  - "prove/scansioni.test.mjs"
+  - "prove/prova_scansioni.py"
+---
+
+# Scansioni dal telefono (1.112.0, 31/12/2026)
+
+Chiesto da Marco: "un pulsante sull'app del telefono che in automatico faccio una scansione a un documento […] lo rinomina e sposta in automatico sul pc e quindi sull'app". Lettura, cartella, nome (ed eventuale passaggio a Claude) sono del lettore (`archivio.py`, `smista.py`): qui solo scansione, trasporto e risposta di Marco.
+
+- **Giro** (`js/scansioni.js`, record `econfig` `scn-<id>`, stati in testa al file): telefono → bucket `allegati` in `conti/scan-<id>` (solo titolare, serve lo schema 6) → l'app aperta sul PC → `POST /scansione` → Download → `/smista/cerca` → proposta riportata nel record → `/smista/sposta`. Il ponte non ha accesso a Supabase: **serve Cecutti Hub aperto sul PC** (basta il programma nascosto vicino all'orologio).
+- **Da sole** vanno in archivio solo le proposte `sicuro`, appena arrivate; dopo un Annulla si aspetta la conferma. I file scaricati restano invece solo al clic (decisione del 29/12). I moduli "sicuri" di `smista.py` sono documenti digitali, quindi quasi tutte le scansioni chiedono la conferma.
+- La copia online e quella del dispositivo si cancellano solo quando il file è al suo posto sul PC. Dopo tre ricerche senza proposta (per esempio un `riservato`) lo stato è `aparte`: il file resta in Download.
+- `scansioni.py`: nome `Scansione <id>.pdf` **senza data** (la lettura la prenderebbe per quella del documento) e data del file 2 minuti indietro (`_finito` salta i file toccati da meno di un minuto). La stessa scansione consegnata due volte resta una.
+- `scansioni-cartelle` in `econfig`: cartelle vere dell'archivio, per sceglierle dal telefono.
+- **Scanner**: `@capacitor-mlkit/document-scanner` 8.2.2 (Capacitor 8; la 9 vuole Capacitor 9), nell'APK dalla 1.112.0. Dove manca (sito, APK vecchio) una foto per pagina e `pdf-foto.js` fa il PDF.

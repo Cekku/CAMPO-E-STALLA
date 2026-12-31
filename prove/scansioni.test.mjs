@@ -1,0 +1,118 @@
+// Scansioni dal telefono (1.112.0): PDF dalle foto, giro telefono → online → PC → archivio con un ponte e uno spazio file finti
+// (dati INVENTATI), e la consegna sul PC (strumenti/archivio/scansioni.py, prova_scansioni.py).
+import './avvio.mjs';
+import { t, sezione, fine } from './aiuto.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const ROOT = new URL('../js', import.meta.url).href, qui = p => fileURLToPath(new URL(p, import.meta.url));
+globalThis.window = globalThis.window || { addEventListener: () => { } };
+globalThis.location = { href: 'http://127.0.0.1:8765/', hash: '', protocol: 'http:' };
+
+sezione('1. PDF dalle foto');
+{
+  const { pdfDaFoto } = await import(ROOT + '/pdf-foto.js');
+  const jpg = new Uint8Array([255, 216, 1, 2, 3, 255, 217]);
+  const pdf = Buffer.from(pdfDaFoto([{ jpg, w: 100, h: 200 }, { jpg, w: 200, h: 100 }])).toString('latin1');
+  t('due pagine', pdf.startsWith('%PDF-1.4') && pdf.includes('/Count 2') && pdf.endsWith('%%EOF\n'));
+  t('dritta e coricata', pdf.includes('[0 0 595.28 841.89]') && pdf.includes('[0 0 841.89 595.28]'));
+  // ogni posizione dell'elenco punta davvero al suo oggetto
+  const x = +pdf.match(/startxref\n(\d+)/)[1], pos = [...pdf.slice(x).matchAll(/^(\d{10}) 00000 n/gm)].map(m => +m[1]);
+  t('posizioni giuste', pdf.slice(x, x + 4) === 'xref' && pos.length === 8 && pos.every((p, i) => pdf.startsWith(`${i + 1} 0 obj`, p)), pos);
+}
+
+sezione('2. Dal telefono all\'archivio');
+{
+  // dispositivi finti: `file` = memoria del dispositivo; il giro online si salta (inFila vuota = già inviato)
+  const file = new Map();
+  globalThis.caches = { open: async () => ({ match: async k => (file.has(k) ? new Response(file.get(k), { headers: { 'content-type': 'application/pdf' } }) : null), put: async (k, r) => { file.set(k, await r.arrayBuffer()); }, delete: async k => file.delete(k) }) };
+  const { S } = await import(ROOT + '/state.js');
+  const { sync } = await import(ROOT + '/store.js');
+  const SC = await import(ROOT + '/scansioni.js');
+  const { lsSet } = await import(ROOT + '/util.js');
+  S.econfig = [];
+  let no = ''; try { await SC.aggiungi(new Uint8Array([1]), 1); } catch (e) { no = e.message; }
+  t('senza azienda collegata si ferma', /collega prima/.test(no) && !S.econfig.length, no);
+  sync.mode = 'cloud'; sync.farm = { id: 'f' }; sync.status = 'ok'; sync.pending = 0;
+
+  // ponte finto
+  const W = 'C:\\Archivio\\', chiamate = []; let acceso = false, versione = 9, rifiuto = '';
+  const D = { quando: 'x', cerco: false, in_corso: false, proposte: [], gia: [], fatti: [], cartelle: ['01 SOCIETA', '03 FATTURE/2026/RICEVUTE'] };
+  let nuova = { cartella: '03 FATTURE/2026/RICEVUTE', altre: ['01 SOCIETA'], nome: 'Prova.pdf', sicuro: false, motivo: 'da controllare' };
+  globalThis.fetch = async (url, o = {}) => {
+    if (!acceso) throw new TypeError('Failed to fetch');
+    const p = new URL(url).pathname, c = o.body ? JSON.parse(o.body) : null; chiamate.push([p, c]);
+    const r = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'Content-Type': 'application/json' } });
+    if (p === '/stato') return r({ versione });
+    if (p === '/scansione') { D.ora = 'imp-' + c.id; return r({ impronta: D.ora, nome_file: 'Scansione x.pdf', gia: false }); }
+    if (p === '/smista') return r(D);
+    if (p === '/smista/cerca') { if (nuova) D.proposte.push({ impronta: D.ora, ...nuova }); return r({ cerco: true }); }
+    if (p === '/smista/sposta') {
+      if (rifiuto) return r({ errore: rifiuto }, 409);
+      const f = { id: 's' + chiamate.length, impronta: c.impronta, a: W + c.cartella.replace(/\//g, '\\') + '\\' + c.nome }; D.fatti.unshift(f); return r({ fatto: f });
+    }
+    if (p === '/smista/annulla') { const f = D.fatti.find(x => x.id === c.id); if (!f) return r({ errore: 'spostamento non trovato' }, 409); f.annullato = true; return r({ annullato: c.id }); }
+    return r({ errore: 'richiesta sconosciuta' }, 404);
+  };
+  const { controllaPonte } = await import(ROOT + '/automazioni.js');
+  const accendi = async v => { acceso = v; await controllaPonte(true); };
+  const una = id => S.econfig.find(x => x.id === id);
+  // il primo giro parte da solo in aggiungi(): qui si aspetta e lo si finge inviato
+  const nuovaScansione = async () => { const id = await SC.aggiungi(new TextEncoder().encode('%PDF-finta'), 2); await SC.giro(); await new Promise(r => setTimeout(r, 5)); return id; };
+  const inviata = async id => { lsSet('ces.allegatiDaInviare', []); await SC.giro(); };
+
+  const a = await nuovaScansione();
+  t('resta sul telefono finché non parte', una(a).stato === 'telefono' && una(a).pagine === 2, una(a));
+  await inviata(a);
+  t('partita: online', una(a).stato === 'online', una(a));
+  t('con il PC spento aspetta', !chiamate.length && file.size === 1);
+  await accendi(true); await SC.giro();
+  t('consegnata al PC e letta', una(a).stato === 'proposta' && una(a).proposta.nome === 'Prova.pdf' && chiamate.some(c => c[0] === '/scansione' && atob(c[1].dati) === '%PDF-finta'), una(a));
+  t('non sicura: non si sposta', !chiamate.some(c => c[0] === '/smista/sposta') && file.size === 1);
+  t('cartelle per il telefono', SC.cartelle().length === 2);
+  rifiuto = 'c\'è già in quella cartella: cambia il nome';
+  await SC.conferma(a, '01 SOCIETA', 'Atto.pdf'); await SC.giro();
+  t('rifiuto del PC: si vede e si può riprovare', una(a).stato === 'proposta' && !una(a).scelta && /C'è già/.test(una(a).errore), una(a));
+  rifiuto = ''; await SC.conferma(a, '01 SOCIETA', 'Atto 2.pdf'); await SC.giro();
+  t('confermata: in archivio con la scelta di Marco', una(a).stato === 'archiviata' && una(a).dove === '01 SOCIETA' && una(a).nome === 'Atto 2.pdf' && !una(a).errore, una(a));
+  t('le copie si tolgono solo adesso', file.size === 0);
+
+  nuova = { ...nuova, sicuro: true, nome: 'Sicura.pdf' };
+  const b = await nuovaScansione(); await inviata(b); await SC.giro();
+  t('sicura: va da sola', una(b).stato === 'archiviata' && una(b).nome === 'Sicura.pdf' && una(b).dove === '03 FATTURE/2026/RICEVUTE', una(b));
+  await SC.annulla(b); await SC.giro(); await SC.giro();
+  t('annullata: torna da confermare e non riparte da sola', una(b).stato === 'proposta' && !una(b).annulla && !una(b).scelta && D.fatti.find(f => f.impronta === una(b).impronta).annullato, una(b));
+  await SC.conferma(b, '01 SOCIETA', 'Ripensata.pdf'); await SC.giro();
+  // risposta persa: sul PC l'annulla è riuscito, l'app non lo sa
+  D.fatti.find(f => f.id === una(b).sposta).annullato = true; await SC.annulla(b); await SC.giro(); await SC.giro();
+  t('annullata già sul PC: si riallinea', una(b).stato === 'proposta' && !una(b).errore, una(b));
+  // dopo un giro dell'archivio la proposta vecchia non c'è più: se ne chiede una nuova invece di dire che il file manca
+  await SC.conferma(b, '01 SOCIETA', 'Terza.pdf'); await SC.giro(); D.proposte = D.proposte.filter(p => p.impronta !== una(b).impronta); D.ora = una(b).impronta;
+  await SC.annulla(b); await SC.giro(); await SC.giro();
+  t('annullata tardi: riproposta', una(b).stato === 'proposta' && !una(b).errore, una(b));
+  D.fatti.unshift({ id: 'a-mano', impronta: una(b).impronta, a: W + '01 SOCIETA\\A mano.pdf' }); await SC.giro();
+  t('spostata da File nuovi: si aggiorna', una(b).stato === 'archiviata' && una(b).nome === 'A mano.pdf', una(b));
+
+  nuova = null; const prima = chiamate.length;
+  const c = await nuovaScansione(); await inviata(c); await SC.giro();
+  const ora = Date.now; let avanti = 0; Date.now = () => ora() + avanti;
+  for (let i = 0; i < 6; i++) { avanti += 4 * 60e3; await accendi(true); await SC.giro(); }
+  Date.now = ora;
+  t('mai proposta: dopo tre ricerche si ferma', una(c).stato === 'aparte' && chiamate.slice(prima).filter(x => x[0] === '/smista/cerca').length === 3, una(c));
+  versione = 8; nuova = {}; const d = await nuovaScansione(); lsSet('ces.allegatiDaInviare', []);
+  let err = ''; try { await SC.giro(); } catch (e) { err = e.message; }
+  t('ponte vecchio: lo dice e la scansione resta', /versione vecchia/.test(err) && una(d).stato === 'online' && file.size === 1, err);
+  await SC.togli(d);
+  t('tolta', !una(d) && file.size === 0);
+}
+
+sezione('3. Consegna sul PC');
+let r;
+for (const p of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) {
+  r = spawnSync(p, ['-B', qui('./prova_scansioni.py'), qui('../strumenti/archivio')], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } });
+  if (!r.error) break;
+}
+const righe = String(r.stdout || '').split(/\r?\n/);
+for (const l of righe) if (/^(ok|NO) /.test(l)) t(l.slice(3), l.startsWith('ok '), l);
+t('arrivate in fondo', righe.includes('fine') && r.status === 0, String(r.stderr || r.error || '').slice(-600));
+
+fine('scansioni');
