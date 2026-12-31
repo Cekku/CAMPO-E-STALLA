@@ -20,10 +20,12 @@ async function worker(avanzamento) {
 /** Ritorna per ogni pagina { width, height, words: [{ text, x0, x1, top, bottom }] } in punti PDF.
  *  Prima prova il PC (ponte dell'archivio con PP-OCR, più preciso: 1.45.0); se il ponte è spento (telefono) o non
  *  riesce, legge qui con Tesseract. L'array ha `motore` = 'ppocr…' o 'tesseract'. */
+const LETTE = new WeakMap(); // lo stesso file provato da più lettori si legge una volta sola
 export async function ocrPagine(bytes, avanzamento = () => { }) {
-  const pc = await sulPC(bytes, avanzamento);
-  if (pc) { avanzamento(1); return pc; }
-  const out = await ocrQui(bytes, avanzamento); out.motore = 'tesseract'; return out;
+  const pronte = LETTE.get(bytes) || await sulPC(bytes, avanzamento);
+  if (pronte) { avanzamento(1); LETTE.set(bytes, pronte); return pronte; }
+  const out = await ocrQui(bytes, avanzamento); out.motore = 'tesseract';
+  LETTE.set(bytes, out); return out;
 }
 
 let AVVISATO = false;   // l'avviso del ponte che non legge si mostra una volta sola

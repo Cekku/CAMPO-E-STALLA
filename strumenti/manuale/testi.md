@@ -261,6 +261,8 @@ La produzione entra caricando il file Excel del portale dell'inverter; ricaricar
 4. Dà a ogni riga una categoria con le regole, che puoi cambiare.
 5. La riga alimenta magazzino, tracciabilità, latte, centri di costo e conto economico: si carica una volta sola.
 
+**Note di addebito.** Le note dell'azienda sanitaria e dell'associazione allevatori non passano dalla fattura elettronica: l'app le legge dal PDF, anche scansionato, e controlla che righe e totale tornino. Nel confronto con l'elenco del portale non contano come differenze. Un PDF in un formato sconosciuto si confronta con le fatture già caricate (partita IVA, numero, data e totale): se è una copia si collega a quella.
+
 **Fatture mancanti** confronta quelle caricate con l'elenco dell'anno del portale e cerca nell'archivio del PC quelle che non ci sono. **Preventivi** porta le offerte alla stessa unità, con trasporto, sconto e giorni di pagamento.
 
 ## Banca e personale

@@ -118,7 +118,8 @@ export function confronta(el, fattureCaricate) {
     if (cp && p.cp !== cp) r.note.push('P.IVA caricata ' + (p.f.piva || '—'));
     return r;
   });
-  const inPiu = pool.filter(p => !p.usata && p.anno === el.anno).map(p => p.f);
+  // le note di addebito escluse dalla fattura elettronica sul portale non ci sono mai: non è una differenza
+  const inPiu = pool.filter(p => !p.usata && p.anno === el.anno && !p.f.fuoriPortale).map(p => p.f);
   const somma = a => r2(a.reduce((t, x) => t + Math.abs(N(x.totale)), 0));
   const man = out.filter(r => r.stato === 'manca'), div = out.filter(r => r.stato === 'diversa');
   return { righe: out, inPiu, conta: { tot: out.length, ok: out.filter(r => r.stato === 'ok').length, manca: man.length, mancaEuro: somma(man), diversa: div.length, acconto: out.filter(r => r.stato === 'acconto').length, inPiu: inPiu.length, inPiuEuro: somma(inPiu) } };

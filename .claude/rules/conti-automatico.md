@@ -52,3 +52,12 @@ paths:
 - `numeroTorna`: legge anche "document nr 42/00" e non scambia un nome di ditta che comincia per "Fattor" con la parola fattura.
 - `spostaPagamenti()`, una volta sola (`cfg.auto.spostati`, così le scelte a mano restano): un pagamento la cui causale dice il numero di un'altra fattura della stessa ditta, con lo stesso importo e tutta da pagare, passa a quella.
 - Prova a secco sui dati veri: 394 documenti riletti, 24 fatture nuove, nessun doppione, secondo giro vuoto. Prove: `prove/copie-archivio.test.mjs`. Le distinte di effetti (RiBa) si leggono dalla 1.111.0: `conti-banca-paghe.md`.
+
+### Fatture non lette: rilettura, copie dal testo, documenti di altri (1.113.0, 31/12/2026)
+
+- `LETTORE_FATTURE` 2: fatture e note `nonletto` si riprovano una volta sola (`fatturaDaRileggere`). Chi aggiunge un formato di fattura alza il numero.
+- `fatturaNelTesto(testo)`: se nessun lettore riesce, dal testo dell'archivio si cerca la fattura già caricata. Data e totale sempre; poi P.IVA e numero (anche le sole ultime cifre), oppure numero intero con la serie se la P.IVA manca; per una nostra vendita basta la P.IVA del cliente (conteggio di macellazione). Una sola candidata, altrimenti niente.
+- Le note di credito si abbinano solo a fatture con totale negativo; un numero di 1-2 cifre vale solo dopo "n." o "fattura", o con la sua serie.
+- Senza la nostra P.IVA, senza il nome dell'azienda e con il codice fiscale di una persona il documento va in `ignorato` ("intestata a una persona, non all'azienda"). Una fattura PDF con la P.IVA cliente di un'altra ditta va nei dubbi.
+- `fattureArrivate(r)`: una distinta con "RiBa senza fattura" si rilegge quando entra una fattura con quell'importo; `provate` nel record tiene quelle già tentate, così non gira a vuoto. Le distinte messe da parte (`ignorato`) non si riaprono.
+- Prova a secco sui dati veri: 49 fatture nuove da 45 documenti, tutte con i conti che tornano, 52 copie collegate, nessun doppione, secondo giro vuoto; 5 RiBa su 6 dell'associazione allevatori trovano la fattura. Prove: `prove/addebiti.test.mjs`.
