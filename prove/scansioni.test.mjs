@@ -37,7 +37,7 @@ sezione('2. Dal telefono all\'archivio');
   // ponte finto
   const W = 'C:\\Archivio\\', chiamate = []; let acceso = false, versione = 9, rifiuto = '';
   const D = { quando: 'x', cerco: false, in_corso: false, proposte: [], gia: [], fatti: [], cartelle: ['01 SOCIETA', '03 FATTURE/2026/RICEVUTE'] };
-  let testoFinto = ''; const tipi = {};
+  let testoFinto = ''; const tipi = {}; let suCerca = () => { };
   let nuova = { cartella: '03 FATTURE/2026/RICEVUTE', altre: ['01 SOCIETA'], nome: 'Prova.pdf', sicuro: false, motivo: 'da controllare' };
   globalThis.fetch = async (url, o = {}) => {
     if (!acceso) throw new TypeError('Failed to fetch');
@@ -47,7 +47,7 @@ sezione('2. Dal telefono all\'archivio');
     if (p.startsWith('/testo/')) return r({ testo: testoFinto });
     if (p === '/scansione') { D.ora = 'imp-' + c.id; return r({ impronta: D.ora, nome_file: 'Scansione x.pdf', gia: false }); }
     if (p === '/smista') return r(D);
-    if (p === '/smista/cerca') { if (nuova) D.proposte.push({ impronta: D.ora, ...nuova }); return r({ cerco: true }); }
+    if (p === '/smista/cerca') { D.quando += '+'; suCerca(); if (nuova) D.proposte.push({ impronta: D.ora, ...nuova }); return r({ cerco: true }); }
     if (p === '/smista/sposta') {
       if (rifiuto) return r({ errore: rifiuto }, 409);
       const f = { id: 's' + chiamate.length, impronta: c.impronta, a: W + c.cartella.replace(/\//g, '\\') + '\\' + c.nome }; D.fatti.unshift(f); return r({ fatto: f });
@@ -141,16 +141,20 @@ sezione('2. Dal telefono all\'archivio');
     D.proposte = [orig]; nuova = { cartella: '01 SOCIETA', altre: [], nome: 'Letto male.pdf', sicuro: false, motivo: 'm', simile: { nome: 'orig.pdf', dove: 'Downloads', archivio: false, impronta: 'imp-originale', originale: true } };
     const a4 = await nuovaScansione(); await inviata(a4); await SC.giro();
     t('originale fra gli arrivati: cartella e nome sono i suoi', una(a4).proposta.nome === 'Originale giusto.pdf' && una(a4).proposta.cartella === '02 ENTI' && una(a4).proposta.simile.impronta === 'imp-originale' && !una(a4).proposta.sicuro, una(a4));
-    da = chiamate.length; const imp4 = una(a4).impronta; await SC.tieniOriginale(a4, '02 ENTI', 'Mio nome.pdf'); await SC.giro();
+    da = chiamate.length; await SC.tieniOriginale(a4, 'un-altro', '02 ENTI', 'x.pdf'); await SC.giro();
+    t('originale diverso da quello visto: non si sposta', !rotte('/smista/sposta', da).length && !una(a4).scelta && /cambiata/.test(una(a4).errore), una(a4));
+    da = chiamate.length; const imp4 = una(a4).impronta; await SC.tieniOriginale(a4, 'imp-originale', '02 ENTI', 'Mio nome.pdf'); await SC.giro();
     t('va in archivio l\'originale, la scansione si salta', rotte('/smista/sposta', da).map(x => x.impronta).join() === 'imp-originale' && rotte('/smista/salta', da)[0].impronta === imp4 && una(a4).stato === 'archiviata' && una(a4).originale && una(a4).nome === 'Mio nome.pdf', una(a4));
+    D.ora = 'altro-file'; const prop4 = D.proposte.find(x => x.impronta === imp4); prop4.simile = { ...prop4.simile, archivio: true };      // ricalcolata con l'originale in archivio
+    suCerca = () => { prop4.simile = { ...prop4.simile, archivio: false }; };
     da = chiamate.length; await SC.annulla(a4); await SC.giro(); await SC.giro();
-    t('annulla: torna l\'originale e la scansione si ripropone', rotte('/smista/annulla', da).length === 1 && rotte('/smista/salta', da)[0].si === false && una(a4).stato === 'proposta' && !una(a4).originale, una(a4));
+    t('annulla: torna l\'originale e la scansione si ripropone', rotte('/smista/annulla', da).length === 1 && rotte('/smista/salta', da)[0].si === false && rotte('/smista/cerca', da).length === 1 && una(a4).stato === 'proposta' && !una(a4).originale && !una(a4).proposta.simile.archivio, una(a4)); suCerca = () => { };
     // risposta persa: l'originale è già stato spostato
-    D.fatti.unshift({ id: 'perso', impronta: 'imp-originale', a: W + '02 ENTI\\Gia.pdf' }); da = chiamate.length; await SC.tieniOriginale(a4, '02 ENTI', 'x.pdf'); await SC.giro();
+    D.fatti.unshift({ id: 'perso', impronta: 'imp-originale', a: W + '02 ENTI\\Gia.pdf' }); da = chiamate.length; await SC.tieniOriginale(a4, 'imp-originale', '02 ENTI', 'x.pdf'); await SC.giro();
     t('già spostato: non si sposta due volte', !rotte('/smista/sposta', da).length && una(a4).stato === 'archiviata' && una(a4).nome === 'Gia.pdf', una(a4));
     // originale già in archivio
     nuova = { ...nuova, simile: { ...nuova.simile, dove: '02 ENTI/AVVISI', archivio: true } }; const a5 = await nuovaScansione(); await inviata(a5); await SC.giro(); da = chiamate.length;
-    await SC.tieniOriginale(a5, '', ''); await SC.giro();
+    await SC.tieniOriginale(a5, 'imp-originale', '', ''); await SC.giro();
     t('originale in archivio: niente si sposta', una(a5).stato === 'gia' && una(a5).dove === '02 ENTI/AVVISI' && !rotte('/smista/sposta', da).length && rotte('/smista/salta', da).length === 1, una(a5));
     versione = 9; D.proposte = []; D.fatti = [];
   }

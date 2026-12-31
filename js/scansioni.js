@@ -23,7 +23,7 @@ export const TIPI = [['fattura', 'Fattura', 'file-text'], ['ddt', 'DDT', 'truck'
 export const nomeTipo = k => (TIPI.find(t => t[0] === k) || [])[1] || '';
 const PROVE_TIPO = 3;
 /** Il PC sta ancora rifacendo la proposta con il tipo scelto? */
-export const attendeTipo = r => inCorso(r) && !r.scelta && (r.genere || '') !== ((r.proposta || {}).tipo || '') && (r.ricercheTipo || 0) < PROVE_TIPO;
+export const attendeTipo = r => inCorso(r) && !r.scelta && r.generePC !== undefined && (r.genere || '') !== ((r.proposta || {}).tipo || '') && (r.ricercheTipo || 0) < PROVE_TIPO;
 export const fileDi = r => 'conti/scan-' + r.id.slice(PRE.length);      // la cartella "conti" la vede solo il titolare
 export const tutte = () => S.econfig.filter(x => String(x.id).startsWith(PRE)).sort((a, b) => String(b.quando).localeCompare(String(a.quando)));
 export const cartelle = () => (S.econfig.find(x => x.id === CARTELLE) || {}).elenco || [];
@@ -55,7 +55,7 @@ export async function aggiungi(bytes, pagine) {
 /* ---------------- risposte di Marco: le esegue il PC ---------------- */
 export const conferma = (id, cartella, nome) => segna(id, { scelta: { cartella, nome }, errore: '' }).then(passo);
 /** Al posto della scansione vale l'originale che il PC ha già trovato (proposta.simile). */
-export const tieniOriginale = (id, cartella, nome) => segna(id, { scelta: { cartella, nome, originale: true }, errore: '' }).then(passo);
+export const tieniOriginale = (id, impronta, cartella, nome) => segna(id, { scelta: { cartella, nome, originale: impronta }, errore: '' }).then(passo);
 /** Che documento è: '' = tolto. Si può scegliere o cambiare anche quando il PC l'ha già letta. */
 export const scegliTipo = (id, genere) => segna(id, { genere: TIPI.some(t => t[0] === genere) ? genere : '', ricercheTipo: 0 }).then(passo);
 export const annulla = id => segna(id, { annulla: true, errore: '' }).then(passo);
@@ -106,6 +106,7 @@ async function manda() {
 /* ---------------- PC: consegna al ponte, proposta, spostamento ---------------- */
 const daPC = r => ['online', 'sulpc', 'proposta'].includes(r.stato) || !!r.annulla;
 async function lavoraSulPC() {
+  lavora = false;
   if (!tutte().some(daPC)) return;
   const AD = await import('./views/archivio-dati.js');
   if (AD.conf().prova || !AD.pcVicino() || (await controllaPonte()) !== 'acceso') return;
@@ -123,7 +124,7 @@ async function lavoraSulPC() {
   }
   // tipo scelto (o cambiato) dopo la consegna
   if (st.versione >= PONTE_TIPO) for (const r of tutte().filter(x => ['sulpc', 'proposta'].includes(x.stato) && !x.scelta && (x.genere || '') !== (x.generePC || ''))) {
-    try { await chiama('/scansione/tipo', { impronta: r.impronta, tipo: r.genere || '' }); await segna(r.id, { generePC: r.genere || '' }); cerca = true; }
+    try { await chiama('/scansione/tipo', { impronta: r.impronta, tipo: r.genere || '' }); await segna(r.id, { generePC: r.genere || '', ricercheTipo: 0 }); cerca = true; }
     catch (e) { if (e.spento) throw e; await errore(r, e); }
   }
   let d = await chiama('/smista');
@@ -131,8 +132,8 @@ async function lavoraSulPC() {
   if (JSON.stringify(d.cartelle) !== JSON.stringify(cartelle())) await store.put('econfig', CARTELLE, { tipo: 'cartelle-archivio', elenco: d.cartelle });
   // scansioni consegnate e non ancora lette: si chiede una ricerca, se il PC non ne sta già facendo una
   const senza = () => tutte().filter(x => x.stato === 'sulpc' && !trovata(d, x));
-  // proposte fatte prima che si scegliesse il tipo: vanno rifatte
-  const vecchia = x => { const p = d.proposte.find(y => y.impronta === x.impronta); return !!p && x.generePC !== undefined && (p.tipo || '') !== x.generePC && (x.ricercheTipo || 0) < PROVE_TIPO; };
+  // proposte fatte prima che si scegliesse il tipo, o prima di annullare un originale (r.rifai = ora di quelle vecchie): vanno rifatte
+  const vecchia = x => { const p = d.proposte.find(y => y.impronta === x.impronta); return !!p && ((x.generePC !== undefined && (p.tipo || '') !== x.generePC) || (!!x.rifai && x.rifai === d.quando)) && ((x.ricercheTipo || 0) < PROVE_TIPO || !!d.cerco); };
   const daRifare = () => tutte().filter(x => ['sulpc', 'proposta'].includes(x.stato) && !x.scelta && vecchia(x));
   if ((senza().length || daRifare().length) && !d.cerco && !d.in_corso && (cerca || Date.now() - ultimaCerca > 3 * 60e3)) {
     ultimaCerca = Date.now();
@@ -153,7 +154,7 @@ async function lavoraSulPC() {
         // il PC la rilegge e la propone di nuovo; `mano` = aspetta la conferma, non torna in archivio da sola
         ultimaCerca = 0;
         if (r.originale) await chiama('/smista/salta', { impronta: r.impronta, si: false });
-        await segna(r.id, { annulla: false, scelta: null, stato: 'sulpc', mano: true, originale: false, ricerche: 0, sposta: null, dove: '', nome: '', errore: '' });
+        await segna(r.id, { annulla: false, scelta: null, stato: 'sulpc', mano: true, originale: false, ...(r.originale ? { rifai: d.quando || null, ricercheTipo: 0 } : {}), ricerche: 0, sposta: null, dove: '', nome: '', errore: '' });
       } else if (f) await archiviata(r, f);           // spostata adesso, prima, o dalla pagina File nuovi
       else if (r.stato === 'online') continue;        // consegna non riuscita: si riprova al prossimo giro
       else if (g && !p) await finita(r, { stato: 'gia', dove: g.dove });
@@ -168,7 +169,7 @@ async function lavoraSulPC() {
         if (r.stato === 'sulpc' || (!r.scelta && r.base !== base)) {      // proposta nuova, o rifatta con il tipo scelto
           prop = await confronta(r.impronta, prop);       // la stessa fattura è già nei Conti? data e numero giusti
           const simile = s && (s.archivio || o) ? { nome: s.nome, dove: s.dove, archivio: !!s.archivio, impronta: s.impronta } : null;
-          await segna(r.id, { stato: 'proposta', base, proposta: Object.assign({}, prop, { tipo: p.tipo || '', simile }), errore: r.stato === 'sulpc' ? '' : r.errore || '' });
+          await segna(r.id, { stato: 'proposta', base, rifai: null, proposta: Object.assign({}, prop, { tipo: p.tipo || '', simile }), errore: r.stato === 'sulpc' ? '' : r.errore || '' });
         }
         const x = r.scelta || (r.stato === 'sulpc' && !r.mano && prop.sicuro && prop.cartella ? prop : null);   // sicura: va da sola, si può annullare
         if (x) await archiviata(r, (await chiama('/smista/sposta', { impronta: r.impronta, cartella: x.cartella, nome: x.nome, proposta: { nome: (una(r.id).proposta || prop).nome } })).fatto);
@@ -185,7 +186,8 @@ async function lavoraSulPC() {
 let ultimaCerca = 0, lavora = false;      // lavora: il PC sta rifacendo le proposte
 /** Marco tiene l'originale: va in archivio lui (se non c'è già) e la scansione resta in Download, senza più proporla. */
 async function originale(r, d, chiama) {
-  const s = (r.proposta || {}).simile; if (!s) return segna(r.id, { scelta: null, errore: 'Il PC non trova più l\'originale: scegli di nuovo' });
+  // la proposta può essere cambiata mentre Marco toccava: mai un originale diverso da quello che ha visto
+  const s = (r.proposta || {}).simile; if (!s || s.impronta !== r.scelta.originale) return segna(r.id, { scelta: null, errore: 'La proposta è cambiata: guarda e scegli di nuovo' });
   const salta = () => chiama('/smista/salta', { impronta: r.impronta, si: true }).catch(e => console.warn('scansioni', e));   // al peggio torna in File nuovi
   if (s.archivio) { await salta(); return finita(r, { stato: 'gia', dove: s.dove, scelta: null }); }
   const f = d.fatti.find(x => x.impronta === s.impronta && !x.annullato)      // già spostato (risposta persa, o da File nuovi)

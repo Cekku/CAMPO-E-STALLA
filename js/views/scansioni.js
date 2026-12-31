@@ -146,12 +146,12 @@ export async function snAct(a, b, d) {
     case 'sn-ok': {
       if (!r) return;
       const orig = a === 'sn-orig' && (r.proposta || {}).simile; if (a === 'sn-orig' && !orig) return ridisegna();
-      if (orig && orig.archivio) { await S.tieniOriginale(r.id, '', ''); bozze.delete(r.id); toast('Tengo l\'originale: la scansione non va in archivio'); return ridisegna(); }
+      if (orig && orig.archivio) { await S.tieniOriginale(r.id, orig.impronta, '', ''); bozze.delete(r.id); toast('Tengo l\'originale: la scansione non va in archivio'); return ridisegna(); }
       const x = bozze.get(d.id) || {}, p = r.proposta || {}, cartella = (x.cartella ?? p.cartella ?? '').trim(), nome = (x.nome ?? p.nome ?? '').trim();
       if (!cartella) return toast('Scegli prima la cartella', 'err');
       if (S.cartelle().length && !S.cartelle().includes(cartella) && cartella !== p.cartella && !(p.altre || []).includes(cartella)) return toast('Questa cartella non c\'è: scegline una dall\'elenco', 'err');
       if (!nome) return toast('Scrivi il nome del file', 'err');
-      await (orig ? S.tieniOriginale : S.conferma)(r.id, cartella, nome); bozze.delete(r.id); toast(orig ? 'Il PC mette in archivio l\'originale' : 'Confermata: la mette in archivio il PC'); return ridisegna();
+      await (orig ? S.tieniOriginale(r.id, orig.impronta, cartella, nome) : S.conferma(r.id, cartella, p.simile ? nome.replace(/\.(jpe?g|png|tiff?|docx?|xlsx?)$/i, '.pdf') : nome)); bozze.delete(r.id); toast(orig ? 'Il PC mette in archivio l\'originale' : 'Confermata: la mette in archivio il PC'); return ridisegna();
     }
     case 'sn-annulla': return r && arm(b, 'Rimetti in Download', async () => { await S.annulla(r.id); toast('Il PC la toglie dall\'archivio'); ridisegna(); });
     case 'sn-togli': return r && arm(b, ['sulpc', 'proposta'].includes(r.stato) ? 'Togli: il file resta in Download' : S.inCorso(r) ? 'Elimina la scansione' : 'Togli dall\'elenco', async () => { await S.togli(r.id); bozze.delete(r.id); ridisegna(); });
