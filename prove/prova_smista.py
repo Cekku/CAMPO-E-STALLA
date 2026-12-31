@@ -190,7 +190,7 @@ t('un altro avviso dello stesso ente no', S_.di('altro') is None and S_.di('vuot
 # ---------------------------------------------------------------- tipo scelto da Marco alla scansione (1.117.0)
 for c, x, atteso in [('03 FATTURE/<ANNO>/RICEVUTE', 'Mangimi Esempio', 'fattura'), ('03 FATTURE/DDT', 'Mangimi Esempio', 'ddt'), ('01 SOCIETA', 'DDT', 'ddt'),
                      (M.BONIFICI, 'Mangimi Esempio', 'bonifico'), ('10 TERRENI E FABBRICATI/DEMANIO', 'Bonifico', 'bonifico'), (M.CEDOLINI, 'Cedolini', 'personale'), (M.STIPENDI, 'Rossi Ugo', 'bonifico personale'),
-                     ('16 PRIVATO SOCI/BADANTI', 'Bonifico', ''), ('08 FISCO/PARCELLE', 'Studio Esempio', 'fattura'),
+                     ('16 PRIVATO SOCI/ESEMPIO', 'Bonifico', ''), ('08 FISCO/PARCELLE', 'Studio Esempio', 'fattura'),
                      ('11 STALLA E ANIMALI/ANALISI', 'Rapporto di prova', 'stalla'), ('10 TERRENI E FABBRICATI', 'Contratto', ''), ('01 SOCIETA', None, '')]:
     t(f'pulsante di {c} {x}', M.tipi_di(c, x) == set(atteso.split()), M.tipi_di(c, x))
 try:
@@ -215,6 +215,9 @@ if con_numpy:
     e = pr(T_, 'fattura')
     t('anno non letto: quello di arrivo, e lo si dice', e['cartella'] == '03 FATTURE/2026/RICEVUTE' and not e['anno_letto'] and not e['sicuro'] and 'anno' in e['motivo'], e)
     t('cartella senza anno: niente da chiedere', b['anno_letto'] and "l'anno" not in b['motivo'], b)
+    mz = M.Modello(L[6:9] + L[:6])
+    z = M.proposta(mz, {'testo': f'documento {parole} vettore colli firma', 'nome_file': 'x.pdf', 'metodo': 'ocr-pdf', 'pagine': 1, 'genere': 'documento', 'modificato': 1780000000})
+    t('anno messo solo in un\'altra cartella: si chiede lo stesso', z['cartella'] == '03 FATTURE/DDT' and z['altre'] == ['03 FATTURE/2026/RICEVUTE'] and not z['anno_letto'] and "l'anno" not in z['motivo'], z)
     e = pr(T_ + ' Udine, 05/03/2025', 'fattura')
     t('anno letto', e['anno_letto'] and e['cartella'] == '03 FATTURE/2025/RICEVUTE', e)
     s4 = pr('analisi latte campione', 'stalla')
