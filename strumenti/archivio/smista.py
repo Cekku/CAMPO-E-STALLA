@@ -68,6 +68,10 @@ def _saltati_f():
     return os.path.join(A.DATI, 'smista-saltati.json')
 
 
+def _tipi_f():
+    return os.path.join(A.DATI, 'scansioni-tipi.json')
+
+
 def _leggi(f, vuoto):
     try:
         with open(f, encoding='utf-8') as h:
@@ -108,6 +112,26 @@ def pezzi(testo, nome='', rel=''):
 def classe(rel):
     """'03 FATTURE/2026/RICEVUTE/x.pdf' -> '03 FATTURE/<ANNO>/RICEVUTE'"""
     return '/'.join(ANNO if re.fullmatch(r'20\d\d', x) else x for x in rel.replace('\\', '/').split('/')[:-1])
+
+
+TIPI = ('fattura', 'ddt', 'bonifico', 'stalla', 'personale', 'altro')      # i pulsanti dopo lo scatto
+
+
+def tipo_di(cl, tipo):
+    """A quale pulsante della scansione appartiene un documento già in archivio: lo dicono la cartella e il tipo scritto nel nome.
+    '' per tutti gli altri."""
+    cl, tipo = cl.upper(), (tipo or '').lower()
+    if re.search(r'\bDDT\b|TRASPORTO', cl) or re.match(r'ddt\b|documento di trasporto|bolla\b', tipo):
+        return 'ddt'
+    if cl.startswith('05 '):
+        return 'personale'
+    if re.search(r'BONIFIC|STIPENDI|\bRIBA\b', cl) or re.match(r'bonific|contabil|quietanza|ricevuta di (?:pagamento|bonifico)', tipo):
+        return 'bonifico'
+    if re.match(r'\d\d [^/]*(?:STALLA|ANIMALI|ALLEVAMENTO|BESTIAME)', cl):
+        return 'stalla'
+    if cl.startswith('03 FATTURE') or re.match(r'fattur|nota di (?:credito|addebito)|parcella|proforma', tipo):
+        return 'fattura'
+    return ''
 
 
 def _sq(s):
@@ -214,6 +238,7 @@ class Modello:
         self._nomi(zip(self.rel, cl, testi))
         self.impara = I.Impara(self.rel, testi, nostri)
         self.tipi = [p['tipo'] for p in self.impara.p]
+        self.pulsante = np.array([tipo_di(c, x) for c, x in zip(cl, self.tipi)], dtype=object)
         n = collections.Counter(x for x in self.tipi if x)
         self.titoli = sorted((x for x, k in n.items() if k >= 3 and len(x) >= 3 and x not in self.impara.chi and not re.match('Bonific|Contabil', x)), key=len, reverse=True)
         # cartelle con l'anno: o l'anno è quello del documento (fatture), o è quello della pratica e dentro ci stanno date diverse
@@ -280,8 +305,9 @@ class Modello:
     def nome(self, che, k):
         return self.nomi.get(che, {}).get(k)
 
-    def vota(self, testo, nome=''):
-        """-> (classe, accordo, somiglianza, altre classi, documenti più simili [(indice, somiglianza)])"""
+    def vota(self, testo, nome='', scelto=''):
+        """-> (classe, accordo, somiglianza, altre classi, documenti più simili [(indice, somiglianza)])
+        scelto: il tipo toccato da Marco alla scansione; allora votano solo i documenti di quel tipo"""
         np = self.np
         q = np.zeros(DIM, np.float32)
         for k, v in pezzi(testo, nome).items():
@@ -291,6 +317,11 @@ class Modello:
         if not n or not len(self.y):
             return None, 0.0, 0.0, [], []
         s = np.bincount(self.riga, self.val * (q / n)[self.col], len(self.y))
+        classi = self.classi
+        if scelto:
+            mie = self.pulsante == scelto
+            s = np.where(mie, s, 0)
+            classi = [self.classi[i] for i in sorted(set(self.y[mie].tolist()))]
         t = np.argsort(-s)[:200]
         forza = np.maximum(s[t], 0) ** 4
         voti = np.bincount(self.y[t[:VICINI]], forza[:VICINI], len(self.classi))
@@ -305,18 +336,19 @@ class Modello:
             t, forza = t[o], forza[o]
             voti = np.bincount(self.y[t[:VICINI]], forza[:VICINI], len(self.classi))
             p = int(voti.argmax())
-        larghi = np.bincount(self.y[t[:25]], forza[:25], len(self.classi))
+        # le altre cartelle: prima quelle dei 25 più simili, poi le successive fino a tre
+        larghi = np.bincount(self.y[t[:25]], forza[:25], len(self.classi)) + 1e-6 * np.bincount(self.y[t], forza, len(self.classi))
         altre = [self.classi[int(i)] for i in np.argsort(-larghi)[:4] if larghi[i] > 0 and i != p][:3]
         vicino = float(max(s[j] for j in t[:VICINI] if self.y[j] == p))
         cl = self.classi[p]
         if cl not in SERIE:                      # cartella di un'altra persona: si passa a quella di chi è scritto nel documento
             tutti = np.bincount(self.y[t], forza, len(self.classi))
-            giusta = self.impara.cartella(cl, testo, self.classi, {self.classi[i]: float(tutti[i]) for i in np.nonzero(tutti)[0]})
+            giusta = self.impara.cartella(cl, testo, classi, {self.classi[i]: float(tutti[i]) for i in np.nonzero(tutti)[0]})
             if giusta != cl:
                 altre = [cl] + [x for x in altre if x != giusta][:2]
                 cl = giusta
-        stessi = [int(j) for j in t if self.classi[self.y[j]] == cl][:12]
-        vicini = sorted({*stessi, *map(int, t[:12])}, key=lambda j: -s[j])
+        stessi = [int(j) for j in t if self.classi[self.y[j]] == cl and s[j] > 0][:12]
+        vicini = sorted({*stessi, *(int(j) for j in t[:12] if s[j] > 0)}, key=lambda j: -s[j])
         return cl, min(float(voti[p] / voti.sum()), .98 if tit else 1), vicino, altre, [(j, float(s[j]) * (1 if self.classi[self.y[j]] == cl else .7)) for j in vicini]
 
 
@@ -429,6 +461,12 @@ def proposta(m, r, persone=(), az=()):
     est = os.path.splitext(nome)[1].lower()
     cl, acc, som, altre, vicini = m.vota(t, nome)
     certa = bool(cl) and cl in SERIE and acc >= ACCORDO and som >= SOMIGLIANZA
+    scelto = r.get('tipo_scelto') or ''
+    ristretto = scelto not in ('', 'altro') and scelto in m.pulsante
+    if ristretto:                                 # il tipo scelto restringe le cartelle, ma da solo non rende mai sicura una proposta
+        prima = cl
+        cl, acc, som, altre, vicini = m.vota(t, nome, scelto)
+        certa = certa and cl == prima
     letto = nome_serie(m, cl, t) if cl in SERIE else None
     if letto:
         base, data, sicuro, motivo = letto
@@ -464,8 +502,11 @@ def proposta(m, r, persone=(), az=()):
             motivo = 'la cartella è chiara, ma il nome va controllato'
         if vuota:
             motivo += '; la data non si legge: scrivila tu'
-    metti = lambda k: m.con_anno(k, anno, vicini)
-    return {'cartella': metti(cl) if cl else None, 'altre': [x for x in map(metti, altre) if x], 'nome': pulisci(base) + est,
+    # anno non letto: con il tipo scelto la cartella si mostra lo stesso, con l'anno di arrivo (non va mai da sola)
+    ac = anno or (dt.datetime.fromtimestamp(r['modificato']).year if ristretto and r['modificato'] else None)
+    cart = m.con_anno(cl, ac, vicini) if cl else None
+    altre = [x for x in dict.fromkeys(m.con_anno(k, ac, vicini) for k in altre) if x and x != cart]
+    return {'cartella': cart, 'altre': altre, 'tipo': scelto, 'nome': pulisci(base) + est,
             'data': data, 'sicuro': bool(sicuro and certa and anno), 'motivo': motivo, 'accordo': round(acc, 3)}
 
 
@@ -545,13 +586,14 @@ def calcola():
         for rel in arch.values():
             c, _, n = rel.replace('\\', '/').rpartition('/')
             occupati[c.lower()].add(n.lower())
+        scelti = tipi_scelti()
         fatte = {}
         for i, r in nuovi.items():
             x = testi.get(i)
             try:
                 p = proposta(m, {'testo': x['testo'] if x else '', 'metodo': x['metodo'] if x else '', 'pagine': x['pagine'] if x else 0,
-                                 'nome_file': os.path.basename(r['percorso']), 'genere': r['genere'], 'modificato': r['modificato']},
-                             persone, az)
+                                 'nome_file': os.path.basename(r['percorso']), 'genere': r['genere'], 'modificato': r['modificato'],
+                                 'tipo_scelto': scelti.get(i)}, persone, az)
             except Exception as e:                  # un documento strano non ferma gli altri
                 print(f'  senza proposta: {type(e).__name__}')
                 continue
@@ -567,7 +609,8 @@ def calcola():
             s = simili.di(i)
             if s:                                   # scansione e originale digitale dello stesso foglio, o già archiviato
                 dove = arch[s].replace('\\', '/') if s in arch else nuovi[s]['percorso']
-                p['simile'] = {'nome': re.split(r'[\\/]', dove)[-1], 'dove': re.sub(r'[\\/][^\\/]*$', '', dove), 'archivio': s in arch}
+                p['simile'] = {'nome': re.split(r'[\\/]', dove)[-1], 'dove': re.sub(r'[\\/][^\\/]*$', '', dove), 'archivio': s in arch, 'impronta': s,
+                               'originale': scansito(testi.get(i)) and not scansito(testi.get(s))}      # l'altro è il file vero, questo la sua scansione
                 p.update(sicuro=False, motivo=f"potrebbe essere lo stesso documento di «{p['simile']['nome']}», " + ('già in archivio' if s in arch else 'fra i file arrivati'))
             out.append({'impronta': i, 'percorso': r['percorso'], 'arrivato': r['modificato'], **p})
     db.close()
@@ -575,6 +618,11 @@ def calcola():
     _scrivi(_proposte_f(), {'quando': A.adesso(), 'gia': gia, 'proposte': out})
     print(f"Proposte: {len(out)} ({sum(p['sicuro'] for p in out)} sicure), già in archivio {len(gia)}, {time.time() - t0:.0f} s")
     return len(out)
+
+
+def scansito(x):
+    """Letto con la lettura ottica, o senza testo: non è il file originale. x: riga di testi, None se non letto"""
+    return not x or not x['testo'] or (x['metodo'] or '').startswith('ocr')
 
 
 class Simili:
@@ -674,6 +722,22 @@ def salta(corpo):
         (s.add if corpo.get('si', True) else s.discard)(corpo['impronta'])
         _scrivi(_saltati_f(), sorted(s))
     return {'saltati': len(s)}
+
+
+def tipi_scelti():
+    """{impronta: tipo} dei documenti scansionati con il telefono"""
+    d = _leggi(_tipi_f(), {})
+    return {k: v for k, v in d.items() if v in TIPI} if isinstance(d, dict) else {}
+
+
+def segna_tipo(imp, tipo):
+    """Il tipo toccato da Marco per una scansione ('' lo toglie). Chi chiama tiene _LOCK. Vale dalla prossima ricerca."""
+    if not re.fullmatch(r'[0-9a-f]{64}', str(imp or '')) or tipo not in ('', *TIPI):
+        raise Rifiuto('richiesta non valida')
+    d = tipi_scelti()
+    if d.get(imp, '') != tipo:
+        d.pop(imp, None)
+        _scrivi(_tipi_f(), {**d, imp: tipo} if tipo else d)
 
 
 # ---------------------------------------------------------------- spostare e annullare

@@ -25,9 +25,21 @@ def _pieno(p, imp):
 
 
 def ricevi(corpo):
-    """{"id", "dati": PDF in base64} -> {"impronta", "nome_file", "gia"}"""
+    """{"id", "dati": PDF in base64, "tipo" facoltativo} -> {"impronta", "nome_file", "gia"}"""
     with SM._LOCK:                               # due finestre dell'app che consegnano insieme, o uno spostamento in corso
-        return _ricevi(corpo)
+        r = _ricevi(corpo)
+        if corpo.get('tipo') in SM.TIPI:         # un tipo che non si conosce non ferma la consegna
+            SM.segna_tipo(r['impronta'], corpo['tipo'])
+        return r
+
+
+def tipo(corpo):
+    """{"impronta", "tipo"}: il tipo scelto o corretto dopo la consegna ('' lo toglie). Si salva e basta: vale dalla prossima ricerca."""
+    if not isinstance(corpo, dict) or not isinstance(corpo.get('tipo'), str):
+        raise SM.Rifiuto('richiesta non valida')
+    with SM._LOCK:
+        SM.segna_tipo(corpo.get('impronta'), corpo['tipo'])
+    return {'impronta': corpo['impronta'], 'tipo': corpo['tipo']}
 
 
 def _ricevi(corpo):
