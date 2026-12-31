@@ -34,22 +34,25 @@ export function pagina() {
 const quando = r => 'Scansione del ' + dataOra(r.quando) + (r.pagine ? ' · ' + (r.pagine === 1 ? '1 pagina' : nf(r.pagine) + ' pagine') : '');
 const sbaglio = r => (r.errore ? `<span class="t-bad small">${esc(r.errore)}</span>` : '');
 const vedi = r => r.senzaCopia ? '' : `<button class="btn sm" data-act="sn-vedi" data-id="${esc(r.id)}">${ic('file-text')}Vedi</button>`;
+const tipo = r => `<button type="button" class="btn sm" data-act="sn-chiedi" data-id="${esc(r.id)}">${r.genere ? 'Tipo: ' + esc(S.nomeTipo(r.genere)) : 'Che documento è?'}</button>`;
 const via = r => `<button class="iconbtn sm" data-act="sn-togli" data-id="${esc(r.id)}" aria-label="Togli la scansione">${ic('x')}</button>`;
 
 function scheda(r) {
   const p = r.proposta || {}, b = bozze.get(r.id) || {}, cart = b.cartella ?? p.cartella ?? '', nome = b.nome ?? p.nome ?? '';
-  const altre = [p.cartella, ...(p.altre || [])].filter((c, i, a) => c && c !== cart && a.indexOf(c) === i), k = esc(r.id);
+  const quattro = [p.cartella, ...(p.altre || [])].filter((c, i, a) => c && a.indexOf(c) === i).slice(0, 4), k = esc(r.id), s = p.simile;
   return `<div class="card ar-rv ar-nuovo"><div class="ar-prop"><div class="ar-ntesta"><span class="eyebrow">${esc(quando(r))}</span><span class="chip warn">Da confermare</span></div>
   ${p.motivo ? `<span class="muted small">${esc(p.motivo[0].toUpperCase() + p.motivo.slice(1))}</span>` : ''}${sbaglio(r)}
-  <div class="ar-form"><label class="ar-f2"><span>Cartella dell'archivio</span><input id="snc-${k}" list="sn-cart" data-act="sn-campo" data-id="${k}" data-k="cartella" value="${esc(cart)}" placeholder="Scrivi una parola e scegli la cartella" autocomplete="off"></label>
-  ${altre.length ? `<div class="ar-f2 ar-naltre"><span class="muted small">Oppure:</span>${altre.map(c => `<button type="button" class="btn sm ghost" data-act="sn-cart" data-id="${k}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
+  ${s ? `<div class="note-box">${ic('file-text')}<span><b>${s.archivio ? 'C\'è già l\'originale in archivio' : 'L\'originale è già sul PC'}</b><br>«${esc(s.nome)}»${s.archivio ? ' in ' + esc(s.dove) : ', fra i file arrivati'}. Si legge meglio della scansione: ti conviene tenere quello.</span></div>` : ''}
+  <div class="sn-riga">${tipo(r)}${S.attendeTipo(r) ? '<span class="muted small">Il PC sta cercando le cartelle giuste…</span>' : ''}</div>
+  <div class="ar-form">${quattro.length ? `<div class="ar-f2 sn-cartelle" role="group" aria-label="Cartelle più probabili"><span class="muted small">Tocca la cartella giusta</span>${quattro.map(c => `<button type="button" class="btn sm" data-act="sn-cart" data-id="${k}" data-v="${esc(c)}" aria-pressed="${c === cart}">${ic(c === cart ? 'check' : 'folder-open')}<span>${esc(c)}</span></button>`).join('')}</div>` : ''}
+  <label class="ar-f2"><span>${quattro.length ? 'Oppure un\'altra cartella' : 'Cartella dell\'archivio'}</span><input id="snc-${k}" list="sn-cart" data-act="sn-campo" data-id="${k}" data-k="cartella" value="${esc(cart)}" placeholder="Scrivi una parola e scegli la cartella" autocomplete="off"></label>
   <label class="ar-f2"><span>Nome del file</span><input id="snn-${k}" data-act="sn-campo" data-id="${k}" data-k="nome" value="${esc(nome)}" autocomplete="off"></label></div>
-  <div class="btns"><button class="btn sm primary" data-act="sn-ok" data-id="${k}">${ic('check')}Metti in archivio</button>${vedi(r)}<span class="sp"></span>${via(r)}</div></div></div>`;
+  <div class="btns">${s ? `<button class="btn sm primary" data-act="sn-orig" data-id="${k}">${ic('check')}${s.archivio ? 'Tieni l\'originale' : 'Archivia l\'originale'}</button>` : ''}<button class="btn sm${s ? '' : ' primary'}" data-act="sn-ok" data-id="${k}">${s ? 'Archivia la scansione' : ic('check') + 'Metti in archivio'}</button>${vedi(r)}<span class="sp"></span>${via(r)}</div></div></div>`;
 }
 function riga(r) {
   const qui = S.daMandare(r);
-  const [i, t] = r.scelta ? ['refresh-cw', 'Confermata: il PC la mette in archivio come «' + r.scelta.nome + '»'] : r.stato === 'telefono' && (r.errore || !qui) ? ['smartphone', qui ? 'Ancora su questo telefono' : 'Ancora sul telefono che l\'ha fatta. Se è questo, il file non c\'è più: rifai la scansione'] : PASSO[r.stato] || ['refresh-cw', ''];
-  return `<div class="ar-nriga"><div><b>${esc(quando(r))}</b><span class="muted small">${ic(i)} ${esc(t)}</span>${sbaglio(r)}</div><span class="btns">${qui ? `<button class="btn sm primary" data-act="sn-riprova">${ic('refresh-cw')}Riprova ora</button>` : ''}${vedi(r)}${r.scelta ? '' : via(r)}</span></div>`;
+  const [i, t] = r.scelta && r.scelta.originale ? ['refresh-cw', 'Il PC tiene l\'originale al posto della scansione'] : r.scelta ? ['refresh-cw', 'Confermata: il PC la mette in archivio come «' + r.scelta.nome + '»'] : r.stato === 'telefono' && (r.errore || !qui) ? ['smartphone', qui ? 'Ancora su questo telefono' : 'Ancora sul telefono che l\'ha fatta. Se è questo, il file non c\'è più: rifai la scansione'] : PASSO[r.stato] || ['refresh-cw', ''];
+  return `<div class="ar-nriga"><div><b>${esc(quando(r))}</b><span class="muted small">${ic(i)} ${esc(t)}</span>${sbaglio(r)}${r.scelta ? '' : `<span>${tipo(r)}</span>`}</div><span class="btns">${qui ? `<button class="btn sm primary" data-act="sn-riprova">${ic('refresh-cw')}Riprova ora</button>` : ''}${vedi(r)}${r.scelta ? '' : via(r)}</span></div>`;
 }
 function fatta(r) {
   const t = r.stato === 'gia' ? ['C\'era già in archivio', r.dove] : r.stato === 'aparte' ? ['Rimasta in Download sul PC', 'Il PC non riesce a proporla: il file è «' + (r.nomeFile || '') + '»'] : [r.nome, r.dove];
@@ -57,19 +60,29 @@ function fatta(r) {
   return `<div class="ar-nriga"><div><b>${esc(t[0] || '')}</b><span class="muted small">${esc(t[1] || '')} · ${esc(quando(r))}</span>${sbaglio(r)}</div>${azione}</div>`;
 }
 
-export function campo(t) { const b = bozze.get(t.dataset.id) || {}; b[t.dataset.k] = t.value; bozze.set(t.dataset.id, b); }
+export function campo(t) { const b = bozze.get(t.dataset.id) || {}; b[t.dataset.k] = t.value; bozze.set(t.dataset.id, b);
+  if (t.dataset.k === 'cartella') document.querySelectorAll('.sn-cartelle [data-act="sn-cart"]').forEach(x => { if (x.dataset.id === t.dataset.id) x.setAttribute('aria-pressed', x.dataset.v === t.value.trim()); });
+}
 
 /* ---------------- fotografare ---------------- */
 async function salva({ bytes, pagine }) {
-  await S.aggiungi(bytes, pagine); foto = [];
+  const id = await S.aggiungi(bytes, pagine); foto = [];
   toast('Scansione salvata: la mando al PC'); vaiAllaPagina();
+  return id;
+}
+/* facoltativo: la scansione è già salvata e parte lo stesso, chiudere la finestra non cambia niente */
+function chiediTipo(id) {
+  const r = S.tutte().find(x => x.id === id); if (!r) return;
+  openSheet('Che documento è?', `<p class="muted">Se lo tocchi, il PC cerca solo fra le cartelle adatte. Se non lo sai, chiudi pure.</p>
+  <div class="sn-tipi">${S.TIPI.map(([k, t, i]) => `<button class="btn" data-act="sn-tipo" data-id="${esc(id)}" data-v="${k}" aria-pressed="${r.genere === k}">${ic(i)}${esc(t)}</button>`).join('')}</div>
+  ${r.genere ? `<div class="btns"><button class="btn ghost" data-act="sn-tipo" data-id="${esc(id)}" data-v="">Togli il tipo</button></div>` : ''}`);
 }
 function vaiAllaPagina() {
   UI.area = 'archivio'; UI.tab = 'archivio'; UI.sub.archivio = 'scansioni'; UI.detail = null; ridisegna(); window.scrollTo(0, 0);
 }
 /* la scansione dello scanner non si butta mai: se l'app non riesce a tenerla resta nei Documenti del telefono */
 async function daScanner(r) {
-  try { await salva(r); }
+  try { chiediTipo(await salva(r)); }
   catch (e) { await salvaFile(`Scansione ${Date.now()}.pdf`, new Blob([r.bytes], { type: 'application/pdf' })); toast(e.message + ' Il PDF è nei Documenti del telefono.', 'err'); }
 }
 async function nuova() {
@@ -118,21 +131,27 @@ export async function snAct(a, b, d) {
     case 'sn-rifai': foto.pop(); return disegnaFogli();
     case 'sn-fatto': {
       if (!foto.length) return; b.disabled = true;
-      try { const x = { bytes: pdfDaFoto(foto), pagine: foto.length }; await salva(x); closeSheet(); } catch (e) { toast(e.message, 'err'); if (b.isConnected) b.disabled = false; }
+      try { const x = { bytes: pdfDaFoto(foto), pagine: foto.length }; const id = await salva(x); closeSheet(); chiediTipo(id); } catch (e) { toast(e.message, 'err'); if (b.isConnected) b.disabled = false; }
       return;
     }
     case 'sn-riprova': {
       b.disabled = true; let ok = false; try { ok = await S.riprova(); } catch (e) { console.warn('scansioni', e); }
       toast(ok ? 'Inviata' : 'Non è ancora partita: il motivo è scritto sotto la scansione', ok ? undefined : 'err'); return ridisegna();
     }
+    case 'sn-chiedi': return r && chiediTipo(r.id);
+    case 'sn-tipo': { closeSheet(); if (!r) return; await S.scegliTipo(r.id, d.v); if (d.v) toast('Tipo: ' + S.nomeTipo(d.v)); return ridisegna(); }
     case 'sn-altre': quante += PER_VOLTA; return ridisegna();
     case 'sn-cart': { const x = bozze.get(d.id) || {}; x.cartella = d.v; bozze.set(d.id, x); return ridisegna(); }
+    case 'sn-orig':
     case 'sn-ok': {
-      if (!r) return; const x = bozze.get(d.id) || {}, p = r.proposta || {}, cartella = (x.cartella ?? p.cartella ?? '').trim(), nome = (x.nome ?? p.nome ?? '').trim();
+      if (!r) return;
+      const orig = a === 'sn-orig' && (r.proposta || {}).simile; if (a === 'sn-orig' && !orig) return ridisegna();
+      if (orig && orig.archivio) { await S.tieniOriginale(r.id, '', ''); bozze.delete(r.id); toast('Tengo l\'originale: la scansione non va in archivio'); return ridisegna(); }
+      const x = bozze.get(d.id) || {}, p = r.proposta || {}, cartella = (x.cartella ?? p.cartella ?? '').trim(), nome = (x.nome ?? p.nome ?? '').trim();
       if (!cartella) return toast('Scegli prima la cartella', 'err');
       if (S.cartelle().length && !S.cartelle().includes(cartella) && cartella !== p.cartella && !(p.altre || []).includes(cartella)) return toast('Questa cartella non c\'è: scegline una dall\'elenco', 'err');
       if (!nome) return toast('Scrivi il nome del file', 'err');
-      await S.conferma(r.id, cartella, nome); bozze.delete(r.id); toast('Confermata: la mette in archivio il PC'); return ridisegna();
+      await (orig ? S.tieniOriginale : S.conferma)(r.id, cartella, nome); bozze.delete(r.id); toast(orig ? 'Il PC mette in archivio l\'originale' : 'Confermata: la mette in archivio il PC'); return ridisegna();
     }
     case 'sn-annulla': return r && arm(b, 'Rimetti in Download', async () => { await S.annulla(r.id); toast('Il PC la toglie dall\'archivio'); ridisegna(); });
     case 'sn-togli': return r && arm(b, ['sulpc', 'proposta'].includes(r.stato) ? 'Togli: il file resta in Download' : S.inCorso(r) ? 'Elimina la scansione' : 'Togli dall\'elenco', async () => { await S.togli(r.id); bozze.delete(r.id); ridisegna(); });

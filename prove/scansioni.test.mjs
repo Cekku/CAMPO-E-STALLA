@@ -37,7 +37,7 @@ sezione('2. Dal telefono all\'archivio');
   // ponte finto
   const W = 'C:\\Archivio\\', chiamate = []; let acceso = false, versione = 9, rifiuto = '';
   const D = { quando: 'x', cerco: false, in_corso: false, proposte: [], gia: [], fatti: [], cartelle: ['01 SOCIETA', '03 FATTURE/2026/RICEVUTE'] };
-  let testoFinto = '';
+  let testoFinto = ''; const tipi = {};
   let nuova = { cartella: '03 FATTURE/2026/RICEVUTE', altre: ['01 SOCIETA'], nome: 'Prova.pdf', sicuro: false, motivo: 'da controllare' };
   globalThis.fetch = async (url, o = {}) => {
     if (!acceso) throw new TypeError('Failed to fetch');
@@ -53,6 +53,8 @@ sezione('2. Dal telefono all\'archivio');
       const f = { id: 's' + chiamate.length, impronta: c.impronta, a: W + c.cartella.replace(/\//g, '\\') + '\\' + c.nome }; D.fatti.unshift(f); return r({ fatto: f });
     }
     if (p === '/smista/annulla') { const f = D.fatti.find(x => x.id === c.id); if (!f) return r({ errore: 'spostamento non trovato' }, 409); f.annullato = true; return r({ annullato: c.id }); }
+    if (p === '/smista/salta') { const x = D.proposte.find(y => y.impronta === c.impronta); if (x) x.saltato = c.si; return r({ saltati: 1 }); }
+    if (p === '/scansione/tipo') { tipi[c.impronta] = c.tipo; return r({ tipo: c.tipo }); }
     return r({ errore: 'richiesta sconosciuta' }, 404);
   };
   const { controllaPonte } = await import(ROOT + '/automazioni.js');
@@ -101,7 +103,7 @@ sezione('2. Dal telefono all\'archivio');
   nuova = { cartella: '01 SOCIETA', altre: [], nome: '2021-02-02 - Ditta Finta - n 9.pdf', sicuro: true, motivo: '' };
   const h = await nuovaScansione(); await inviata(h); await SC.giro();
   t('fattura già nei Conti: data e numero giusti, da confermare', una(h).stato === 'proposta' && una(h).proposta.nome === '2026-03-05 - Ditta Finta - n 45-A.pdf' && !una(h).proposta.sicuro && /già nei Conti/.test(una(h).proposta.motivo), una(h));
-  t('nel record solo i campi della proposta', Object.keys(una(h).proposta).sort().join() === 'altre,cartella,motivo,nome,sicuro', una(h).proposta);
+  t('nel record solo i campi della proposta', Object.keys(una(h).proposta).sort().join() === 'altre,cartella,motivo,nome,sicuro,simile,tipo', una(h).proposta);
   await SC.togli(h); D.proposte = []; testoFinto = '';
   const P0 = { cartella: 'x', altre: [], nome: 'Prova.pdf', sicuro: false, motivo: 'm' };
   t('nessuna fattura uguale: resta com\'era', await CF.confronta('i', P0) === P0);
@@ -111,6 +113,47 @@ sezione('2. Dal telefono all\'archivio');
   t('il motivo di prima resta', /^potrebbe essere.*già nei Conti/.test((await CF.confronta('i', { ...P0, motivo: 'potrebbe essere lo stesso documento' })).motivo));
   t('nome senza data e senza numero', CF.nomeConFattura('Fattura - Ditta.pdf', F) === 'Fattura - Ditta - n 45-A - 2026-03-05.pdf', CF.nomeConFattura('Fattura - Ditta.pdf', F));
   S.fatture = [];
+
+  // tipo toccato da Marco e originale già presente (1.117.0)
+  {
+    versione = 10; D.proposte = []; D.fatti = [];
+    const rotte = (n, da) => chiamate.slice(da).filter(x => x[0] === n).map(x => x[1]);
+    nuova = { cartella: '01 SOCIETA', altre: ['A', 'B', 'C', 'E'], nome: 'Foglio.pdf', sicuro: false, motivo: '', tipo: '' };
+    let da = chiamate.length; const a1 = await nuovaScansione(); await inviata(a1); await SC.giro();
+    t('senza tipo: come prima', una(a1).stato === 'proposta' && !('tipo' in rotte('/scansione', da)[0]) && !rotte('/scansione/tipo', da).length && !SC.attendeTipo(una(a1)), una(a1));
+    t('al massimo quattro cartelle', una(a1).proposta.altre.length === 3);
+    // tipo scelto dopo che il PC l'ha già letta: glielo dice e la proposta si rifà
+    D.proposte = D.proposte.filter(x => x.impronta !== una(a1).impronta); D.proposte.push({ impronta: una(a1).impronta, ...nuova }); D.ora = 'altro-file';
+    const cercaPrima = nuova; nuova = null; da = chiamate.length;
+    await SC.scegliTipo(a1, 'ddt'); await SC.giro();
+    t('tipo dopo la consegna: detto al PC e nuova ricerca', rotte('/scansione/tipo', da)[0].tipo === 'ddt' && rotte('/smista/cerca', da).length === 1 && SC.attendeTipo(una(a1)) && una(a1).stato === 'proposta', una(a1));
+    Object.assign(D.proposte.find(x => x.impronta === una(a1).impronta), { tipo: 'ddt', cartella: '05 DDT', altre: [], sicuro: true }); await SC.giro();
+    t('proposta rifatta con il tipo, mai da sola', una(a1).stato === 'proposta' && una(a1).proposta.cartella === '05 DDT' && !SC.attendeTipo(una(a1)) && !rotte('/smista/sposta', da).length, una(a1));
+    await SC.scegliTipo(a1, 'inventato'); t('tipo sconosciuto = nessuno', una(a1).genere === ''); await SC.giro(); await SC.togli(a1);
+    // tipo scelto prima della consegna
+    nuova = { ...cercaPrima, tipo: 'fattura' }; await accendi(false); const a2 = await nuovaScansione(); await SC.scegliTipo(a2, 'fattura'); await inviata(a2); da = chiamate.length; await accendi(true); await SC.giro();
+    t('tipo prima della consegna: va con il file', rotte('/scansione', da)[0].tipo === 'fattura' && !rotte('/scansione/tipo', da).length && una(a2).proposta.tipo === 'fattura', una(a2)); await SC.togli(a2);
+    // ponte vecchio: la rotta nuova non si usa e la proposta arriva lo stesso
+    versione = 9; nuova = { ...cercaPrima }; delete nuova.tipo; da = chiamate.length; const a3 = await nuovaScansione(); await inviata(a3); await SC.scegliTipo(a3, 'stalla'); await SC.giro();
+    t('ponte vecchio: niente rotta nuova', una(a3).stato === 'proposta' && !una(a3).errore && !rotte('/scansione/tipo', da).length, una(a3)); await SC.togli(a3); versione = 10;
+    // originale già in Download
+    const orig = { impronta: 'imp-originale', cartella: '02 ENTI', altre: [], nome: 'Originale giusto.pdf', sicuro: true, motivo: '' };
+    D.proposte = [orig]; nuova = { cartella: '01 SOCIETA', altre: [], nome: 'Letto male.pdf', sicuro: false, motivo: 'm', simile: { nome: 'orig.pdf', dove: 'Downloads', archivio: false, impronta: 'imp-originale', originale: true } };
+    const a4 = await nuovaScansione(); await inviata(a4); await SC.giro();
+    t('originale fra gli arrivati: cartella e nome sono i suoi', una(a4).proposta.nome === 'Originale giusto.pdf' && una(a4).proposta.cartella === '02 ENTI' && una(a4).proposta.simile.impronta === 'imp-originale' && !una(a4).proposta.sicuro, una(a4));
+    da = chiamate.length; const imp4 = una(a4).impronta; await SC.tieniOriginale(a4, '02 ENTI', 'Mio nome.pdf'); await SC.giro();
+    t('va in archivio l\'originale, la scansione si salta', rotte('/smista/sposta', da).map(x => x.impronta).join() === 'imp-originale' && rotte('/smista/salta', da)[0].impronta === imp4 && una(a4).stato === 'archiviata' && una(a4).originale && una(a4).nome === 'Mio nome.pdf', una(a4));
+    da = chiamate.length; await SC.annulla(a4); await SC.giro(); await SC.giro();
+    t('annulla: torna l\'originale e la scansione si ripropone', rotte('/smista/annulla', da).length === 1 && rotte('/smista/salta', da)[0].si === false && una(a4).stato === 'proposta' && !una(a4).originale, una(a4));
+    // risposta persa: l'originale è già stato spostato
+    D.fatti.unshift({ id: 'perso', impronta: 'imp-originale', a: W + '02 ENTI\\Gia.pdf' }); da = chiamate.length; await SC.tieniOriginale(a4, '02 ENTI', 'x.pdf'); await SC.giro();
+    t('già spostato: non si sposta due volte', !rotte('/smista/sposta', da).length && una(a4).stato === 'archiviata' && una(a4).nome === 'Gia.pdf', una(a4));
+    // originale già in archivio
+    nuova = { ...nuova, simile: { ...nuova.simile, dove: '02 ENTI/AVVISI', archivio: true } }; const a5 = await nuovaScansione(); await inviata(a5); await SC.giro(); da = chiamate.length;
+    await SC.tieniOriginale(a5, '', ''); await SC.giro();
+    t('originale in archivio: niente si sposta', una(a5).stato === 'gia' && una(a5).dove === '02 ENTI/AVVISI' && !rotte('/smista/sposta', da).length && rotte('/smista/salta', da).length === 1, una(a5));
+    versione = 9; D.proposte = []; D.fatti = [];
+  }
 
   // conteggio delle proposte giuste, dal PC al Report del mese
   const LC = await import(ROOT + '/lettore-conteggio.js'), AUT = await import(ROOT + '/automazioni.js'), RP = await import(ROOT + '/report.js');

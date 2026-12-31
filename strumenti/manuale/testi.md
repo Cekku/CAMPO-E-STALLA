@@ -313,9 +313,10 @@ Il **ponte** risponde solo dallo stesso PC e solo alle pagine dell'app. Per ques
 
 1. Resta sul telefono finché non c'è rete, poi va nello spazio file online, nella cartella che vede solo il titolare.
 2. Cecutti Hub aperto sul PC lo prende e lo consegna al collegamento con l'archivio, che lo mette in Download.
-3. Il programma dell'archivio lo legge e propone cartella e nome, come per ogni file nuovo.
+3. Il programma dell'archivio lo legge e propone il nome e le cartelle più probabili, al massimo quattro. Se dopo lo scatto hai toccato il tipo (Fattura, DDT, Bonifico, Stalla, Personale), cerca solo fra le cartelle adatte. Il tipo è facoltativo e si può cambiare anche dopo.
 4. Se è riconosciuto con certezza va in archivio da solo. Altrimenti la proposta compare sul telefono e aspetta la conferma. "Annulla" lo rimette in Download.
-5. Quando è al suo posto sul PC, la copia online e quella sul telefono si cancellano.
+5. Se il PC ha già l'originale dello stesso foglio, in Download o in archivio, lo propone al posto della scansione. Se lo tieni, la scansione resta in Download e non viene più proposta.
+6. Quando è al suo posto sul PC, la copia online e quella sul telefono si cancellano.
 
 Con l'app Android bordi, raddrizzamento e pulizia della pagina li fa lo scanner di Google che è già nel telefono, senza mandare la foto a nessuno. Se il PC è spento la scansione aspetta. Per inviare serve l'accesso con l'account del titolare anche sul telefono. Se l'invio non riesce, l'app riprova da sola dopo 15 secondi, 1, 3 e poi ogni 10 minuti, e anche quando la riapri o torna la rete. Il motivo è scritto sotto la scansione, con il pulsante "Riprova ora". Il PC non sostituisce e non cancella mai un file.
 
