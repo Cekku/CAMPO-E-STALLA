@@ -7,7 +7,7 @@ const { S, UI } = await import(new URL('state.js', js).href), C = await import(n
 sezione('1. Gruppi del Bilancio');
 const pagine = C.BILANCIO.flatMap(g => g.pagine);
 t('quattro gruppi', C.BILANCIO.map(g => g.nome).join() === 'Risultati,Patrimonio,IVA,Controlli');
-t('le 14 pagine ci sono tutte, una volta sola', [...pagine].sort().join() === 'analisi,ce,centri,cespiti,controlli,grafici,indici,iva,regime,rica,rls,salute,sp,terreni', pagine.join());
+t('le 15 pagine ci sono tutte, una volta sola', [...pagine].sort().join() === 'analisi,ce,centri,cespiti,controlli,grafici,indici,iva,mutui,regime,rica,rls,salute,sp,terreni', pagine.join());
 t('ogni pagina ha il suo titolo', pagine.every(k => C.SUBS[k]));
 t('il menu usa le stesse pagine', C.GRUPPI[1].join() === pagine.join());
 

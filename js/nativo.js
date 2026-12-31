@@ -51,6 +51,25 @@ export function alTastoIndietro(gestisci) {
   P.App.addListener('backButton', ({ canGoBack }) => { if (!gestisci(canGoBack)) P.App.minimizeApp(); });
 }
 
+/** Scanner di documenti del telefono (Google, dentro l'APK dalla 1.112.0): bordi, raddrizzamento e più pagine li fa lui. */
+export const scannerTelefono = () => !!(nativa && P.DocumentScanner);
+const daScanner = async r => {
+  const f = await P.Filesystem.readFile({ path: r.pdf.uri });
+  return { bytes: Uint8Array.from(atob(f.data), c => c.charCodeAt(0)), pagine: r.pdf.pageCount };
+};
+/** → { bytes, pagine } | null se Marco ha chiuso lo scanner; errore se sul telefono non parte. */
+export async function scansiona() {
+  let r;
+  try { r = await P.DocumentScanner.scanDocument({ resultFormats: 'PDF', scannerMode: 'FULL', galleryImportAllowed: true, pageLimit: 20 }); }
+  catch (e) { if (/Result code: 0$/.test(String(e && e.message))) return null; throw e; }
+  if (!r || !r.pdf) throw new Error('lo scanner non ha dato il PDF');
+  return daScanner(r);
+}
+/** Se Android ha chiuso l'app mentre lo scanner era aperto, la scansione arriva qui alla riapertura. */
+export function allaRiapertura(fn) {
+  if (scannerTelefono()) P.App.addListener('appRestoredResult', x => { if (x.pluginId === 'DocumentScanner' && x.success && x.data && x.data.pdf) daScanner(x.data).then(fn).catch(e => toast('Scansione non recuperata: ' + (e.message || e), 'err')); });
+}
+
 const piuNuova = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 /** Controlla su GitHub se è uscito un APK più nuovo di quello installato.
  *  Le pagine arrivano dal sito e si aggiornano da sole: si confronta la versione dell'APK (App.getInfo), non quella del sito.

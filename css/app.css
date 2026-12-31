@@ -1427,6 +1427,10 @@ kbd { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 6px; border-ra
 .btn.ar-ok { background: var(--ok); border-color: var(--ok); color: var(--bg); }
 .ar-rv { padding: 14px 16px; }
 .ar-rvs { display: flex; flex-direction: column; gap: 10px; }
+/* scansioni dal telefono */
+.sn-reg { width: 100%; justify-content: center; margin: 0 0 12px; min-height: 48px; }
+.sn-altre { padding: 10px 16px; }
+.ar-nriga > .btns { flex: none; }
 /* file nuovi */
 .ar-ntesta { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .ar-ntesta .eyebrow { overflow-wrap: anywhere; min-width: 0; text-transform: none; }

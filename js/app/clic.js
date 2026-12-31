@@ -11,6 +11,7 @@ import { rpAct } from '../views/report.js';
 import { nzAct } from '../views/notizie.js';
 import { avAct } from '../avvisi.js';
 import { scAct } from '../views/sicurezza.js';
+import { snAct } from '../views/scansioni.js';
 import { erAct } from '../views/errori.js';
 import { closeTn } from './menu.js';
 import { chieste } from './disegno.js';
@@ -26,7 +27,7 @@ const AZIONI = new Map(Object.entries({ ...AZIONI_PAGINE, ...AZIONI_REGISTRO, ..
 
 // [prefisso, chi la gestisce]: vale il primo che combacia. Le pagine pesanti si caricano solo quando servono
 const PREFISSI = [
-  ['er-', erAct], ['rp-', rpAct], ['sc-', scAct], ['nz-', nzAct], ['au-', auAct], ['av-', avAct], ['ar-', arAct],
+  ['er-', erAct], ['sn-', snAct], ['rp-', rpAct], ['sc-', scAct], ['nz-', nzAct], ['au-', auAct], ['av-', avAct], ['ar-', arAct],
   ['p3d', (a, b, d) => import('../views/progetto3d.js').then(x => x.p3dAct(a, b, d))],
   ['lib-', (a, b, d) => import('../views/libretto.js').then(x => x.libAct(a, b, d))],
   ['qd-', qdAct], ['fv-', fvAct],

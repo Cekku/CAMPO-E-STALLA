@@ -16,6 +16,7 @@ import { N, today, addDays, diff, euroDue as eu, hash } from '../util.js';
 import * as P from './paghe.js';
 import * as X from './personale-doc.js';
 import { movimentiBanca } from './centri.js';
+import * as MU from './mutui.js';
 import { r2 } from '../numeri.js';
 
 const fdt = d => (d ? d.split('-').reverse().join('/') : '—');
@@ -348,12 +349,22 @@ const OGNI = { 1: 'ogni mese', 2: 'ogni due mesi', 3: 'ogni tre mesi', 4: 'ogni 
 export const ritmo = p => `${OGNI[p.mesi] || 'ogni ' + p.mesi + ' mesi'}, ${p.fineMese ? "l'ultimo giorno del mese" : 'il giorno ' + p.giorno}`;
 export function dubbiRate() {
   const conf = new Map(pianiConfermati().map(x => [x.chiave, x]));
-  return pianiRate().filter(p => !(conf.get(p.chiave) && conf.get(p.chiave).firma === p.firma)).map(p => ({
+  return pianiRate().filter(p => !MU.conPiano(p.numero) && !(conf.get(p.chiave) && conf.get(p.chiave).firma === p.firma)).map(p => ({
     id: `mu-${p.chiave}-${hash(p.firma)}`, area: 'conti', testo: `Rate di ${p.numero ? 'un mutuo, n. ' + p.numero : 'un mutuo o finanziamento'}: ${eu(p.importo)} ${ritmo(p)}`,
     proposta: `Le ho trovate ${p.rate} volte in banca (ultima il ${fdt(p.ultima)}${p.ultimaRata ? ', rata n. ' + p.ultimaRata : ''}${p.residuo != null ? ', importo scritto dalla banca accanto: ' + eu(p.residuo) : ''}). Metto nello scadenziario la prossima, il ${fdt(p.prossima)}${p.variabile ? ' (l\'importo cambia un po\' a ogni rata)' : ''}?`,
     conferma: async () => { await store.put('econfig', 'sm-' + p.chiave, { tipo: 'pianoRata', chiave: p.chiave, numero: p.numero, importo: p.importo, mesi: p.mesi, giorno: p.giorno, fineMese: p.fineMese, firma: p.firma, descrizione: p.descrizione, confermato: today() }); return true; },
     apri: { area: 'conti', tab: 'conti', sub: 'personale', el: 'pScad' },
   }));
+}
+
+/* ================= mutui (pagina Conti → Mutui, js/conti/mutui.js) ================= */
+/** Piani di ammortamento, certificazioni e prospetti con le rate → record mt-. */
+export async function leggiMutui() {
+  const gia = new Map(S.econfig.filter(x => x.tipo === 'mutuoDoc' && (x.lettore || 0) >= MU.LETTORE_MUTUI).map(x => [x.impronta, x]));
+  const docs = (await nuovi(MU.TIPI_MUTUI, gia, '2000-01-01')).slice(0, MAX_GIRO), rows = [];
+  for (const d of docs) rows.push({ col: 'econfig', id: 'mt-' + d.impronta, data: Object.assign(base(d, 'mutuoDoc'), MU.classificaMutuo(await testoDi(d))) });
+  if (rows.length) await store.bulkPut(rows);
+  return rows.filter(r => r.data.esito === 'ok').length;
 }
 
 /* ================= polizze ================= */
@@ -420,9 +431,11 @@ function calcolaScadenze(da, a) {
       if (q) { const y = +m.slice(0, 4) - (q >= 3 ? 1 : 0); const per = `${y}-T${q}`; if (!vers.some(v => v.tipo === 'contributi' && v.periodo === per)) add({ data: X.giornoUtile(sc), genere: 'contributi', titolo: `Contributi INPS agricoli · ${q}° trimestre ${y}`, testo: "L'importo lo calcola l'INPS: si sa con i bilancini del trimestre o con il suo avviso.", importo: null }); }
     }
   }
-  // rate dei mutui confermate
+  // rate dei mutui: dal piano di ammortamento, altrimenti quelle riconosciute in banca e confermate
+  for (const { m, r } of MU.rateFra(da, a)) add({ data: r.data, genere: 'mutuo', titolo: 'Rata del mutuo · ' + m.nome, testo: `${r.stimata || m.tasso ? 'Circa ' : ''}${eu(r.totale)}, dal piano di ammortamento.`, importo: r.totale, go: { tab: 'conti', sub: 'mutui' } });
   const trov = new Map(pianiRate().map(p => [p.chiave, p]));
   for (const c of pianiConfermati()) {
+    if (MU.conPiano(c.numero)) continue;
     const p = trov.get(c.chiave); let d = p ? p.prossima : null; if (!d) continue;
     for (let i = 0; i < 400 && d < da; i++) d = X.piuMesi(d, c.mesi, c.giorno, c.fineMese);
     for (let i = 0; i < 24 && d <= a; i++) { add({ data: d, genere: 'mutuo', titolo: `Rata del mutuo${c.numero ? ' n. ' + c.numero : ''}`, testo: `Circa ${eu(p.importo)}, ${ritmo(c)}.`, importo: p.importo }); d = X.piuMesi(d, c.mesi, c.giorno, c.fineMese); }

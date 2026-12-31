@@ -51,6 +51,8 @@ export async function leggiDocumento(nome, bytes, out = []) {
         try { const r = await esitoEstratto(nome, bytes); if (r.righe.length) { out.push(r); return out; } } catch (e) { console.warn(e); }
         out.push({ tipo: 'errore', nome, errore: 'PDF senza testo (probabilmente una scansione) e non riconosciuto. Se è un bilancio carica il file Excel già compilato o inserisci i valori a mano; se è un estratto conto prova "Leggi come estratto conto".', bytes, forza: true }); return out;
       }
+      // mutui: piano di ammortamento o certificazione della banca
+      if (/AMMORTAMENTO|Certificazione di passivit/i.test(t)) { const { leggiMutuo } = await import('./mutui-doc.js'); const m = leggiMutuo(pagine.map(testoPagina).join('\n')); if (m && m.genere !== 'rate') { out.push(Object.assign({ tipo: 'mutuo', nome }, m)); return out; } }
       // paghe: cedolini dei dipendenti o bilancino contabile del mese
       const tp = tipoPaghe(pagine);
       if (tp === 'cedolino') { out.push(esitoCedolini(nome, await leggiCedolini(null, pagine))); return out; }

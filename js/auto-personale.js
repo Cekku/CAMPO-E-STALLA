@@ -7,6 +7,7 @@ import { registra, controllaPonte } from './automazioni.js';
 import { contiVisibili } from './conti/visibili.js';
 import * as PA from './conti/personale-auto.js';
 import { movimentiBanca } from './conti/centri.js';
+import { mutui } from './conti/mutui.js';
 
 /** Si possono leggere i documenti dell'archivio? (null = sì, altrimenti il motivo) */
 async function archivioPronto(ctx) {
@@ -63,4 +64,18 @@ registra({
     return { salvati: nuove, note: [nuove ? conta(nuove, '1 polizza letta', 'polizze lette') : no || 'nessuna polizza nuova', s ? s + ' scadenze nei prossimi 4 mesi' : 'nessuna scadenza nei prossimi 4 mesi', p ? conta(p, '1 piano di rate da confermare', 'piani di rate da confermare') : ''].filter(Boolean).join(', ') };
   },
   dubbi: () => (contiVisibili() ? [...PA.dubbiRate(), ...PA.dubbiPolizze()] : []),
+});
+
+registra({
+  id: 'mutui', nome: 'Mutui dai documenti', area: 'conti', soloTitolare: true,
+  descr: 'Legge i piani di ammortamento e le certificazioni dei mutui dall\'archivio del PC, anche scansionati, e tiene aggiornati debito residuo e prossime rate',
+  raccolte: ['econfig'],
+  propri: (col, id) => col === 'econfig' && String(id).startsWith('mt-'),
+  segui: () => [movimentiBanca().length],
+  pronta: () => (contiVisibili() ? true : false),
+  async esegui(ctx) {
+    const no = await archivioPronto(ctx); const nuovi = no ? 0 : await PA.leggiMutui();
+    const n = mutui().filter(m => m.aperto).length;
+    return { salvati: nuovi, note: [nuovi ? conta(nuovi, '1 documento letto', 'documenti letti') : no || 'nessun documento nuovo', n ? conta(n, '1 mutuo aperto', 'mutui aperti') : ''].filter(Boolean).join(', ') };
+  },
 });

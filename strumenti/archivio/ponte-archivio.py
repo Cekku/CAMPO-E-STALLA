@@ -26,6 +26,7 @@ Richieste (risposte JSON, contratto descritto in CLAUDE.md, sezione "Archivio do
   POST /smista/sposta         {"impronta", "cartella", "nome"} sposta UN file proposto nell'archivio (solo al clic di Marco)
   POST /smista/annulla        {"id"} rimette il file dov'era
   POST /smista/salta          {"impronta", "si": true} non proporlo più; il file resta dov'è
+  POST /scansione             {"id", "dati": PDF in base64} un documento scansionato con il telefono: va fra i file arrivati
 
 Avvio: doppio clic su "Archivio - ponte.bat" (oppure: python ponte-archivio.py).
 """
@@ -42,9 +43,11 @@ import urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import archivio as A  # noqa: E402
 import copie as CS  # noqa: E402  copie di sicurezza dell'app (1.80.0)
-import smista as SM  # noqa: E402  proposte di cartella e nome per i file arrivati (1.110.0)
+import smista as SM  # noqa: E402  proposte di cartella e nome per i file arrivati (1.112.0)
+import scansioni as SC  # noqa: E402  documenti scansionati con il telefono (1.112.0)
 
-VERSIONE = 8          # 8 (1.110.0): file nuovi, /smista
+VERSIONE = 9          # 9 (1.112.0): scansioni dal telefono, /scansione
+# 8 (1.112.0): file nuovi, /smista
 # 7 (1.86.0): ammesso il programma per il PC (campoestalla://app)
 # 6 (1.84.0): copie vuote o molto più piccole rifiutate, originali dei Conti dall'archivio
 PORTA = 1236
@@ -665,9 +668,10 @@ LETTURE = {'/stato': stato, '/aree': aree, '/valori': valori, '/documenti': docu
            '/copie': CS.elenco, '/smista': _smista(smista_elenco)}
 SCRITTURE = {'/apri': apri, '/correzioni': correzioni, '/ocr': ocr_file, '/accendi-ia': accendi_ia,
              '/smista/cerca': _smista(smista_cerca), '/smista/sposta': _smista(SM.sposta),
-             '/smista/annulla': _smista(SM.annulla), '/smista/salta': _smista(SM.salta),
+             '/smista/annulla': _smista(SM.annulla), '/smista/salta': _smista(SM.salta), '/scansione': _smista(SC.ricevi),
              '/copia': CS.salva_copia, '/copia/allegato': CS.salva_allegato, '/copia/prova': CS.prova_ripristino}
 MAX_CORPO = {'/ocr': MAX_FILE * 4 // 3 + 4096,      # il PDF arriva in base64
+             '/scansione': SC.MASSIMO * 4 // 3 + 4096,
              '/copia': 300 * 1024 * 1024, '/copia/allegato': CS.MAX_ALLEGATO * 4 // 3 + 4096}
 
 

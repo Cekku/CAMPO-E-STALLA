@@ -264,11 +264,12 @@ La produzione entra caricando il file Excel del portale dell'inverter; ricaricar
 **Fatture mancanti** confronta quelle caricate con l'elenco dell'anno del portale e cerca nell'archivio del PC quelle che non ci sono. **Preventivi** porta le offerte alla stessa unità, con trasporto, sconto e giorni di pagamento.
 
 ## Banca e personale
-<!-- note: conti-banca-paghe -->
+<!-- note: conti-banca-paghe, conti-mutui -->
 
 - **Estratti conto e contabili.** L'app riconosce ogni movimento da nome, IBAN, importo, data e causale e lo abbina a fatture, stipendi, F24 e contributi. Ricorda i giorni già letti, così un estratto ricaricato non fa doppioni.
 - **Stipendi.** Prima conta il mese scritto nella causale; se manca, il pagamento va al mese ancora aperto più adatto. Gli omonimi e i casi incerti li decidi tu.
 - **Cedolini.** Si leggono dal PDF del consulente e si confrontano con il bilancino delle paghe.
+- **Mutui.** L'app legge i piani di ammortamento di CrediFriuli e Banca 360 dall'archivio del PC, anche scansionati, e calcola debito residuo, prossime rate e interessi. Le rate si confrontano con gli addebiti in banca e con le certificazioni. Se una riga scansionata non si legge, il numero si ricava dalle righe vicine ed è segnato "circa". Con il tasso variabile valgono gli importi dell'ultimo piano letto.
 
 L'app legge i documenti della banca, non entra nel conto e non può fare pagamenti.
 
@@ -284,7 +285,7 @@ L'app legge i documenti della banca, non entra nel conto e non può fare pagamen
 Sono numeri per gestire l'azienda. Non sostituiscono il commercialista e non servono per le tasse.
 
 ## Archivio dei documenti
-<!-- note: archivio-pc, archivio-ponte, archivio-app -->
+<!-- note: archivio-pc, archivio-ponte, archivio-app, scansioni -->
 
 1. Il programma sul PC guarda le cartelle scelte e dà a ogni file un'impronta: così riconosce copie, spostamenti e file cambiati.
 2. Legge il testo; per le scansioni usa la lettura ottica, prima veloce e poi, dove serve, più precisa.
@@ -293,13 +294,23 @@ Sono numeri per gestire l'azienda. Non sostituiscono il commercialista e non ser
 
 **File nuovi.** Dopo ogni giro il programma propone una cartella e un nome per i documenti arrivati in Download. Impara da come sono sistemati quelli già in archivio: guarda i più simili, e per ditta e numero legge il documento, non il nome dello scaricamento.
 
-- Il file si sposta solo quando premi "Sposta in archivio" nella pagina File nuovi. Da solo non si sposta niente.
+- Un file scaricato si sposta solo quando premi "Sposta in archivio" nella pagina File nuovi. Fanno eccezione le scansioni fatte con il telefono, descritte qui sotto.
 - Prima di spostarlo il programma controlla che sia ancora lo stesso file e che non ci sia già in archivio. Non sovrascrive e non cancella mai.
 - Ogni spostamento resta in un elenco con "Annulla", che rimette il file dov'era con il nome di prima.
 
 A parte questi spostamenti chiesti da te, il catalogo non sposta e non copia i file. I documenti con password o PIN scritti dentro si segnano come riservati: il loro testo non si salva e non va a nessuna intelligenza artificiale.
 
 Il **ponte** risponde solo dallo stesso PC e solo alle pagine dell'app. Per questo l'archivio non si apre dal telefono.
+
+**Scansioni dal telefono.** Il documento fotografato diventa un PDF e fa questo giro:
+
+1. Resta sul telefono finché non c'è rete, poi va nello spazio file online, nella cartella che vede solo il titolare.
+2. Cecutti Hub aperto sul PC lo prende e lo consegna al collegamento con l'archivio, che lo mette in Download.
+3. Il programma dell'archivio lo legge e propone cartella e nome, come per ogni file nuovo.
+4. Se è riconosciuto con certezza va in archivio da solo. Altrimenti la proposta compare sul telefono e aspetta la conferma. "Annulla" lo rimette in Download.
+5. Quando è al suo posto sul PC, la copia online e quella sul telefono si cancellano.
+
+Con l'app Android bordi, raddrizzamento e pulizia della pagina li fa lo scanner di Google che è già nel telefono, senza mandare la foto a nessuno. Se il PC è spento la scansione aspetta. Il PC non sostituisce e non cancella mai un file.
 
 ## Report del mese
 <!-- note: report -->

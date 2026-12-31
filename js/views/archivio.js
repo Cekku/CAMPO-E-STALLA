@@ -8,9 +8,10 @@ import { toast, arm, openSheet, sheetOpen } from '../ui.js';
 import { tabella, bottoniExport } from '../conti/tabelle.js';
 import * as P from './archivio-dati.js';
 import * as L from '../archivio-link.js';
+import { pagina as scansioni } from './scansioni.js';
 import { pagina as nuovi, nAct, campo as nCampo } from './archivio-nuovi.js';
 
-export const SUBS = { scaffale: 'Scaffale', raccoglitore: 'Raccoglitore', cerca: 'Cerca nei documenti', nuovi: 'File nuovi', rivedere: 'Da rivedere', ponte: 'Collegamento al PC' };
+export const SUBS = { scaffale: 'Scaffale', raccoglitore: 'Raccoglitore', cerca: 'Cerca nei documenti', scansioni: 'Scansioni', nuovi: 'File nuovi', rivedere: 'Da rivedere', ponte: 'Collegamento al PC' };
 const STATI = { da_rivedere: ['wa', 'Da rivedere'], proposto: ['info', 'Proposta automatica'], confermato: ['ok', 'Confermato'], riservato: ['bad', 'Riservato'] };
 const DA = { cartella: 'dalla cartella', regole: 'dalle regole', claude: 'da Claude', llm: 'dal modello sul PC', utente: 'da te' };
 const f = UI.f;
@@ -30,6 +31,7 @@ const isLetto = e => !e.carico && !e.err;
 export function render() {
   const sub = SUBS[UI.sub.archivio] ? UI.sub.archivio : 'scaffale';
   const V = { scaffale, raccoglitore, cerca, nuovi, rivedere, ponte };
+  if (sub === 'scansioni') return { title: SUBS[sub], html: scansioni() };   // vale anche dal telefono, senza il ponte
   const st = P.leggi('/stato');
   const testa = `<header class="pagehead"><h1>${esc(sub === 'raccoglitore' && f.ar_area ? 'Raccoglitore' : sub === 'scaffale' ? 'Archivio documenti' : SUBS[sub])}</h1><div class="btns">${pillola(st)}</div></header>`;
   const titolo = sub === 'scaffale' ? 'Archivio documenti' : sub === 'raccoglitore' ? nomeRaccoglitore() : SUBS[sub];
@@ -55,7 +57,7 @@ function avviso(sub) {
   const tel = window.matchMedia('(max-width: 899px)').matches;
   return `<section class="card ar-off">${ic(tel ? 'smartphone' : 'wifi-off', 'big')}<div><h2>${tel ? "L'archivio si apre dal computer" : 'Il ponte dell\'archivio non risponde'}</h2>
   <p class="muted">${tel ? "Il catalogo dei documenti sta sul PC dell'ufficio e i file non escono da lì. Dal telefono, collegato alla stessa Wi-Fi, si potrà aprire più avanti." : 'Sul PC fai doppio clic su <b>«Archivio - ponte.bat»</b> (cartella <span class="mono">strumenti\\archivio</span>) e lascia aperta la finestra nera, poi premi Riprova.'}</p>
-  <div class="btns">${tel ? '' : `<button class="btn primary sm" data-act="ar-riprova">${ic('refresh-cw')}Riprova</button>`}<button class="btn sm" data-act="ar-prova" data-v="1">${ic('sparkles')}Guarda con dati di prova</button><button class="btn sm ghost" data-act="nav" data-tab="archivio" data-sub="ponte">Collegamento</button></div>
+  <div class="btns">${tel ? '' : `<button class="btn primary sm" data-act="ar-riprova">${ic('refresh-cw')}Riprova</button>`}<button class="btn sm" data-act="ar-prova" data-v="1">${ic('sparkles')}Guarda con dati di prova</button><button class="btn sm ghost" data-act="nav" data-tab="archivio" data-sub="ponte">Collegamento</button>${tel ? `<button class="btn primary sm" data-act="nav" data-tab="archivio" data-sub="scansioni">${ic('camera')}Scansioni</button>` : ''}</div>
   <p class="muted small">${esc(P.stato.err)}</p></div></section>`;
 }
 
